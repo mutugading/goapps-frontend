@@ -16,9 +16,9 @@ export const protobufFileName = "finance/v1/tqm_sample_request.proto";
 export enum TqmSampleRequestType {
   /** TQM_SAMPLE_REQUEST_TYPE_UNSPECIFIED - Unspecified — "no filter" in list requests. */
   TQM_SAMPLE_REQUEST_TYPE_UNSPECIFIED = 0,
-  /** TQM_SAMPLE_REQUEST_TYPE_COLOR - Color development (detail = ColorDetail). */
+  /** TQM_SAMPLE_REQUEST_TYPE_COLOR - Color development (detail = TqmSampleColorDetail). */
   TQM_SAMPLE_REQUEST_TYPE_COLOR = 1,
-  /** TQM_SAMPLE_REQUEST_TYPE_SAMPLE - Sample (market advice, detail = AdviceDetail). */
+  /** TQM_SAMPLE_REQUEST_TYPE_SAMPLE - Sample (market advice, detail = TqmSampleAdviceDetail). */
   TQM_SAMPLE_REQUEST_TYPE_SAMPLE = 2,
   UNRECOGNIZED = -1,
 }
@@ -162,11 +162,11 @@ export function tqmSampleRequestStatusToJSON(object: TqmSampleRequestStatus): st
 }
 
 /**
- * ColorDetail is the COLOR-specific part of a request (legacy TQMCDM04):
+ * TqmSampleColorDetail is the COLOR-specific part of a request (legacy TQMCDM04):
  * customer spec and MGT spec side by side, plus reference, priority,
  * potential, and notes. Also used as input on Create/Update (replaced whole).
  */
-export interface ColorDetail {
+export interface TqmSampleColorDetail {
   /** Product description. */
   product: string;
   /** Sample form (lookup SAMPLE_FORM, e.g. POM_POM, STRIP, SHADE_CARD). */
@@ -226,11 +226,11 @@ export interface ColorDetail {
 }
 
 /**
- * AdviceItem is one product line of a SAMPLE request (legacy MGT_SMA_ITEM),
+ * TqmSampleAdviceItem is one product line of a SAMPLE request (legacy MGT_SMA_ITEM),
  * with the K7 technical properties (legacy MGT_SMA_ITEM_DETAIL). Measured
  * properties are free strings because legacy values carry units and ranges.
  */
-export interface AdviceItem {
+export interface TqmSampleAdviceItem {
   /**
    * Item id. Output; on Update, > 0 keeps an existing item, 0 adds a new one,
    * and existing items left out are removed. Ids stay stable so later phases
@@ -300,10 +300,10 @@ export interface AdviceItem {
 }
 
 /**
- * AdviceDetail is the SAMPLE-specific part of a request (legacy MGT_SMA_HEAD):
+ * TqmSampleAdviceDetail is the SAMPLE-specific part of a request (legacy MGT_SMA_HEAD):
  * shipping header plus items. Also used as input on Create/Update.
  */
-export interface AdviceDetail {
+export interface TqmSampleAdviceDetail {
   /** Issuing department, free text (legacy SMAH_DEPT: TQM, TQM/TWT, TQM/TFO). */
   dept: string;
   /** Agent name. */
@@ -330,11 +330,11 @@ export interface AdviceDetail {
   /** Remarks. */
   remarks: string;
   /** Product lines. */
-  items: AdviceItem[];
+  items: TqmSampleAdviceItem[];
 }
 
-/** DevelopmentRequest is a TQM Sample development request (COLOR or SAMPLE). */
-export interface DevelopmentRequest {
+/** TqmSampleRequest is a TQM Sample development request (COLOR or SAMPLE). */
+export interface TqmSampleRequest {
   /** Numeric primary key. */
   requestId: number;
   /** COLOR or SAMPLE. Fixed at creation (derived from the detail set on Create). */
@@ -377,14 +377,14 @@ export interface DevelopmentRequest {
     | undefined;
   /** COLOR detail. */
   color?:
-    | ColorDetail
+    | TqmSampleColorDetail
     | undefined;
   /** SAMPLE detail. */
-  advice?: AdviceDetail | undefined;
+  advice?: TqmSampleAdviceDetail | undefined;
 }
 
-/** DevelopmentRequestHistoryEntry records one status transition. */
-export interface DevelopmentRequestHistoryEntry {
+/** TqmSampleRequestHistoryEntry records one status transition. */
+export interface TqmSampleRequestHistoryEntry {
   /** Numeric primary key. */
   historyId: number;
   /** Request id. */
@@ -411,46 +411,46 @@ export interface DevelopmentRequestHistoryEntry {
 }
 
 /**
- * CreateRequestRequest creates a DRAFT request. The type is derived from the
+ * CreateTqmSampleRequestRequest creates a DRAFT request. The type is derived from the
  * detail that is set. request_no is never accepted (K5); requester is the
  * caller. parent_id / source_* are set only by dedicated actions (later phases).
  */
-export interface CreateRequestRequest {
+export interface CreateTqmSampleRequestRequest {
   /** Customer code from the finance customer master. Empty = prospect. */
   customerCode: string;
   /** Customer name (master snapshot or prospect name). */
   customerName: string;
   /** Creates a COLOR request. */
   color?:
-    | ColorDetail
+    | TqmSampleColorDetail
     | undefined;
   /** Creates a SAMPLE request. */
-  advice?: AdviceDetail | undefined;
+  advice?: TqmSampleAdviceDetail | undefined;
 }
 
-/** CreateRequestResponse is the response for creating a request. */
-export interface CreateRequestResponse {
+/** CreateTqmSampleRequestResponse is the response for creating a request. */
+export interface CreateTqmSampleRequestResponse {
   base: BaseResponse | undefined;
-  data: DevelopmentRequest | undefined;
+  data: TqmSampleRequest | undefined;
 }
 
-/** GetRequestRequest retrieves a request by id. */
-export interface GetRequestRequest {
+/** GetTqmSampleRequestRequest retrieves a request by id. */
+export interface GetTqmSampleRequestRequest {
   requestId: number;
 }
 
-/** GetRequestResponse is the response for retrieving a request. */
-export interface GetRequestResponse {
+/** GetTqmSampleRequestResponse is the response for retrieving a request. */
+export interface GetTqmSampleRequestResponse {
   base: BaseResponse | undefined;
-  data: DevelopmentRequest | undefined;
+  data: TqmSampleRequest | undefined;
 }
 
 /**
- * UpdateRequestRequest updates a DRAFT request. Unset fields are unchanged; a
+ * UpdateTqmSampleRequestRequest updates a DRAFT request. Unset fields are unchanged; a
  * set detail replaces the whole detail and must match the request type.
  * Type and request_no cannot be changed.
  */
-export interface UpdateRequestRequest {
+export interface UpdateTqmSampleRequestRequest {
   requestId: number;
   /** Updated customer code. Empty = prospect. */
   customerCode?:
@@ -462,20 +462,20 @@ export interface UpdateRequestRequest {
     | undefined;
   /** Replacement COLOR detail. */
   color?:
-    | ColorDetail
+    | TqmSampleColorDetail
     | undefined;
   /** Replacement SAMPLE detail. */
-  advice?: AdviceDetail | undefined;
+  advice?: TqmSampleAdviceDetail | undefined;
 }
 
-/** UpdateRequestResponse is the response for updating a request. */
-export interface UpdateRequestResponse {
+/** UpdateTqmSampleRequestResponse is the response for updating a request. */
+export interface UpdateTqmSampleRequestResponse {
   base: BaseResponse | undefined;
-  data: DevelopmentRequest | undefined;
+  data: TqmSampleRequest | undefined;
 }
 
-/** ListRequestsRequest lists requests with filters, search, and pagination. */
-export interface ListRequestsRequest {
+/** ListTqmSampleRequestsRequest lists requests with filters, search, and pagination. */
+export interface ListTqmSampleRequestsRequest {
   /** Page and page size. */
   pagination:
     | PaginationRequest
@@ -498,108 +498,108 @@ export interface ListRequestsRequest {
   sortOrder: string;
 }
 
-/** ListRequestsResponse is the response for listing requests. */
-export interface ListRequestsResponse {
+/** ListTqmSampleRequestsResponse is the response for listing requests. */
+export interface ListTqmSampleRequestsResponse {
   base: BaseResponse | undefined;
-  data: DevelopmentRequest[];
+  data: TqmSampleRequest[];
   pagination: PaginationResponse | undefined;
 }
 
 /**
- * SubmitRequestRequest submits a DRAFT request; the system issues request_no
+ * SubmitTqmSampleRequestRequest submits a DRAFT request; the system issues request_no
  * on the first submit.
  */
-export interface SubmitRequestRequest {
+export interface SubmitTqmSampleRequestRequest {
   requestId: number;
 }
 
-/** SubmitRequestResponse is the response for submitting a request. */
-export interface SubmitRequestResponse {
+/** SubmitTqmSampleRequestResponse is the response for submitting a request. */
+export interface SubmitTqmSampleRequestResponse {
   base: BaseResponse | undefined;
-  data: DevelopmentRequest | undefined;
+  data: TqmSampleRequest | undefined;
 }
 
-/** ApproveRequestRequest approves a SUBMITTED request (Head of TQM, K6). */
-export interface ApproveRequestRequest {
+/** ApproveTqmSampleRequestRequest approves a SUBMITTED request (Head of TQM, K6). */
+export interface ApproveTqmSampleRequestRequest {
   requestId: number;
   /** Optional approval note. */
   note: string;
 }
 
-/** ApproveRequestResponse is the response for approving a request. */
-export interface ApproveRequestResponse {
+/** ApproveTqmSampleRequestResponse is the response for approving a request. */
+export interface ApproveTqmSampleRequestResponse {
   base: BaseResponse | undefined;
-  data: DevelopmentRequest | undefined;
+  data: TqmSampleRequest | undefined;
 }
 
-/** RejectRequestRequest rejects a SUBMITTED request (Head of TQM, K6). */
-export interface RejectRequestRequest {
+/** RejectTqmSampleRequestRequest rejects a SUBMITTED request (Head of TQM, K6). */
+export interface RejectTqmSampleRequestRequest {
   requestId: number;
   /** Rejection reason (required). */
   reason: string;
 }
 
-/** RejectRequestResponse is the response for rejecting a request. */
-export interface RejectRequestResponse {
+/** RejectTqmSampleRequestResponse is the response for rejecting a request. */
+export interface RejectTqmSampleRequestResponse {
   base: BaseResponse | undefined;
-  data: DevelopmentRequest | undefined;
+  data: TqmSampleRequest | undefined;
 }
 
 /**
- * ReviseRequestRequest moves a request back to DRAFT with revision + 1,
+ * ReviseTqmSampleRequestRequest moves a request back to DRAFT with revision + 1,
  * keeping a snapshot of the previous version in history.
  */
-export interface ReviseRequestRequest {
+export interface ReviseTqmSampleRequestRequest {
   requestId: number;
   /** Optional revision note. */
   note: string;
 }
 
-/** ReviseRequestResponse is the response for revising a request. */
-export interface ReviseRequestResponse {
+/** ReviseTqmSampleRequestResponse is the response for revising a request. */
+export interface ReviseTqmSampleRequestResponse {
   base: BaseResponse | undefined;
-  data: DevelopmentRequest | undefined;
+  data: TqmSampleRequest | undefined;
 }
 
-/** CancelRequestRequest cancels a request. A used number is never reused. */
-export interface CancelRequestRequest {
+/** CancelTqmSampleRequestRequest cancels a request. A used number is never reused. */
+export interface CancelTqmSampleRequestRequest {
   requestId: number;
   /** Cancellation reason (required). */
   reason: string;
 }
 
-/** CancelRequestResponse is the response for cancelling a request. */
-export interface CancelRequestResponse {
+/** CancelTqmSampleRequestResponse is the response for cancelling a request. */
+export interface CancelTqmSampleRequestResponse {
   base: BaseResponse | undefined;
-  data: DevelopmentRequest | undefined;
+  data: TqmSampleRequest | undefined;
 }
 
 /**
- * DuplicateRequestRequest copies a request into a new DRAFT (no number,
+ * DuplicateTqmSampleRequestRequest copies a request into a new DRAFT (no number,
  * revision 0, requester = caller) (F2.5).
  */
-export interface DuplicateRequestRequest {
+export interface DuplicateTqmSampleRequestRequest {
   requestId: number;
 }
 
-/** DuplicateRequestResponse returns the new DRAFT request. */
-export interface DuplicateRequestResponse {
+/** DuplicateTqmSampleRequestResponse returns the new DRAFT request. */
+export interface DuplicateTqmSampleRequestResponse {
   base: BaseResponse | undefined;
-  data: DevelopmentRequest | undefined;
+  data: TqmSampleRequest | undefined;
 }
 
-/** ListRequestHistoryRequest lists the status history of a request. */
-export interface ListRequestHistoryRequest {
+/** ListTqmSampleRequestHistoryRequest lists the status history of a request. */
+export interface ListTqmSampleRequestHistoryRequest {
   requestId: number;
 }
 
-/** ListRequestHistoryResponse returns the history, oldest first. */
-export interface ListRequestHistoryResponse {
+/** ListTqmSampleRequestHistoryResponse returns the history, oldest first. */
+export interface ListTqmSampleRequestHistoryResponse {
   base: BaseResponse | undefined;
-  data: DevelopmentRequestHistoryEntry[];
+  data: TqmSampleRequestHistoryEntry[];
 }
 
-function createBaseColorDetail(): ColorDetail {
+function createBaseTqmSampleColorDetail(): TqmSampleColorDetail {
   return {
     product: "",
     sampleForm: "",
@@ -631,8 +631,8 @@ function createBaseColorDetail(): ColorDetail {
   };
 }
 
-export const ColorDetail: MessageFns<ColorDetail> = {
-  encode(message: ColorDetail, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const TqmSampleColorDetail: MessageFns<TqmSampleColorDetail> = {
+  encode(message: TqmSampleColorDetail, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.product !== "") {
       writer.uint32(10).string(message.product);
     }
@@ -717,7 +717,7 @@ export const ColorDetail: MessageFns<ColorDetail> = {
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): ColorDetail {
+  decode(input: BinaryReader | Uint8Array, length?: number): TqmSampleColorDetail {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -726,7 +726,7 @@ export const ColorDetail: MessageFns<ColorDetail> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseColorDetail();
+      const message = createBaseTqmSampleColorDetail();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -958,7 +958,7 @@ export const ColorDetail: MessageFns<ColorDetail> = {
     }
   },
 
-  fromJSON(object: any): ColorDetail {
+  fromJSON(object: any): TqmSampleColorDetail {
     return {
       product: isSet(object.product) ? globalThis.String(object.product) : "",
       sampleForm: isSet(object.sampleForm)
@@ -1078,7 +1078,7 @@ export const ColorDetail: MessageFns<ColorDetail> = {
     };
   },
 
-  toJSON(message: ColorDetail): unknown {
+  toJSON(message: TqmSampleColorDetail): unknown {
     const obj: any = {};
     if (message.product !== "") {
       obj.product = message.product;
@@ -1164,11 +1164,11 @@ export const ColorDetail: MessageFns<ColorDetail> = {
     return obj;
   },
 
-  create(base?: DeepPartial<ColorDetail>): ColorDetail {
-    return ColorDetail.fromPartial(base ?? {});
+  create(base?: DeepPartial<TqmSampleColorDetail>): TqmSampleColorDetail {
+    return TqmSampleColorDetail.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<ColorDetail>): ColorDetail {
-    const message = createBaseColorDetail();
+  fromPartial(object: DeepPartial<TqmSampleColorDetail>): TqmSampleColorDetail {
+    const message = createBaseTqmSampleColorDetail();
     message.product = object.product ?? "";
     message.sampleForm = object.sampleForm ?? "";
     message.customerPolymer = object.customerPolymer ?? "";
@@ -1200,7 +1200,7 @@ export const ColorDetail: MessageFns<ColorDetail> = {
   },
 };
 
-function createBaseAdviceItem(): AdviceItem {
+function createBaseTqmSampleAdviceItem(): TqmSampleAdviceItem {
   return {
     itemId: 0,
     lineNo: 0,
@@ -1235,8 +1235,8 @@ function createBaseAdviceItem(): AdviceItem {
   };
 }
 
-export const AdviceItem: MessageFns<AdviceItem> = {
-  encode(message: AdviceItem, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const TqmSampleAdviceItem: MessageFns<TqmSampleAdviceItem> = {
+  encode(message: TqmSampleAdviceItem, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.itemId !== 0) {
       writer.uint32(8).int64(message.itemId);
     }
@@ -1330,7 +1330,7 @@ export const AdviceItem: MessageFns<AdviceItem> = {
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): AdviceItem {
+  decode(input: BinaryReader | Uint8Array, length?: number): TqmSampleAdviceItem {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -1339,7 +1339,7 @@ export const AdviceItem: MessageFns<AdviceItem> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseAdviceItem();
+      const message = createBaseTqmSampleAdviceItem();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -1595,7 +1595,7 @@ export const AdviceItem: MessageFns<AdviceItem> = {
     }
   },
 
-  fromJSON(object: any): AdviceItem {
+  fromJSON(object: any): TqmSampleAdviceItem {
     return {
       itemId: isSet(object.itemId)
         ? globalThis.Number(object.itemId)
@@ -1694,7 +1694,7 @@ export const AdviceItem: MessageFns<AdviceItem> = {
     };
   },
 
-  toJSON(message: AdviceItem): unknown {
+  toJSON(message: TqmSampleAdviceItem): unknown {
     const obj: any = {};
     if (message.itemId !== 0) {
       obj.itemId = Math.round(message.itemId);
@@ -1789,11 +1789,11 @@ export const AdviceItem: MessageFns<AdviceItem> = {
     return obj;
   },
 
-  create(base?: DeepPartial<AdviceItem>): AdviceItem {
-    return AdviceItem.fromPartial(base ?? {});
+  create(base?: DeepPartial<TqmSampleAdviceItem>): TqmSampleAdviceItem {
+    return TqmSampleAdviceItem.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<AdviceItem>): AdviceItem {
-    const message = createBaseAdviceItem();
+  fromPartial(object: DeepPartial<TqmSampleAdviceItem>): TqmSampleAdviceItem {
+    const message = createBaseTqmSampleAdviceItem();
     message.itemId = object.itemId ?? 0;
     message.lineNo = object.lineNo ?? 0;
     message.productName = object.productName ?? "";
@@ -1828,7 +1828,7 @@ export const AdviceItem: MessageFns<AdviceItem> = {
   },
 };
 
-function createBaseAdviceDetail(): AdviceDetail {
+function createBaseTqmSampleAdviceDetail(): TqmSampleAdviceDetail {
   return {
     dept: "",
     agent: "",
@@ -1845,8 +1845,8 @@ function createBaseAdviceDetail(): AdviceDetail {
   };
 }
 
-export const AdviceDetail: MessageFns<AdviceDetail> = {
-  encode(message: AdviceDetail, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const TqmSampleAdviceDetail: MessageFns<TqmSampleAdviceDetail> = {
+  encode(message: TqmSampleAdviceDetail, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.dept !== "") {
       writer.uint32(10).string(message.dept);
     }
@@ -1881,12 +1881,12 @@ export const AdviceDetail: MessageFns<AdviceDetail> = {
       writer.uint32(90).string(message.remarks);
     }
     for (const v of message.items) {
-      AdviceItem.encode(v!, writer.uint32(170).fork()).join();
+      TqmSampleAdviceItem.encode(v!, writer.uint32(170).fork()).join();
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): AdviceDetail {
+  decode(input: BinaryReader | Uint8Array, length?: number): TqmSampleAdviceDetail {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -1895,7 +1895,7 @@ export const AdviceDetail: MessageFns<AdviceDetail> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseAdviceDetail();
+      const message = createBaseTqmSampleAdviceDetail();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -1992,7 +1992,7 @@ export const AdviceDetail: MessageFns<AdviceDetail> = {
               break;
             }
 
-            message.items.push(AdviceItem.decode(reader, reader.uint32()));
+            message.items.push(TqmSampleAdviceItem.decode(reader, reader.uint32()));
             continue;
           }
         }
@@ -2007,7 +2007,7 @@ export const AdviceDetail: MessageFns<AdviceDetail> = {
     }
   },
 
-  fromJSON(object: any): AdviceDetail {
+  fromJSON(object: any): TqmSampleAdviceDetail {
     return {
       dept: isSet(object.dept) ? globalThis.String(object.dept) : "",
       agent: isSet(object.agent) ? globalThis.String(object.agent) : "",
@@ -2049,12 +2049,12 @@ export const AdviceDetail: MessageFns<AdviceDetail> = {
         : "",
       remarks: isSet(object.remarks) ? globalThis.String(object.remarks) : "",
       items: globalThis.Array.isArray(object?.items)
-        ? object.items.map((e: any) => AdviceItem.fromJSON(e))
+        ? object.items.map((e: any) => TqmSampleAdviceItem.fromJSON(e))
         : [],
     };
   },
 
-  toJSON(message: AdviceDetail): unknown {
+  toJSON(message: TqmSampleAdviceDetail): unknown {
     const obj: any = {};
     if (message.dept !== "") {
       obj.dept = message.dept;
@@ -2090,16 +2090,16 @@ export const AdviceDetail: MessageFns<AdviceDetail> = {
       obj.remarks = message.remarks;
     }
     if (message.items?.length) {
-      obj.items = message.items.map((e) => AdviceItem.toJSON(e));
+      obj.items = message.items.map((e) => TqmSampleAdviceItem.toJSON(e));
     }
     return obj;
   },
 
-  create(base?: DeepPartial<AdviceDetail>): AdviceDetail {
-    return AdviceDetail.fromPartial(base ?? {});
+  create(base?: DeepPartial<TqmSampleAdviceDetail>): TqmSampleAdviceDetail {
+    return TqmSampleAdviceDetail.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<AdviceDetail>): AdviceDetail {
-    const message = createBaseAdviceDetail();
+  fromPartial(object: DeepPartial<TqmSampleAdviceDetail>): TqmSampleAdviceDetail {
+    const message = createBaseTqmSampleAdviceDetail();
     message.dept = object.dept ?? "";
     message.agent = object.agent ?? "";
     message.contactPerson = object.contactPerson ?? "";
@@ -2111,12 +2111,12 @@ export const AdviceDetail: MessageFns<AdviceDetail> = {
     message.estimatedSellingPrice = object.estimatedSellingPrice ?? "";
     message.totalInvoiceUsd = object.totalInvoiceUsd ?? "";
     message.remarks = object.remarks ?? "";
-    message.items = object.items?.map((e) => AdviceItem.fromPartial(e)) || [];
+    message.items = object.items?.map((e) => TqmSampleAdviceItem.fromPartial(e)) || [];
     return message;
   },
 };
 
-function createBaseDevelopmentRequest(): DevelopmentRequest {
+function createBaseTqmSampleRequest(): TqmSampleRequest {
   return {
     requestId: 0,
     type: 0,
@@ -2139,8 +2139,8 @@ function createBaseDevelopmentRequest(): DevelopmentRequest {
   };
 }
 
-export const DevelopmentRequest: MessageFns<DevelopmentRequest> = {
-  encode(message: DevelopmentRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const TqmSampleRequest: MessageFns<TqmSampleRequest> = {
+  encode(message: TqmSampleRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.requestId !== 0) {
       writer.uint32(8).int64(message.requestId);
     }
@@ -2190,15 +2190,15 @@ export const DevelopmentRequest: MessageFns<DevelopmentRequest> = {
       AuditInfo.encode(message.audit, writer.uint32(130).fork()).join();
     }
     if (message.color !== undefined) {
-      ColorDetail.encode(message.color, writer.uint32(170).fork()).join();
+      TqmSampleColorDetail.encode(message.color, writer.uint32(170).fork()).join();
     }
     if (message.advice !== undefined) {
-      AdviceDetail.encode(message.advice, writer.uint32(178).fork()).join();
+      TqmSampleAdviceDetail.encode(message.advice, writer.uint32(178).fork()).join();
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): DevelopmentRequest {
+  decode(input: BinaryReader | Uint8Array, length?: number): TqmSampleRequest {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -2207,7 +2207,7 @@ export const DevelopmentRequest: MessageFns<DevelopmentRequest> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseDevelopmentRequest();
+      const message = createBaseTqmSampleRequest();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -2344,7 +2344,7 @@ export const DevelopmentRequest: MessageFns<DevelopmentRequest> = {
               break;
             }
 
-            message.color = ColorDetail.decode(reader, reader.uint32());
+            message.color = TqmSampleColorDetail.decode(reader, reader.uint32());
             continue;
           }
           case 22: {
@@ -2352,7 +2352,7 @@ export const DevelopmentRequest: MessageFns<DevelopmentRequest> = {
               break;
             }
 
-            message.advice = AdviceDetail.decode(reader, reader.uint32());
+            message.advice = TqmSampleAdviceDetail.decode(reader, reader.uint32());
             continue;
           }
         }
@@ -2367,7 +2367,7 @@ export const DevelopmentRequest: MessageFns<DevelopmentRequest> = {
     }
   },
 
-  fromJSON(object: any): DevelopmentRequest {
+  fromJSON(object: any): TqmSampleRequest {
     return {
       requestId: isSet(object.requestId)
         ? globalThis.Number(object.requestId)
@@ -2425,12 +2425,12 @@ export const DevelopmentRequest: MessageFns<DevelopmentRequest> = {
         ? globalThis.String(object.approver_name)
         : "",
       audit: isSet(object.audit) ? AuditInfo.fromJSON(object.audit) : undefined,
-      color: isSet(object.color) ? ColorDetail.fromJSON(object.color) : undefined,
-      advice: isSet(object.advice) ? AdviceDetail.fromJSON(object.advice) : undefined,
+      color: isSet(object.color) ? TqmSampleColorDetail.fromJSON(object.color) : undefined,
+      advice: isSet(object.advice) ? TqmSampleAdviceDetail.fromJSON(object.advice) : undefined,
     };
   },
 
-  toJSON(message: DevelopmentRequest): unknown {
+  toJSON(message: TqmSampleRequest): unknown {
     const obj: any = {};
     if (message.requestId !== 0) {
       obj.requestId = Math.round(message.requestId);
@@ -2481,19 +2481,19 @@ export const DevelopmentRequest: MessageFns<DevelopmentRequest> = {
       obj.audit = AuditInfo.toJSON(message.audit);
     }
     if (message.color !== undefined) {
-      obj.color = ColorDetail.toJSON(message.color);
+      obj.color = TqmSampleColorDetail.toJSON(message.color);
     }
     if (message.advice !== undefined) {
-      obj.advice = AdviceDetail.toJSON(message.advice);
+      obj.advice = TqmSampleAdviceDetail.toJSON(message.advice);
     }
     return obj;
   },
 
-  create(base?: DeepPartial<DevelopmentRequest>): DevelopmentRequest {
-    return DevelopmentRequest.fromPartial(base ?? {});
+  create(base?: DeepPartial<TqmSampleRequest>): TqmSampleRequest {
+    return TqmSampleRequest.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<DevelopmentRequest>): DevelopmentRequest {
-    const message = createBaseDevelopmentRequest();
+  fromPartial(object: DeepPartial<TqmSampleRequest>): TqmSampleRequest {
+    const message = createBaseTqmSampleRequest();
     message.requestId = object.requestId ?? 0;
     message.type = object.type ?? 0;
     message.requestNo = object.requestNo ?? "";
@@ -2513,16 +2513,16 @@ export const DevelopmentRequest: MessageFns<DevelopmentRequest> = {
       ? AuditInfo.fromPartial(object.audit)
       : undefined;
     message.color = (object.color !== undefined && object.color !== null)
-      ? ColorDetail.fromPartial(object.color)
+      ? TqmSampleColorDetail.fromPartial(object.color)
       : undefined;
     message.advice = (object.advice !== undefined && object.advice !== null)
-      ? AdviceDetail.fromPartial(object.advice)
+      ? TqmSampleAdviceDetail.fromPartial(object.advice)
       : undefined;
     return message;
   },
 };
 
-function createBaseDevelopmentRequestHistoryEntry(): DevelopmentRequestHistoryEntry {
+function createBaseTqmSampleRequestHistoryEntry(): TqmSampleRequestHistoryEntry {
   return {
     historyId: 0,
     requestId: 0,
@@ -2537,8 +2537,8 @@ function createBaseDevelopmentRequestHistoryEntry(): DevelopmentRequestHistoryEn
   };
 }
 
-export const DevelopmentRequestHistoryEntry: MessageFns<DevelopmentRequestHistoryEntry> = {
-  encode(message: DevelopmentRequestHistoryEntry, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const TqmSampleRequestHistoryEntry: MessageFns<TqmSampleRequestHistoryEntry> = {
+  encode(message: TqmSampleRequestHistoryEntry, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.historyId !== 0) {
       writer.uint32(8).int64(message.historyId);
     }
@@ -2572,7 +2572,7 @@ export const DevelopmentRequestHistoryEntry: MessageFns<DevelopmentRequestHistor
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): DevelopmentRequestHistoryEntry {
+  decode(input: BinaryReader | Uint8Array, length?: number): TqmSampleRequestHistoryEntry {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -2581,7 +2581,7 @@ export const DevelopmentRequestHistoryEntry: MessageFns<DevelopmentRequestHistor
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseDevelopmentRequestHistoryEntry();
+      const message = createBaseTqmSampleRequestHistoryEntry();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -2677,7 +2677,7 @@ export const DevelopmentRequestHistoryEntry: MessageFns<DevelopmentRequestHistor
     }
   },
 
-  fromJSON(object: any): DevelopmentRequestHistoryEntry {
+  fromJSON(object: any): TqmSampleRequestHistoryEntry {
     return {
       historyId: isSet(object.historyId)
         ? globalThis.Number(object.historyId)
@@ -2720,7 +2720,7 @@ export const DevelopmentRequestHistoryEntry: MessageFns<DevelopmentRequestHistor
     };
   },
 
-  toJSON(message: DevelopmentRequestHistoryEntry): unknown {
+  toJSON(message: TqmSampleRequestHistoryEntry): unknown {
     const obj: any = {};
     if (message.historyId !== 0) {
       obj.historyId = Math.round(message.historyId);
@@ -2755,11 +2755,11 @@ export const DevelopmentRequestHistoryEntry: MessageFns<DevelopmentRequestHistor
     return obj;
   },
 
-  create(base?: DeepPartial<DevelopmentRequestHistoryEntry>): DevelopmentRequestHistoryEntry {
-    return DevelopmentRequestHistoryEntry.fromPartial(base ?? {});
+  create(base?: DeepPartial<TqmSampleRequestHistoryEntry>): TqmSampleRequestHistoryEntry {
+    return TqmSampleRequestHistoryEntry.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<DevelopmentRequestHistoryEntry>): DevelopmentRequestHistoryEntry {
-    const message = createBaseDevelopmentRequestHistoryEntry();
+  fromPartial(object: DeepPartial<TqmSampleRequestHistoryEntry>): TqmSampleRequestHistoryEntry {
+    const message = createBaseTqmSampleRequestHistoryEntry();
     message.historyId = object.historyId ?? 0;
     message.requestId = object.requestId ?? 0;
     message.action = object.action ?? "";
@@ -2774,12 +2774,12 @@ export const DevelopmentRequestHistoryEntry: MessageFns<DevelopmentRequestHistor
   },
 };
 
-function createBaseCreateRequestRequest(): CreateRequestRequest {
+function createBaseCreateTqmSampleRequestRequest(): CreateTqmSampleRequestRequest {
   return { customerCode: "", customerName: "", color: undefined, advice: undefined };
 }
 
-export const CreateRequestRequest: MessageFns<CreateRequestRequest> = {
-  encode(message: CreateRequestRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const CreateTqmSampleRequestRequest: MessageFns<CreateTqmSampleRequestRequest> = {
+  encode(message: CreateTqmSampleRequestRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.customerCode !== "") {
       writer.uint32(10).string(message.customerCode);
     }
@@ -2787,15 +2787,15 @@ export const CreateRequestRequest: MessageFns<CreateRequestRequest> = {
       writer.uint32(18).string(message.customerName);
     }
     if (message.color !== undefined) {
-      ColorDetail.encode(message.color, writer.uint32(170).fork()).join();
+      TqmSampleColorDetail.encode(message.color, writer.uint32(170).fork()).join();
     }
     if (message.advice !== undefined) {
-      AdviceDetail.encode(message.advice, writer.uint32(178).fork()).join();
+      TqmSampleAdviceDetail.encode(message.advice, writer.uint32(178).fork()).join();
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): CreateRequestRequest {
+  decode(input: BinaryReader | Uint8Array, length?: number): CreateTqmSampleRequestRequest {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -2804,7 +2804,7 @@ export const CreateRequestRequest: MessageFns<CreateRequestRequest> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseCreateRequestRequest();
+      const message = createBaseCreateTqmSampleRequestRequest();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -2829,7 +2829,7 @@ export const CreateRequestRequest: MessageFns<CreateRequestRequest> = {
               break;
             }
 
-            message.color = ColorDetail.decode(reader, reader.uint32());
+            message.color = TqmSampleColorDetail.decode(reader, reader.uint32());
             continue;
           }
           case 22: {
@@ -2837,7 +2837,7 @@ export const CreateRequestRequest: MessageFns<CreateRequestRequest> = {
               break;
             }
 
-            message.advice = AdviceDetail.decode(reader, reader.uint32());
+            message.advice = TqmSampleAdviceDetail.decode(reader, reader.uint32());
             continue;
           }
         }
@@ -2852,7 +2852,7 @@ export const CreateRequestRequest: MessageFns<CreateRequestRequest> = {
     }
   },
 
-  fromJSON(object: any): CreateRequestRequest {
+  fromJSON(object: any): CreateTqmSampleRequestRequest {
     return {
       customerCode: isSet(object.customerCode)
         ? globalThis.String(object.customerCode)
@@ -2864,12 +2864,12 @@ export const CreateRequestRequest: MessageFns<CreateRequestRequest> = {
         : isSet(object.customer_name)
         ? globalThis.String(object.customer_name)
         : "",
-      color: isSet(object.color) ? ColorDetail.fromJSON(object.color) : undefined,
-      advice: isSet(object.advice) ? AdviceDetail.fromJSON(object.advice) : undefined,
+      color: isSet(object.color) ? TqmSampleColorDetail.fromJSON(object.color) : undefined,
+      advice: isSet(object.advice) ? TqmSampleAdviceDetail.fromJSON(object.advice) : undefined,
     };
   },
 
-  toJSON(message: CreateRequestRequest): unknown {
+  toJSON(message: CreateTqmSampleRequestRequest): unknown {
     const obj: any = {};
     if (message.customerCode !== "") {
       obj.customerCode = message.customerCode;
@@ -2878,47 +2878,47 @@ export const CreateRequestRequest: MessageFns<CreateRequestRequest> = {
       obj.customerName = message.customerName;
     }
     if (message.color !== undefined) {
-      obj.color = ColorDetail.toJSON(message.color);
+      obj.color = TqmSampleColorDetail.toJSON(message.color);
     }
     if (message.advice !== undefined) {
-      obj.advice = AdviceDetail.toJSON(message.advice);
+      obj.advice = TqmSampleAdviceDetail.toJSON(message.advice);
     }
     return obj;
   },
 
-  create(base?: DeepPartial<CreateRequestRequest>): CreateRequestRequest {
-    return CreateRequestRequest.fromPartial(base ?? {});
+  create(base?: DeepPartial<CreateTqmSampleRequestRequest>): CreateTqmSampleRequestRequest {
+    return CreateTqmSampleRequestRequest.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<CreateRequestRequest>): CreateRequestRequest {
-    const message = createBaseCreateRequestRequest();
+  fromPartial(object: DeepPartial<CreateTqmSampleRequestRequest>): CreateTqmSampleRequestRequest {
+    const message = createBaseCreateTqmSampleRequestRequest();
     message.customerCode = object.customerCode ?? "";
     message.customerName = object.customerName ?? "";
     message.color = (object.color !== undefined && object.color !== null)
-      ? ColorDetail.fromPartial(object.color)
+      ? TqmSampleColorDetail.fromPartial(object.color)
       : undefined;
     message.advice = (object.advice !== undefined && object.advice !== null)
-      ? AdviceDetail.fromPartial(object.advice)
+      ? TqmSampleAdviceDetail.fromPartial(object.advice)
       : undefined;
     return message;
   },
 };
 
-function createBaseCreateRequestResponse(): CreateRequestResponse {
+function createBaseCreateTqmSampleRequestResponse(): CreateTqmSampleRequestResponse {
   return { base: undefined, data: undefined };
 }
 
-export const CreateRequestResponse: MessageFns<CreateRequestResponse> = {
-  encode(message: CreateRequestResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const CreateTqmSampleRequestResponse: MessageFns<CreateTqmSampleRequestResponse> = {
+  encode(message: CreateTqmSampleRequestResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.base !== undefined) {
       BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
     }
     if (message.data !== undefined) {
-      DevelopmentRequest.encode(message.data, writer.uint32(18).fork()).join();
+      TqmSampleRequest.encode(message.data, writer.uint32(18).fork()).join();
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): CreateRequestResponse {
+  decode(input: BinaryReader | Uint8Array, length?: number): CreateTqmSampleRequestResponse {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -2927,7 +2927,7 @@ export const CreateRequestResponse: MessageFns<CreateRequestResponse> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseCreateRequestResponse();
+      const message = createBaseCreateTqmSampleRequestResponse();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -2944,7 +2944,7 @@ export const CreateRequestResponse: MessageFns<CreateRequestResponse> = {
               break;
             }
 
-            message.data = DevelopmentRequest.decode(reader, reader.uint32());
+            message.data = TqmSampleRequest.decode(reader, reader.uint32());
             continue;
           }
         }
@@ -2959,52 +2959,52 @@ export const CreateRequestResponse: MessageFns<CreateRequestResponse> = {
     }
   },
 
-  fromJSON(object: any): CreateRequestResponse {
+  fromJSON(object: any): CreateTqmSampleRequestResponse {
     return {
       base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
-      data: isSet(object.data) ? DevelopmentRequest.fromJSON(object.data) : undefined,
+      data: isSet(object.data) ? TqmSampleRequest.fromJSON(object.data) : undefined,
     };
   },
 
-  toJSON(message: CreateRequestResponse): unknown {
+  toJSON(message: CreateTqmSampleRequestResponse): unknown {
     const obj: any = {};
     if (message.base !== undefined) {
       obj.base = BaseResponse.toJSON(message.base);
     }
     if (message.data !== undefined) {
-      obj.data = DevelopmentRequest.toJSON(message.data);
+      obj.data = TqmSampleRequest.toJSON(message.data);
     }
     return obj;
   },
 
-  create(base?: DeepPartial<CreateRequestResponse>): CreateRequestResponse {
-    return CreateRequestResponse.fromPartial(base ?? {});
+  create(base?: DeepPartial<CreateTqmSampleRequestResponse>): CreateTqmSampleRequestResponse {
+    return CreateTqmSampleRequestResponse.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<CreateRequestResponse>): CreateRequestResponse {
-    const message = createBaseCreateRequestResponse();
+  fromPartial(object: DeepPartial<CreateTqmSampleRequestResponse>): CreateTqmSampleRequestResponse {
+    const message = createBaseCreateTqmSampleRequestResponse();
     message.base = (object.base !== undefined && object.base !== null)
       ? BaseResponse.fromPartial(object.base)
       : undefined;
     message.data = (object.data !== undefined && object.data !== null)
-      ? DevelopmentRequest.fromPartial(object.data)
+      ? TqmSampleRequest.fromPartial(object.data)
       : undefined;
     return message;
   },
 };
 
-function createBaseGetRequestRequest(): GetRequestRequest {
+function createBaseGetTqmSampleRequestRequest(): GetTqmSampleRequestRequest {
   return { requestId: 0 };
 }
 
-export const GetRequestRequest: MessageFns<GetRequestRequest> = {
-  encode(message: GetRequestRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const GetTqmSampleRequestRequest: MessageFns<GetTqmSampleRequestRequest> = {
+  encode(message: GetTqmSampleRequestRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.requestId !== 0) {
       writer.uint32(8).int64(message.requestId);
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): GetRequestRequest {
+  decode(input: BinaryReader | Uint8Array, length?: number): GetTqmSampleRequestRequest {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -3013,7 +3013,7 @@ export const GetRequestRequest: MessageFns<GetRequestRequest> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseGetRequestRequest();
+      const message = createBaseGetTqmSampleRequestRequest();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -3037,7 +3037,7 @@ export const GetRequestRequest: MessageFns<GetRequestRequest> = {
     }
   },
 
-  fromJSON(object: any): GetRequestRequest {
+  fromJSON(object: any): GetTqmSampleRequestRequest {
     return {
       requestId: isSet(object.requestId)
         ? globalThis.Number(object.requestId)
@@ -3047,7 +3047,7 @@ export const GetRequestRequest: MessageFns<GetRequestRequest> = {
     };
   },
 
-  toJSON(message: GetRequestRequest): unknown {
+  toJSON(message: GetTqmSampleRequestRequest): unknown {
     const obj: any = {};
     if (message.requestId !== 0) {
       obj.requestId = Math.round(message.requestId);
@@ -3055,32 +3055,32 @@ export const GetRequestRequest: MessageFns<GetRequestRequest> = {
     return obj;
   },
 
-  create(base?: DeepPartial<GetRequestRequest>): GetRequestRequest {
-    return GetRequestRequest.fromPartial(base ?? {});
+  create(base?: DeepPartial<GetTqmSampleRequestRequest>): GetTqmSampleRequestRequest {
+    return GetTqmSampleRequestRequest.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<GetRequestRequest>): GetRequestRequest {
-    const message = createBaseGetRequestRequest();
+  fromPartial(object: DeepPartial<GetTqmSampleRequestRequest>): GetTqmSampleRequestRequest {
+    const message = createBaseGetTqmSampleRequestRequest();
     message.requestId = object.requestId ?? 0;
     return message;
   },
 };
 
-function createBaseGetRequestResponse(): GetRequestResponse {
+function createBaseGetTqmSampleRequestResponse(): GetTqmSampleRequestResponse {
   return { base: undefined, data: undefined };
 }
 
-export const GetRequestResponse: MessageFns<GetRequestResponse> = {
-  encode(message: GetRequestResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const GetTqmSampleRequestResponse: MessageFns<GetTqmSampleRequestResponse> = {
+  encode(message: GetTqmSampleRequestResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.base !== undefined) {
       BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
     }
     if (message.data !== undefined) {
-      DevelopmentRequest.encode(message.data, writer.uint32(18).fork()).join();
+      TqmSampleRequest.encode(message.data, writer.uint32(18).fork()).join();
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): GetRequestResponse {
+  decode(input: BinaryReader | Uint8Array, length?: number): GetTqmSampleRequestResponse {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -3089,7 +3089,7 @@ export const GetRequestResponse: MessageFns<GetRequestResponse> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseGetRequestResponse();
+      const message = createBaseGetTqmSampleRequestResponse();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -3106,7 +3106,7 @@ export const GetRequestResponse: MessageFns<GetRequestResponse> = {
               break;
             }
 
-            message.data = DevelopmentRequest.decode(reader, reader.uint32());
+            message.data = TqmSampleRequest.decode(reader, reader.uint32());
             continue;
           }
         }
@@ -3121,45 +3121,45 @@ export const GetRequestResponse: MessageFns<GetRequestResponse> = {
     }
   },
 
-  fromJSON(object: any): GetRequestResponse {
+  fromJSON(object: any): GetTqmSampleRequestResponse {
     return {
       base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
-      data: isSet(object.data) ? DevelopmentRequest.fromJSON(object.data) : undefined,
+      data: isSet(object.data) ? TqmSampleRequest.fromJSON(object.data) : undefined,
     };
   },
 
-  toJSON(message: GetRequestResponse): unknown {
+  toJSON(message: GetTqmSampleRequestResponse): unknown {
     const obj: any = {};
     if (message.base !== undefined) {
       obj.base = BaseResponse.toJSON(message.base);
     }
     if (message.data !== undefined) {
-      obj.data = DevelopmentRequest.toJSON(message.data);
+      obj.data = TqmSampleRequest.toJSON(message.data);
     }
     return obj;
   },
 
-  create(base?: DeepPartial<GetRequestResponse>): GetRequestResponse {
-    return GetRequestResponse.fromPartial(base ?? {});
+  create(base?: DeepPartial<GetTqmSampleRequestResponse>): GetTqmSampleRequestResponse {
+    return GetTqmSampleRequestResponse.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<GetRequestResponse>): GetRequestResponse {
-    const message = createBaseGetRequestResponse();
+  fromPartial(object: DeepPartial<GetTqmSampleRequestResponse>): GetTqmSampleRequestResponse {
+    const message = createBaseGetTqmSampleRequestResponse();
     message.base = (object.base !== undefined && object.base !== null)
       ? BaseResponse.fromPartial(object.base)
       : undefined;
     message.data = (object.data !== undefined && object.data !== null)
-      ? DevelopmentRequest.fromPartial(object.data)
+      ? TqmSampleRequest.fromPartial(object.data)
       : undefined;
     return message;
   },
 };
 
-function createBaseUpdateRequestRequest(): UpdateRequestRequest {
+function createBaseUpdateTqmSampleRequestRequest(): UpdateTqmSampleRequestRequest {
   return { requestId: 0, customerCode: undefined, customerName: undefined, color: undefined, advice: undefined };
 }
 
-export const UpdateRequestRequest: MessageFns<UpdateRequestRequest> = {
-  encode(message: UpdateRequestRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const UpdateTqmSampleRequestRequest: MessageFns<UpdateTqmSampleRequestRequest> = {
+  encode(message: UpdateTqmSampleRequestRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.requestId !== 0) {
       writer.uint32(8).int64(message.requestId);
     }
@@ -3170,15 +3170,15 @@ export const UpdateRequestRequest: MessageFns<UpdateRequestRequest> = {
       writer.uint32(26).string(message.customerName);
     }
     if (message.color !== undefined) {
-      ColorDetail.encode(message.color, writer.uint32(170).fork()).join();
+      TqmSampleColorDetail.encode(message.color, writer.uint32(170).fork()).join();
     }
     if (message.advice !== undefined) {
-      AdviceDetail.encode(message.advice, writer.uint32(178).fork()).join();
+      TqmSampleAdviceDetail.encode(message.advice, writer.uint32(178).fork()).join();
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): UpdateRequestRequest {
+  decode(input: BinaryReader | Uint8Array, length?: number): UpdateTqmSampleRequestRequest {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -3187,7 +3187,7 @@ export const UpdateRequestRequest: MessageFns<UpdateRequestRequest> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseUpdateRequestRequest();
+      const message = createBaseUpdateTqmSampleRequestRequest();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -3220,7 +3220,7 @@ export const UpdateRequestRequest: MessageFns<UpdateRequestRequest> = {
               break;
             }
 
-            message.color = ColorDetail.decode(reader, reader.uint32());
+            message.color = TqmSampleColorDetail.decode(reader, reader.uint32());
             continue;
           }
           case 22: {
@@ -3228,7 +3228,7 @@ export const UpdateRequestRequest: MessageFns<UpdateRequestRequest> = {
               break;
             }
 
-            message.advice = AdviceDetail.decode(reader, reader.uint32());
+            message.advice = TqmSampleAdviceDetail.decode(reader, reader.uint32());
             continue;
           }
         }
@@ -3243,7 +3243,7 @@ export const UpdateRequestRequest: MessageFns<UpdateRequestRequest> = {
     }
   },
 
-  fromJSON(object: any): UpdateRequestRequest {
+  fromJSON(object: any): UpdateTqmSampleRequestRequest {
     return {
       requestId: isSet(object.requestId)
         ? globalThis.Number(object.requestId)
@@ -3260,12 +3260,12 @@ export const UpdateRequestRequest: MessageFns<UpdateRequestRequest> = {
         : isSet(object.customer_name)
         ? globalThis.String(object.customer_name)
         : undefined,
-      color: isSet(object.color) ? ColorDetail.fromJSON(object.color) : undefined,
-      advice: isSet(object.advice) ? AdviceDetail.fromJSON(object.advice) : undefined,
+      color: isSet(object.color) ? TqmSampleColorDetail.fromJSON(object.color) : undefined,
+      advice: isSet(object.advice) ? TqmSampleAdviceDetail.fromJSON(object.advice) : undefined,
     };
   },
 
-  toJSON(message: UpdateRequestRequest): unknown {
+  toJSON(message: UpdateTqmSampleRequestRequest): unknown {
     const obj: any = {};
     if (message.requestId !== 0) {
       obj.requestId = Math.round(message.requestId);
@@ -3277,48 +3277,48 @@ export const UpdateRequestRequest: MessageFns<UpdateRequestRequest> = {
       obj.customerName = message.customerName;
     }
     if (message.color !== undefined) {
-      obj.color = ColorDetail.toJSON(message.color);
+      obj.color = TqmSampleColorDetail.toJSON(message.color);
     }
     if (message.advice !== undefined) {
-      obj.advice = AdviceDetail.toJSON(message.advice);
+      obj.advice = TqmSampleAdviceDetail.toJSON(message.advice);
     }
     return obj;
   },
 
-  create(base?: DeepPartial<UpdateRequestRequest>): UpdateRequestRequest {
-    return UpdateRequestRequest.fromPartial(base ?? {});
+  create(base?: DeepPartial<UpdateTqmSampleRequestRequest>): UpdateTqmSampleRequestRequest {
+    return UpdateTqmSampleRequestRequest.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<UpdateRequestRequest>): UpdateRequestRequest {
-    const message = createBaseUpdateRequestRequest();
+  fromPartial(object: DeepPartial<UpdateTqmSampleRequestRequest>): UpdateTqmSampleRequestRequest {
+    const message = createBaseUpdateTqmSampleRequestRequest();
     message.requestId = object.requestId ?? 0;
     message.customerCode = object.customerCode ?? undefined;
     message.customerName = object.customerName ?? undefined;
     message.color = (object.color !== undefined && object.color !== null)
-      ? ColorDetail.fromPartial(object.color)
+      ? TqmSampleColorDetail.fromPartial(object.color)
       : undefined;
     message.advice = (object.advice !== undefined && object.advice !== null)
-      ? AdviceDetail.fromPartial(object.advice)
+      ? TqmSampleAdviceDetail.fromPartial(object.advice)
       : undefined;
     return message;
   },
 };
 
-function createBaseUpdateRequestResponse(): UpdateRequestResponse {
+function createBaseUpdateTqmSampleRequestResponse(): UpdateTqmSampleRequestResponse {
   return { base: undefined, data: undefined };
 }
 
-export const UpdateRequestResponse: MessageFns<UpdateRequestResponse> = {
-  encode(message: UpdateRequestResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const UpdateTqmSampleRequestResponse: MessageFns<UpdateTqmSampleRequestResponse> = {
+  encode(message: UpdateTqmSampleRequestResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.base !== undefined) {
       BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
     }
     if (message.data !== undefined) {
-      DevelopmentRequest.encode(message.data, writer.uint32(18).fork()).join();
+      TqmSampleRequest.encode(message.data, writer.uint32(18).fork()).join();
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): UpdateRequestResponse {
+  decode(input: BinaryReader | Uint8Array, length?: number): UpdateTqmSampleRequestResponse {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -3327,7 +3327,7 @@ export const UpdateRequestResponse: MessageFns<UpdateRequestResponse> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseUpdateRequestResponse();
+      const message = createBaseUpdateTqmSampleRequestResponse();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -3344,7 +3344,7 @@ export const UpdateRequestResponse: MessageFns<UpdateRequestResponse> = {
               break;
             }
 
-            message.data = DevelopmentRequest.decode(reader, reader.uint32());
+            message.data = TqmSampleRequest.decode(reader, reader.uint32());
             continue;
           }
         }
@@ -3359,40 +3359,40 @@ export const UpdateRequestResponse: MessageFns<UpdateRequestResponse> = {
     }
   },
 
-  fromJSON(object: any): UpdateRequestResponse {
+  fromJSON(object: any): UpdateTqmSampleRequestResponse {
     return {
       base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
-      data: isSet(object.data) ? DevelopmentRequest.fromJSON(object.data) : undefined,
+      data: isSet(object.data) ? TqmSampleRequest.fromJSON(object.data) : undefined,
     };
   },
 
-  toJSON(message: UpdateRequestResponse): unknown {
+  toJSON(message: UpdateTqmSampleRequestResponse): unknown {
     const obj: any = {};
     if (message.base !== undefined) {
       obj.base = BaseResponse.toJSON(message.base);
     }
     if (message.data !== undefined) {
-      obj.data = DevelopmentRequest.toJSON(message.data);
+      obj.data = TqmSampleRequest.toJSON(message.data);
     }
     return obj;
   },
 
-  create(base?: DeepPartial<UpdateRequestResponse>): UpdateRequestResponse {
-    return UpdateRequestResponse.fromPartial(base ?? {});
+  create(base?: DeepPartial<UpdateTqmSampleRequestResponse>): UpdateTqmSampleRequestResponse {
+    return UpdateTqmSampleRequestResponse.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<UpdateRequestResponse>): UpdateRequestResponse {
-    const message = createBaseUpdateRequestResponse();
+  fromPartial(object: DeepPartial<UpdateTqmSampleRequestResponse>): UpdateTqmSampleRequestResponse {
+    const message = createBaseUpdateTqmSampleRequestResponse();
     message.base = (object.base !== undefined && object.base !== null)
       ? BaseResponse.fromPartial(object.base)
       : undefined;
     message.data = (object.data !== undefined && object.data !== null)
-      ? DevelopmentRequest.fromPartial(object.data)
+      ? TqmSampleRequest.fromPartial(object.data)
       : undefined;
     return message;
   },
 };
 
-function createBaseListRequestsRequest(): ListRequestsRequest {
+function createBaseListTqmSampleRequestsRequest(): ListTqmSampleRequestsRequest {
   return {
     pagination: undefined,
     search: "",
@@ -3406,8 +3406,8 @@ function createBaseListRequestsRequest(): ListRequestsRequest {
   };
 }
 
-export const ListRequestsRequest: MessageFns<ListRequestsRequest> = {
-  encode(message: ListRequestsRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const ListTqmSampleRequestsRequest: MessageFns<ListTqmSampleRequestsRequest> = {
+  encode(message: ListTqmSampleRequestsRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.pagination !== undefined) {
       PaginationRequest.encode(message.pagination, writer.uint32(10).fork()).join();
     }
@@ -3438,7 +3438,7 @@ export const ListRequestsRequest: MessageFns<ListRequestsRequest> = {
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): ListRequestsRequest {
+  decode(input: BinaryReader | Uint8Array, length?: number): ListTqmSampleRequestsRequest {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -3447,7 +3447,7 @@ export const ListRequestsRequest: MessageFns<ListRequestsRequest> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseListRequestsRequest();
+      const message = createBaseListTqmSampleRequestsRequest();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -3535,7 +3535,7 @@ export const ListRequestsRequest: MessageFns<ListRequestsRequest> = {
     }
   },
 
-  fromJSON(object: any): ListRequestsRequest {
+  fromJSON(object: any): ListTqmSampleRequestsRequest {
     return {
       pagination: isSet(object.pagination) ? PaginationRequest.fromJSON(object.pagination) : undefined,
       search: isSet(object.search) ? globalThis.String(object.search) : "",
@@ -3569,7 +3569,7 @@ export const ListRequestsRequest: MessageFns<ListRequestsRequest> = {
     };
   },
 
-  toJSON(message: ListRequestsRequest): unknown {
+  toJSON(message: ListTqmSampleRequestsRequest): unknown {
     const obj: any = {};
     if (message.pagination !== undefined) {
       obj.pagination = PaginationRequest.toJSON(message.pagination);
@@ -3601,11 +3601,11 @@ export const ListRequestsRequest: MessageFns<ListRequestsRequest> = {
     return obj;
   },
 
-  create(base?: DeepPartial<ListRequestsRequest>): ListRequestsRequest {
-    return ListRequestsRequest.fromPartial(base ?? {});
+  create(base?: DeepPartial<ListTqmSampleRequestsRequest>): ListTqmSampleRequestsRequest {
+    return ListTqmSampleRequestsRequest.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<ListRequestsRequest>): ListRequestsRequest {
-    const message = createBaseListRequestsRequest();
+  fromPartial(object: DeepPartial<ListTqmSampleRequestsRequest>): ListTqmSampleRequestsRequest {
+    const message = createBaseListTqmSampleRequestsRequest();
     message.pagination = (object.pagination !== undefined && object.pagination !== null)
       ? PaginationRequest.fromPartial(object.pagination)
       : undefined;
@@ -3621,17 +3621,17 @@ export const ListRequestsRequest: MessageFns<ListRequestsRequest> = {
   },
 };
 
-function createBaseListRequestsResponse(): ListRequestsResponse {
+function createBaseListTqmSampleRequestsResponse(): ListTqmSampleRequestsResponse {
   return { base: undefined, data: [], pagination: undefined };
 }
 
-export const ListRequestsResponse: MessageFns<ListRequestsResponse> = {
-  encode(message: ListRequestsResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const ListTqmSampleRequestsResponse: MessageFns<ListTqmSampleRequestsResponse> = {
+  encode(message: ListTqmSampleRequestsResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.base !== undefined) {
       BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
     }
     for (const v of message.data) {
-      DevelopmentRequest.encode(v!, writer.uint32(18).fork()).join();
+      TqmSampleRequest.encode(v!, writer.uint32(18).fork()).join();
     }
     if (message.pagination !== undefined) {
       PaginationResponse.encode(message.pagination, writer.uint32(26).fork()).join();
@@ -3639,7 +3639,7 @@ export const ListRequestsResponse: MessageFns<ListRequestsResponse> = {
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): ListRequestsResponse {
+  decode(input: BinaryReader | Uint8Array, length?: number): ListTqmSampleRequestsResponse {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -3648,7 +3648,7 @@ export const ListRequestsResponse: MessageFns<ListRequestsResponse> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseListRequestsResponse();
+      const message = createBaseListTqmSampleRequestsResponse();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -3665,7 +3665,7 @@ export const ListRequestsResponse: MessageFns<ListRequestsResponse> = {
               break;
             }
 
-            message.data.push(DevelopmentRequest.decode(reader, reader.uint32()));
+            message.data.push(TqmSampleRequest.decode(reader, reader.uint32()));
             continue;
           }
           case 3: {
@@ -3688,21 +3688,21 @@ export const ListRequestsResponse: MessageFns<ListRequestsResponse> = {
     }
   },
 
-  fromJSON(object: any): ListRequestsResponse {
+  fromJSON(object: any): ListTqmSampleRequestsResponse {
     return {
       base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
-      data: globalThis.Array.isArray(object?.data) ? object.data.map((e: any) => DevelopmentRequest.fromJSON(e)) : [],
+      data: globalThis.Array.isArray(object?.data) ? object.data.map((e: any) => TqmSampleRequest.fromJSON(e)) : [],
       pagination: isSet(object.pagination) ? PaginationResponse.fromJSON(object.pagination) : undefined,
     };
   },
 
-  toJSON(message: ListRequestsResponse): unknown {
+  toJSON(message: ListTqmSampleRequestsResponse): unknown {
     const obj: any = {};
     if (message.base !== undefined) {
       obj.base = BaseResponse.toJSON(message.base);
     }
     if (message.data?.length) {
-      obj.data = message.data.map((e) => DevelopmentRequest.toJSON(e));
+      obj.data = message.data.map((e) => TqmSampleRequest.toJSON(e));
     }
     if (message.pagination !== undefined) {
       obj.pagination = PaginationResponse.toJSON(message.pagination);
@@ -3710,15 +3710,15 @@ export const ListRequestsResponse: MessageFns<ListRequestsResponse> = {
     return obj;
   },
 
-  create(base?: DeepPartial<ListRequestsResponse>): ListRequestsResponse {
-    return ListRequestsResponse.fromPartial(base ?? {});
+  create(base?: DeepPartial<ListTqmSampleRequestsResponse>): ListTqmSampleRequestsResponse {
+    return ListTqmSampleRequestsResponse.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<ListRequestsResponse>): ListRequestsResponse {
-    const message = createBaseListRequestsResponse();
+  fromPartial(object: DeepPartial<ListTqmSampleRequestsResponse>): ListTqmSampleRequestsResponse {
+    const message = createBaseListTqmSampleRequestsResponse();
     message.base = (object.base !== undefined && object.base !== null)
       ? BaseResponse.fromPartial(object.base)
       : undefined;
-    message.data = object.data?.map((e) => DevelopmentRequest.fromPartial(e)) || [];
+    message.data = object.data?.map((e) => TqmSampleRequest.fromPartial(e)) || [];
     message.pagination = (object.pagination !== undefined && object.pagination !== null)
       ? PaginationResponse.fromPartial(object.pagination)
       : undefined;
@@ -3726,19 +3726,19 @@ export const ListRequestsResponse: MessageFns<ListRequestsResponse> = {
   },
 };
 
-function createBaseSubmitRequestRequest(): SubmitRequestRequest {
+function createBaseSubmitTqmSampleRequestRequest(): SubmitTqmSampleRequestRequest {
   return { requestId: 0 };
 }
 
-export const SubmitRequestRequest: MessageFns<SubmitRequestRequest> = {
-  encode(message: SubmitRequestRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const SubmitTqmSampleRequestRequest: MessageFns<SubmitTqmSampleRequestRequest> = {
+  encode(message: SubmitTqmSampleRequestRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.requestId !== 0) {
       writer.uint32(8).int64(message.requestId);
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): SubmitRequestRequest {
+  decode(input: BinaryReader | Uint8Array, length?: number): SubmitTqmSampleRequestRequest {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -3747,7 +3747,7 @@ export const SubmitRequestRequest: MessageFns<SubmitRequestRequest> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseSubmitRequestRequest();
+      const message = createBaseSubmitTqmSampleRequestRequest();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -3771,7 +3771,7 @@ export const SubmitRequestRequest: MessageFns<SubmitRequestRequest> = {
     }
   },
 
-  fromJSON(object: any): SubmitRequestRequest {
+  fromJSON(object: any): SubmitTqmSampleRequestRequest {
     return {
       requestId: isSet(object.requestId)
         ? globalThis.Number(object.requestId)
@@ -3781,7 +3781,7 @@ export const SubmitRequestRequest: MessageFns<SubmitRequestRequest> = {
     };
   },
 
-  toJSON(message: SubmitRequestRequest): unknown {
+  toJSON(message: SubmitTqmSampleRequestRequest): unknown {
     const obj: any = {};
     if (message.requestId !== 0) {
       obj.requestId = Math.round(message.requestId);
@@ -3789,32 +3789,32 @@ export const SubmitRequestRequest: MessageFns<SubmitRequestRequest> = {
     return obj;
   },
 
-  create(base?: DeepPartial<SubmitRequestRequest>): SubmitRequestRequest {
-    return SubmitRequestRequest.fromPartial(base ?? {});
+  create(base?: DeepPartial<SubmitTqmSampleRequestRequest>): SubmitTqmSampleRequestRequest {
+    return SubmitTqmSampleRequestRequest.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<SubmitRequestRequest>): SubmitRequestRequest {
-    const message = createBaseSubmitRequestRequest();
+  fromPartial(object: DeepPartial<SubmitTqmSampleRequestRequest>): SubmitTqmSampleRequestRequest {
+    const message = createBaseSubmitTqmSampleRequestRequest();
     message.requestId = object.requestId ?? 0;
     return message;
   },
 };
 
-function createBaseSubmitRequestResponse(): SubmitRequestResponse {
+function createBaseSubmitTqmSampleRequestResponse(): SubmitTqmSampleRequestResponse {
   return { base: undefined, data: undefined };
 }
 
-export const SubmitRequestResponse: MessageFns<SubmitRequestResponse> = {
-  encode(message: SubmitRequestResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const SubmitTqmSampleRequestResponse: MessageFns<SubmitTqmSampleRequestResponse> = {
+  encode(message: SubmitTqmSampleRequestResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.base !== undefined) {
       BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
     }
     if (message.data !== undefined) {
-      DevelopmentRequest.encode(message.data, writer.uint32(18).fork()).join();
+      TqmSampleRequest.encode(message.data, writer.uint32(18).fork()).join();
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): SubmitRequestResponse {
+  decode(input: BinaryReader | Uint8Array, length?: number): SubmitTqmSampleRequestResponse {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -3823,7 +3823,7 @@ export const SubmitRequestResponse: MessageFns<SubmitRequestResponse> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseSubmitRequestResponse();
+      const message = createBaseSubmitTqmSampleRequestResponse();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -3840,7 +3840,7 @@ export const SubmitRequestResponse: MessageFns<SubmitRequestResponse> = {
               break;
             }
 
-            message.data = DevelopmentRequest.decode(reader, reader.uint32());
+            message.data = TqmSampleRequest.decode(reader, reader.uint32());
             continue;
           }
         }
@@ -3855,45 +3855,45 @@ export const SubmitRequestResponse: MessageFns<SubmitRequestResponse> = {
     }
   },
 
-  fromJSON(object: any): SubmitRequestResponse {
+  fromJSON(object: any): SubmitTqmSampleRequestResponse {
     return {
       base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
-      data: isSet(object.data) ? DevelopmentRequest.fromJSON(object.data) : undefined,
+      data: isSet(object.data) ? TqmSampleRequest.fromJSON(object.data) : undefined,
     };
   },
 
-  toJSON(message: SubmitRequestResponse): unknown {
+  toJSON(message: SubmitTqmSampleRequestResponse): unknown {
     const obj: any = {};
     if (message.base !== undefined) {
       obj.base = BaseResponse.toJSON(message.base);
     }
     if (message.data !== undefined) {
-      obj.data = DevelopmentRequest.toJSON(message.data);
+      obj.data = TqmSampleRequest.toJSON(message.data);
     }
     return obj;
   },
 
-  create(base?: DeepPartial<SubmitRequestResponse>): SubmitRequestResponse {
-    return SubmitRequestResponse.fromPartial(base ?? {});
+  create(base?: DeepPartial<SubmitTqmSampleRequestResponse>): SubmitTqmSampleRequestResponse {
+    return SubmitTqmSampleRequestResponse.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<SubmitRequestResponse>): SubmitRequestResponse {
-    const message = createBaseSubmitRequestResponse();
+  fromPartial(object: DeepPartial<SubmitTqmSampleRequestResponse>): SubmitTqmSampleRequestResponse {
+    const message = createBaseSubmitTqmSampleRequestResponse();
     message.base = (object.base !== undefined && object.base !== null)
       ? BaseResponse.fromPartial(object.base)
       : undefined;
     message.data = (object.data !== undefined && object.data !== null)
-      ? DevelopmentRequest.fromPartial(object.data)
+      ? TqmSampleRequest.fromPartial(object.data)
       : undefined;
     return message;
   },
 };
 
-function createBaseApproveRequestRequest(): ApproveRequestRequest {
+function createBaseApproveTqmSampleRequestRequest(): ApproveTqmSampleRequestRequest {
   return { requestId: 0, note: "" };
 }
 
-export const ApproveRequestRequest: MessageFns<ApproveRequestRequest> = {
-  encode(message: ApproveRequestRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const ApproveTqmSampleRequestRequest: MessageFns<ApproveTqmSampleRequestRequest> = {
+  encode(message: ApproveTqmSampleRequestRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.requestId !== 0) {
       writer.uint32(8).int64(message.requestId);
     }
@@ -3903,7 +3903,7 @@ export const ApproveRequestRequest: MessageFns<ApproveRequestRequest> = {
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): ApproveRequestRequest {
+  decode(input: BinaryReader | Uint8Array, length?: number): ApproveTqmSampleRequestRequest {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -3912,7 +3912,7 @@ export const ApproveRequestRequest: MessageFns<ApproveRequestRequest> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseApproveRequestRequest();
+      const message = createBaseApproveTqmSampleRequestRequest();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -3944,7 +3944,7 @@ export const ApproveRequestRequest: MessageFns<ApproveRequestRequest> = {
     }
   },
 
-  fromJSON(object: any): ApproveRequestRequest {
+  fromJSON(object: any): ApproveTqmSampleRequestRequest {
     return {
       requestId: isSet(object.requestId)
         ? globalThis.Number(object.requestId)
@@ -3955,7 +3955,7 @@ export const ApproveRequestRequest: MessageFns<ApproveRequestRequest> = {
     };
   },
 
-  toJSON(message: ApproveRequestRequest): unknown {
+  toJSON(message: ApproveTqmSampleRequestRequest): unknown {
     const obj: any = {};
     if (message.requestId !== 0) {
       obj.requestId = Math.round(message.requestId);
@@ -3966,33 +3966,33 @@ export const ApproveRequestRequest: MessageFns<ApproveRequestRequest> = {
     return obj;
   },
 
-  create(base?: DeepPartial<ApproveRequestRequest>): ApproveRequestRequest {
-    return ApproveRequestRequest.fromPartial(base ?? {});
+  create(base?: DeepPartial<ApproveTqmSampleRequestRequest>): ApproveTqmSampleRequestRequest {
+    return ApproveTqmSampleRequestRequest.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<ApproveRequestRequest>): ApproveRequestRequest {
-    const message = createBaseApproveRequestRequest();
+  fromPartial(object: DeepPartial<ApproveTqmSampleRequestRequest>): ApproveTqmSampleRequestRequest {
+    const message = createBaseApproveTqmSampleRequestRequest();
     message.requestId = object.requestId ?? 0;
     message.note = object.note ?? "";
     return message;
   },
 };
 
-function createBaseApproveRequestResponse(): ApproveRequestResponse {
+function createBaseApproveTqmSampleRequestResponse(): ApproveTqmSampleRequestResponse {
   return { base: undefined, data: undefined };
 }
 
-export const ApproveRequestResponse: MessageFns<ApproveRequestResponse> = {
-  encode(message: ApproveRequestResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const ApproveTqmSampleRequestResponse: MessageFns<ApproveTqmSampleRequestResponse> = {
+  encode(message: ApproveTqmSampleRequestResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.base !== undefined) {
       BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
     }
     if (message.data !== undefined) {
-      DevelopmentRequest.encode(message.data, writer.uint32(18).fork()).join();
+      TqmSampleRequest.encode(message.data, writer.uint32(18).fork()).join();
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): ApproveRequestResponse {
+  decode(input: BinaryReader | Uint8Array, length?: number): ApproveTqmSampleRequestResponse {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -4001,7 +4001,7 @@ export const ApproveRequestResponse: MessageFns<ApproveRequestResponse> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseApproveRequestResponse();
+      const message = createBaseApproveTqmSampleRequestResponse();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -4018,7 +4018,7 @@ export const ApproveRequestResponse: MessageFns<ApproveRequestResponse> = {
               break;
             }
 
-            message.data = DevelopmentRequest.decode(reader, reader.uint32());
+            message.data = TqmSampleRequest.decode(reader, reader.uint32());
             continue;
           }
         }
@@ -4033,45 +4033,45 @@ export const ApproveRequestResponse: MessageFns<ApproveRequestResponse> = {
     }
   },
 
-  fromJSON(object: any): ApproveRequestResponse {
+  fromJSON(object: any): ApproveTqmSampleRequestResponse {
     return {
       base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
-      data: isSet(object.data) ? DevelopmentRequest.fromJSON(object.data) : undefined,
+      data: isSet(object.data) ? TqmSampleRequest.fromJSON(object.data) : undefined,
     };
   },
 
-  toJSON(message: ApproveRequestResponse): unknown {
+  toJSON(message: ApproveTqmSampleRequestResponse): unknown {
     const obj: any = {};
     if (message.base !== undefined) {
       obj.base = BaseResponse.toJSON(message.base);
     }
     if (message.data !== undefined) {
-      obj.data = DevelopmentRequest.toJSON(message.data);
+      obj.data = TqmSampleRequest.toJSON(message.data);
     }
     return obj;
   },
 
-  create(base?: DeepPartial<ApproveRequestResponse>): ApproveRequestResponse {
-    return ApproveRequestResponse.fromPartial(base ?? {});
+  create(base?: DeepPartial<ApproveTqmSampleRequestResponse>): ApproveTqmSampleRequestResponse {
+    return ApproveTqmSampleRequestResponse.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<ApproveRequestResponse>): ApproveRequestResponse {
-    const message = createBaseApproveRequestResponse();
+  fromPartial(object: DeepPartial<ApproveTqmSampleRequestResponse>): ApproveTqmSampleRequestResponse {
+    const message = createBaseApproveTqmSampleRequestResponse();
     message.base = (object.base !== undefined && object.base !== null)
       ? BaseResponse.fromPartial(object.base)
       : undefined;
     message.data = (object.data !== undefined && object.data !== null)
-      ? DevelopmentRequest.fromPartial(object.data)
+      ? TqmSampleRequest.fromPartial(object.data)
       : undefined;
     return message;
   },
 };
 
-function createBaseRejectRequestRequest(): RejectRequestRequest {
+function createBaseRejectTqmSampleRequestRequest(): RejectTqmSampleRequestRequest {
   return { requestId: 0, reason: "" };
 }
 
-export const RejectRequestRequest: MessageFns<RejectRequestRequest> = {
-  encode(message: RejectRequestRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const RejectTqmSampleRequestRequest: MessageFns<RejectTqmSampleRequestRequest> = {
+  encode(message: RejectTqmSampleRequestRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.requestId !== 0) {
       writer.uint32(8).int64(message.requestId);
     }
@@ -4081,7 +4081,7 @@ export const RejectRequestRequest: MessageFns<RejectRequestRequest> = {
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): RejectRequestRequest {
+  decode(input: BinaryReader | Uint8Array, length?: number): RejectTqmSampleRequestRequest {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -4090,7 +4090,7 @@ export const RejectRequestRequest: MessageFns<RejectRequestRequest> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseRejectRequestRequest();
+      const message = createBaseRejectTqmSampleRequestRequest();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -4122,7 +4122,7 @@ export const RejectRequestRequest: MessageFns<RejectRequestRequest> = {
     }
   },
 
-  fromJSON(object: any): RejectRequestRequest {
+  fromJSON(object: any): RejectTqmSampleRequestRequest {
     return {
       requestId: isSet(object.requestId)
         ? globalThis.Number(object.requestId)
@@ -4133,7 +4133,7 @@ export const RejectRequestRequest: MessageFns<RejectRequestRequest> = {
     };
   },
 
-  toJSON(message: RejectRequestRequest): unknown {
+  toJSON(message: RejectTqmSampleRequestRequest): unknown {
     const obj: any = {};
     if (message.requestId !== 0) {
       obj.requestId = Math.round(message.requestId);
@@ -4144,33 +4144,33 @@ export const RejectRequestRequest: MessageFns<RejectRequestRequest> = {
     return obj;
   },
 
-  create(base?: DeepPartial<RejectRequestRequest>): RejectRequestRequest {
-    return RejectRequestRequest.fromPartial(base ?? {});
+  create(base?: DeepPartial<RejectTqmSampleRequestRequest>): RejectTqmSampleRequestRequest {
+    return RejectTqmSampleRequestRequest.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<RejectRequestRequest>): RejectRequestRequest {
-    const message = createBaseRejectRequestRequest();
+  fromPartial(object: DeepPartial<RejectTqmSampleRequestRequest>): RejectTqmSampleRequestRequest {
+    const message = createBaseRejectTqmSampleRequestRequest();
     message.requestId = object.requestId ?? 0;
     message.reason = object.reason ?? "";
     return message;
   },
 };
 
-function createBaseRejectRequestResponse(): RejectRequestResponse {
+function createBaseRejectTqmSampleRequestResponse(): RejectTqmSampleRequestResponse {
   return { base: undefined, data: undefined };
 }
 
-export const RejectRequestResponse: MessageFns<RejectRequestResponse> = {
-  encode(message: RejectRequestResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const RejectTqmSampleRequestResponse: MessageFns<RejectTqmSampleRequestResponse> = {
+  encode(message: RejectTqmSampleRequestResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.base !== undefined) {
       BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
     }
     if (message.data !== undefined) {
-      DevelopmentRequest.encode(message.data, writer.uint32(18).fork()).join();
+      TqmSampleRequest.encode(message.data, writer.uint32(18).fork()).join();
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): RejectRequestResponse {
+  decode(input: BinaryReader | Uint8Array, length?: number): RejectTqmSampleRequestResponse {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -4179,7 +4179,7 @@ export const RejectRequestResponse: MessageFns<RejectRequestResponse> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseRejectRequestResponse();
+      const message = createBaseRejectTqmSampleRequestResponse();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -4196,7 +4196,7 @@ export const RejectRequestResponse: MessageFns<RejectRequestResponse> = {
               break;
             }
 
-            message.data = DevelopmentRequest.decode(reader, reader.uint32());
+            message.data = TqmSampleRequest.decode(reader, reader.uint32());
             continue;
           }
         }
@@ -4211,45 +4211,45 @@ export const RejectRequestResponse: MessageFns<RejectRequestResponse> = {
     }
   },
 
-  fromJSON(object: any): RejectRequestResponse {
+  fromJSON(object: any): RejectTqmSampleRequestResponse {
     return {
       base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
-      data: isSet(object.data) ? DevelopmentRequest.fromJSON(object.data) : undefined,
+      data: isSet(object.data) ? TqmSampleRequest.fromJSON(object.data) : undefined,
     };
   },
 
-  toJSON(message: RejectRequestResponse): unknown {
+  toJSON(message: RejectTqmSampleRequestResponse): unknown {
     const obj: any = {};
     if (message.base !== undefined) {
       obj.base = BaseResponse.toJSON(message.base);
     }
     if (message.data !== undefined) {
-      obj.data = DevelopmentRequest.toJSON(message.data);
+      obj.data = TqmSampleRequest.toJSON(message.data);
     }
     return obj;
   },
 
-  create(base?: DeepPartial<RejectRequestResponse>): RejectRequestResponse {
-    return RejectRequestResponse.fromPartial(base ?? {});
+  create(base?: DeepPartial<RejectTqmSampleRequestResponse>): RejectTqmSampleRequestResponse {
+    return RejectTqmSampleRequestResponse.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<RejectRequestResponse>): RejectRequestResponse {
-    const message = createBaseRejectRequestResponse();
+  fromPartial(object: DeepPartial<RejectTqmSampleRequestResponse>): RejectTqmSampleRequestResponse {
+    const message = createBaseRejectTqmSampleRequestResponse();
     message.base = (object.base !== undefined && object.base !== null)
       ? BaseResponse.fromPartial(object.base)
       : undefined;
     message.data = (object.data !== undefined && object.data !== null)
-      ? DevelopmentRequest.fromPartial(object.data)
+      ? TqmSampleRequest.fromPartial(object.data)
       : undefined;
     return message;
   },
 };
 
-function createBaseReviseRequestRequest(): ReviseRequestRequest {
+function createBaseReviseTqmSampleRequestRequest(): ReviseTqmSampleRequestRequest {
   return { requestId: 0, note: "" };
 }
 
-export const ReviseRequestRequest: MessageFns<ReviseRequestRequest> = {
-  encode(message: ReviseRequestRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const ReviseTqmSampleRequestRequest: MessageFns<ReviseTqmSampleRequestRequest> = {
+  encode(message: ReviseTqmSampleRequestRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.requestId !== 0) {
       writer.uint32(8).int64(message.requestId);
     }
@@ -4259,7 +4259,7 @@ export const ReviseRequestRequest: MessageFns<ReviseRequestRequest> = {
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): ReviseRequestRequest {
+  decode(input: BinaryReader | Uint8Array, length?: number): ReviseTqmSampleRequestRequest {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -4268,7 +4268,7 @@ export const ReviseRequestRequest: MessageFns<ReviseRequestRequest> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseReviseRequestRequest();
+      const message = createBaseReviseTqmSampleRequestRequest();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -4300,7 +4300,7 @@ export const ReviseRequestRequest: MessageFns<ReviseRequestRequest> = {
     }
   },
 
-  fromJSON(object: any): ReviseRequestRequest {
+  fromJSON(object: any): ReviseTqmSampleRequestRequest {
     return {
       requestId: isSet(object.requestId)
         ? globalThis.Number(object.requestId)
@@ -4311,7 +4311,7 @@ export const ReviseRequestRequest: MessageFns<ReviseRequestRequest> = {
     };
   },
 
-  toJSON(message: ReviseRequestRequest): unknown {
+  toJSON(message: ReviseTqmSampleRequestRequest): unknown {
     const obj: any = {};
     if (message.requestId !== 0) {
       obj.requestId = Math.round(message.requestId);
@@ -4322,33 +4322,33 @@ export const ReviseRequestRequest: MessageFns<ReviseRequestRequest> = {
     return obj;
   },
 
-  create(base?: DeepPartial<ReviseRequestRequest>): ReviseRequestRequest {
-    return ReviseRequestRequest.fromPartial(base ?? {});
+  create(base?: DeepPartial<ReviseTqmSampleRequestRequest>): ReviseTqmSampleRequestRequest {
+    return ReviseTqmSampleRequestRequest.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<ReviseRequestRequest>): ReviseRequestRequest {
-    const message = createBaseReviseRequestRequest();
+  fromPartial(object: DeepPartial<ReviseTqmSampleRequestRequest>): ReviseTqmSampleRequestRequest {
+    const message = createBaseReviseTqmSampleRequestRequest();
     message.requestId = object.requestId ?? 0;
     message.note = object.note ?? "";
     return message;
   },
 };
 
-function createBaseReviseRequestResponse(): ReviseRequestResponse {
+function createBaseReviseTqmSampleRequestResponse(): ReviseTqmSampleRequestResponse {
   return { base: undefined, data: undefined };
 }
 
-export const ReviseRequestResponse: MessageFns<ReviseRequestResponse> = {
-  encode(message: ReviseRequestResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const ReviseTqmSampleRequestResponse: MessageFns<ReviseTqmSampleRequestResponse> = {
+  encode(message: ReviseTqmSampleRequestResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.base !== undefined) {
       BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
     }
     if (message.data !== undefined) {
-      DevelopmentRequest.encode(message.data, writer.uint32(18).fork()).join();
+      TqmSampleRequest.encode(message.data, writer.uint32(18).fork()).join();
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): ReviseRequestResponse {
+  decode(input: BinaryReader | Uint8Array, length?: number): ReviseTqmSampleRequestResponse {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -4357,7 +4357,7 @@ export const ReviseRequestResponse: MessageFns<ReviseRequestResponse> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseReviseRequestResponse();
+      const message = createBaseReviseTqmSampleRequestResponse();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -4374,7 +4374,7 @@ export const ReviseRequestResponse: MessageFns<ReviseRequestResponse> = {
               break;
             }
 
-            message.data = DevelopmentRequest.decode(reader, reader.uint32());
+            message.data = TqmSampleRequest.decode(reader, reader.uint32());
             continue;
           }
         }
@@ -4389,45 +4389,45 @@ export const ReviseRequestResponse: MessageFns<ReviseRequestResponse> = {
     }
   },
 
-  fromJSON(object: any): ReviseRequestResponse {
+  fromJSON(object: any): ReviseTqmSampleRequestResponse {
     return {
       base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
-      data: isSet(object.data) ? DevelopmentRequest.fromJSON(object.data) : undefined,
+      data: isSet(object.data) ? TqmSampleRequest.fromJSON(object.data) : undefined,
     };
   },
 
-  toJSON(message: ReviseRequestResponse): unknown {
+  toJSON(message: ReviseTqmSampleRequestResponse): unknown {
     const obj: any = {};
     if (message.base !== undefined) {
       obj.base = BaseResponse.toJSON(message.base);
     }
     if (message.data !== undefined) {
-      obj.data = DevelopmentRequest.toJSON(message.data);
+      obj.data = TqmSampleRequest.toJSON(message.data);
     }
     return obj;
   },
 
-  create(base?: DeepPartial<ReviseRequestResponse>): ReviseRequestResponse {
-    return ReviseRequestResponse.fromPartial(base ?? {});
+  create(base?: DeepPartial<ReviseTqmSampleRequestResponse>): ReviseTqmSampleRequestResponse {
+    return ReviseTqmSampleRequestResponse.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<ReviseRequestResponse>): ReviseRequestResponse {
-    const message = createBaseReviseRequestResponse();
+  fromPartial(object: DeepPartial<ReviseTqmSampleRequestResponse>): ReviseTqmSampleRequestResponse {
+    const message = createBaseReviseTqmSampleRequestResponse();
     message.base = (object.base !== undefined && object.base !== null)
       ? BaseResponse.fromPartial(object.base)
       : undefined;
     message.data = (object.data !== undefined && object.data !== null)
-      ? DevelopmentRequest.fromPartial(object.data)
+      ? TqmSampleRequest.fromPartial(object.data)
       : undefined;
     return message;
   },
 };
 
-function createBaseCancelRequestRequest(): CancelRequestRequest {
+function createBaseCancelTqmSampleRequestRequest(): CancelTqmSampleRequestRequest {
   return { requestId: 0, reason: "" };
 }
 
-export const CancelRequestRequest: MessageFns<CancelRequestRequest> = {
-  encode(message: CancelRequestRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const CancelTqmSampleRequestRequest: MessageFns<CancelTqmSampleRequestRequest> = {
+  encode(message: CancelTqmSampleRequestRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.requestId !== 0) {
       writer.uint32(8).int64(message.requestId);
     }
@@ -4437,7 +4437,7 @@ export const CancelRequestRequest: MessageFns<CancelRequestRequest> = {
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): CancelRequestRequest {
+  decode(input: BinaryReader | Uint8Array, length?: number): CancelTqmSampleRequestRequest {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -4446,7 +4446,7 @@ export const CancelRequestRequest: MessageFns<CancelRequestRequest> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseCancelRequestRequest();
+      const message = createBaseCancelTqmSampleRequestRequest();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -4478,7 +4478,7 @@ export const CancelRequestRequest: MessageFns<CancelRequestRequest> = {
     }
   },
 
-  fromJSON(object: any): CancelRequestRequest {
+  fromJSON(object: any): CancelTqmSampleRequestRequest {
     return {
       requestId: isSet(object.requestId)
         ? globalThis.Number(object.requestId)
@@ -4489,7 +4489,7 @@ export const CancelRequestRequest: MessageFns<CancelRequestRequest> = {
     };
   },
 
-  toJSON(message: CancelRequestRequest): unknown {
+  toJSON(message: CancelTqmSampleRequestRequest): unknown {
     const obj: any = {};
     if (message.requestId !== 0) {
       obj.requestId = Math.round(message.requestId);
@@ -4500,33 +4500,33 @@ export const CancelRequestRequest: MessageFns<CancelRequestRequest> = {
     return obj;
   },
 
-  create(base?: DeepPartial<CancelRequestRequest>): CancelRequestRequest {
-    return CancelRequestRequest.fromPartial(base ?? {});
+  create(base?: DeepPartial<CancelTqmSampleRequestRequest>): CancelTqmSampleRequestRequest {
+    return CancelTqmSampleRequestRequest.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<CancelRequestRequest>): CancelRequestRequest {
-    const message = createBaseCancelRequestRequest();
+  fromPartial(object: DeepPartial<CancelTqmSampleRequestRequest>): CancelTqmSampleRequestRequest {
+    const message = createBaseCancelTqmSampleRequestRequest();
     message.requestId = object.requestId ?? 0;
     message.reason = object.reason ?? "";
     return message;
   },
 };
 
-function createBaseCancelRequestResponse(): CancelRequestResponse {
+function createBaseCancelTqmSampleRequestResponse(): CancelTqmSampleRequestResponse {
   return { base: undefined, data: undefined };
 }
 
-export const CancelRequestResponse: MessageFns<CancelRequestResponse> = {
-  encode(message: CancelRequestResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const CancelTqmSampleRequestResponse: MessageFns<CancelTqmSampleRequestResponse> = {
+  encode(message: CancelTqmSampleRequestResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.base !== undefined) {
       BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
     }
     if (message.data !== undefined) {
-      DevelopmentRequest.encode(message.data, writer.uint32(18).fork()).join();
+      TqmSampleRequest.encode(message.data, writer.uint32(18).fork()).join();
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): CancelRequestResponse {
+  decode(input: BinaryReader | Uint8Array, length?: number): CancelTqmSampleRequestResponse {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -4535,7 +4535,7 @@ export const CancelRequestResponse: MessageFns<CancelRequestResponse> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseCancelRequestResponse();
+      const message = createBaseCancelTqmSampleRequestResponse();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -4552,7 +4552,7 @@ export const CancelRequestResponse: MessageFns<CancelRequestResponse> = {
               break;
             }
 
-            message.data = DevelopmentRequest.decode(reader, reader.uint32());
+            message.data = TqmSampleRequest.decode(reader, reader.uint32());
             continue;
           }
         }
@@ -4567,52 +4567,52 @@ export const CancelRequestResponse: MessageFns<CancelRequestResponse> = {
     }
   },
 
-  fromJSON(object: any): CancelRequestResponse {
+  fromJSON(object: any): CancelTqmSampleRequestResponse {
     return {
       base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
-      data: isSet(object.data) ? DevelopmentRequest.fromJSON(object.data) : undefined,
+      data: isSet(object.data) ? TqmSampleRequest.fromJSON(object.data) : undefined,
     };
   },
 
-  toJSON(message: CancelRequestResponse): unknown {
+  toJSON(message: CancelTqmSampleRequestResponse): unknown {
     const obj: any = {};
     if (message.base !== undefined) {
       obj.base = BaseResponse.toJSON(message.base);
     }
     if (message.data !== undefined) {
-      obj.data = DevelopmentRequest.toJSON(message.data);
+      obj.data = TqmSampleRequest.toJSON(message.data);
     }
     return obj;
   },
 
-  create(base?: DeepPartial<CancelRequestResponse>): CancelRequestResponse {
-    return CancelRequestResponse.fromPartial(base ?? {});
+  create(base?: DeepPartial<CancelTqmSampleRequestResponse>): CancelTqmSampleRequestResponse {
+    return CancelTqmSampleRequestResponse.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<CancelRequestResponse>): CancelRequestResponse {
-    const message = createBaseCancelRequestResponse();
+  fromPartial(object: DeepPartial<CancelTqmSampleRequestResponse>): CancelTqmSampleRequestResponse {
+    const message = createBaseCancelTqmSampleRequestResponse();
     message.base = (object.base !== undefined && object.base !== null)
       ? BaseResponse.fromPartial(object.base)
       : undefined;
     message.data = (object.data !== undefined && object.data !== null)
-      ? DevelopmentRequest.fromPartial(object.data)
+      ? TqmSampleRequest.fromPartial(object.data)
       : undefined;
     return message;
   },
 };
 
-function createBaseDuplicateRequestRequest(): DuplicateRequestRequest {
+function createBaseDuplicateTqmSampleRequestRequest(): DuplicateTqmSampleRequestRequest {
   return { requestId: 0 };
 }
 
-export const DuplicateRequestRequest: MessageFns<DuplicateRequestRequest> = {
-  encode(message: DuplicateRequestRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const DuplicateTqmSampleRequestRequest: MessageFns<DuplicateTqmSampleRequestRequest> = {
+  encode(message: DuplicateTqmSampleRequestRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.requestId !== 0) {
       writer.uint32(8).int64(message.requestId);
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): DuplicateRequestRequest {
+  decode(input: BinaryReader | Uint8Array, length?: number): DuplicateTqmSampleRequestRequest {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -4621,7 +4621,7 @@ export const DuplicateRequestRequest: MessageFns<DuplicateRequestRequest> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseDuplicateRequestRequest();
+      const message = createBaseDuplicateTqmSampleRequestRequest();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -4645,7 +4645,7 @@ export const DuplicateRequestRequest: MessageFns<DuplicateRequestRequest> = {
     }
   },
 
-  fromJSON(object: any): DuplicateRequestRequest {
+  fromJSON(object: any): DuplicateTqmSampleRequestRequest {
     return {
       requestId: isSet(object.requestId)
         ? globalThis.Number(object.requestId)
@@ -4655,7 +4655,7 @@ export const DuplicateRequestRequest: MessageFns<DuplicateRequestRequest> = {
     };
   },
 
-  toJSON(message: DuplicateRequestRequest): unknown {
+  toJSON(message: DuplicateTqmSampleRequestRequest): unknown {
     const obj: any = {};
     if (message.requestId !== 0) {
       obj.requestId = Math.round(message.requestId);
@@ -4663,32 +4663,32 @@ export const DuplicateRequestRequest: MessageFns<DuplicateRequestRequest> = {
     return obj;
   },
 
-  create(base?: DeepPartial<DuplicateRequestRequest>): DuplicateRequestRequest {
-    return DuplicateRequestRequest.fromPartial(base ?? {});
+  create(base?: DeepPartial<DuplicateTqmSampleRequestRequest>): DuplicateTqmSampleRequestRequest {
+    return DuplicateTqmSampleRequestRequest.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<DuplicateRequestRequest>): DuplicateRequestRequest {
-    const message = createBaseDuplicateRequestRequest();
+  fromPartial(object: DeepPartial<DuplicateTqmSampleRequestRequest>): DuplicateTqmSampleRequestRequest {
+    const message = createBaseDuplicateTqmSampleRequestRequest();
     message.requestId = object.requestId ?? 0;
     return message;
   },
 };
 
-function createBaseDuplicateRequestResponse(): DuplicateRequestResponse {
+function createBaseDuplicateTqmSampleRequestResponse(): DuplicateTqmSampleRequestResponse {
   return { base: undefined, data: undefined };
 }
 
-export const DuplicateRequestResponse: MessageFns<DuplicateRequestResponse> = {
-  encode(message: DuplicateRequestResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const DuplicateTqmSampleRequestResponse: MessageFns<DuplicateTqmSampleRequestResponse> = {
+  encode(message: DuplicateTqmSampleRequestResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.base !== undefined) {
       BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
     }
     if (message.data !== undefined) {
-      DevelopmentRequest.encode(message.data, writer.uint32(18).fork()).join();
+      TqmSampleRequest.encode(message.data, writer.uint32(18).fork()).join();
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): DuplicateRequestResponse {
+  decode(input: BinaryReader | Uint8Array, length?: number): DuplicateTqmSampleRequestResponse {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -4697,7 +4697,7 @@ export const DuplicateRequestResponse: MessageFns<DuplicateRequestResponse> = {
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseDuplicateRequestResponse();
+      const message = createBaseDuplicateTqmSampleRequestResponse();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -4714,7 +4714,7 @@ export const DuplicateRequestResponse: MessageFns<DuplicateRequestResponse> = {
               break;
             }
 
-            message.data = DevelopmentRequest.decode(reader, reader.uint32());
+            message.data = TqmSampleRequest.decode(reader, reader.uint32());
             continue;
           }
         }
@@ -4729,52 +4729,52 @@ export const DuplicateRequestResponse: MessageFns<DuplicateRequestResponse> = {
     }
   },
 
-  fromJSON(object: any): DuplicateRequestResponse {
+  fromJSON(object: any): DuplicateTqmSampleRequestResponse {
     return {
       base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
-      data: isSet(object.data) ? DevelopmentRequest.fromJSON(object.data) : undefined,
+      data: isSet(object.data) ? TqmSampleRequest.fromJSON(object.data) : undefined,
     };
   },
 
-  toJSON(message: DuplicateRequestResponse): unknown {
+  toJSON(message: DuplicateTqmSampleRequestResponse): unknown {
     const obj: any = {};
     if (message.base !== undefined) {
       obj.base = BaseResponse.toJSON(message.base);
     }
     if (message.data !== undefined) {
-      obj.data = DevelopmentRequest.toJSON(message.data);
+      obj.data = TqmSampleRequest.toJSON(message.data);
     }
     return obj;
   },
 
-  create(base?: DeepPartial<DuplicateRequestResponse>): DuplicateRequestResponse {
-    return DuplicateRequestResponse.fromPartial(base ?? {});
+  create(base?: DeepPartial<DuplicateTqmSampleRequestResponse>): DuplicateTqmSampleRequestResponse {
+    return DuplicateTqmSampleRequestResponse.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<DuplicateRequestResponse>): DuplicateRequestResponse {
-    const message = createBaseDuplicateRequestResponse();
+  fromPartial(object: DeepPartial<DuplicateTqmSampleRequestResponse>): DuplicateTqmSampleRequestResponse {
+    const message = createBaseDuplicateTqmSampleRequestResponse();
     message.base = (object.base !== undefined && object.base !== null)
       ? BaseResponse.fromPartial(object.base)
       : undefined;
     message.data = (object.data !== undefined && object.data !== null)
-      ? DevelopmentRequest.fromPartial(object.data)
+      ? TqmSampleRequest.fromPartial(object.data)
       : undefined;
     return message;
   },
 };
 
-function createBaseListRequestHistoryRequest(): ListRequestHistoryRequest {
+function createBaseListTqmSampleRequestHistoryRequest(): ListTqmSampleRequestHistoryRequest {
   return { requestId: 0 };
 }
 
-export const ListRequestHistoryRequest: MessageFns<ListRequestHistoryRequest> = {
-  encode(message: ListRequestHistoryRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const ListTqmSampleRequestHistoryRequest: MessageFns<ListTqmSampleRequestHistoryRequest> = {
+  encode(message: ListTqmSampleRequestHistoryRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.requestId !== 0) {
       writer.uint32(8).int64(message.requestId);
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): ListRequestHistoryRequest {
+  decode(input: BinaryReader | Uint8Array, length?: number): ListTqmSampleRequestHistoryRequest {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -4783,7 +4783,7 @@ export const ListRequestHistoryRequest: MessageFns<ListRequestHistoryRequest> = 
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseListRequestHistoryRequest();
+      const message = createBaseListTqmSampleRequestHistoryRequest();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -4807,7 +4807,7 @@ export const ListRequestHistoryRequest: MessageFns<ListRequestHistoryRequest> = 
     }
   },
 
-  fromJSON(object: any): ListRequestHistoryRequest {
+  fromJSON(object: any): ListTqmSampleRequestHistoryRequest {
     return {
       requestId: isSet(object.requestId)
         ? globalThis.Number(object.requestId)
@@ -4817,7 +4817,7 @@ export const ListRequestHistoryRequest: MessageFns<ListRequestHistoryRequest> = 
     };
   },
 
-  toJSON(message: ListRequestHistoryRequest): unknown {
+  toJSON(message: ListTqmSampleRequestHistoryRequest): unknown {
     const obj: any = {};
     if (message.requestId !== 0) {
       obj.requestId = Math.round(message.requestId);
@@ -4825,32 +4825,32 @@ export const ListRequestHistoryRequest: MessageFns<ListRequestHistoryRequest> = 
     return obj;
   },
 
-  create(base?: DeepPartial<ListRequestHistoryRequest>): ListRequestHistoryRequest {
-    return ListRequestHistoryRequest.fromPartial(base ?? {});
+  create(base?: DeepPartial<ListTqmSampleRequestHistoryRequest>): ListTqmSampleRequestHistoryRequest {
+    return ListTqmSampleRequestHistoryRequest.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<ListRequestHistoryRequest>): ListRequestHistoryRequest {
-    const message = createBaseListRequestHistoryRequest();
+  fromPartial(object: DeepPartial<ListTqmSampleRequestHistoryRequest>): ListTqmSampleRequestHistoryRequest {
+    const message = createBaseListTqmSampleRequestHistoryRequest();
     message.requestId = object.requestId ?? 0;
     return message;
   },
 };
 
-function createBaseListRequestHistoryResponse(): ListRequestHistoryResponse {
+function createBaseListTqmSampleRequestHistoryResponse(): ListTqmSampleRequestHistoryResponse {
   return { base: undefined, data: [] };
 }
 
-export const ListRequestHistoryResponse: MessageFns<ListRequestHistoryResponse> = {
-  encode(message: ListRequestHistoryResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+export const ListTqmSampleRequestHistoryResponse: MessageFns<ListTqmSampleRequestHistoryResponse> = {
+  encode(message: ListTqmSampleRequestHistoryResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.base !== undefined) {
       BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
     }
     for (const v of message.data) {
-      DevelopmentRequestHistoryEntry.encode(v!, writer.uint32(18).fork()).join();
+      TqmSampleRequestHistoryEntry.encode(v!, writer.uint32(18).fork()).join();
     }
     return writer;
   },
 
-  decode(input: BinaryReader | Uint8Array, length?: number): ListRequestHistoryResponse {
+  decode(input: BinaryReader | Uint8Array, length?: number): ListTqmSampleRequestHistoryResponse {
     const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
     const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
     if (previousRecursionDepth >= 100) {
@@ -4859,7 +4859,7 @@ export const ListRequestHistoryResponse: MessageFns<ListRequestHistoryResponse> 
     (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
     try {
       const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseListRequestHistoryResponse();
+      const message = createBaseListTqmSampleRequestHistoryResponse();
       while (reader.pos < end) {
         const tag = reader.uint32();
         switch (tag >>> 3) {
@@ -4876,7 +4876,7 @@ export const ListRequestHistoryResponse: MessageFns<ListRequestHistoryResponse> 
               break;
             }
 
-            message.data.push(DevelopmentRequestHistoryEntry.decode(reader, reader.uint32()));
+            message.data.push(TqmSampleRequestHistoryEntry.decode(reader, reader.uint32()));
             continue;
           }
         }
@@ -4891,35 +4891,35 @@ export const ListRequestHistoryResponse: MessageFns<ListRequestHistoryResponse> 
     }
   },
 
-  fromJSON(object: any): ListRequestHistoryResponse {
+  fromJSON(object: any): ListTqmSampleRequestHistoryResponse {
     return {
       base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
       data: globalThis.Array.isArray(object?.data)
-        ? object.data.map((e: any) => DevelopmentRequestHistoryEntry.fromJSON(e))
+        ? object.data.map((e: any) => TqmSampleRequestHistoryEntry.fromJSON(e))
         : [],
     };
   },
 
-  toJSON(message: ListRequestHistoryResponse): unknown {
+  toJSON(message: ListTqmSampleRequestHistoryResponse): unknown {
     const obj: any = {};
     if (message.base !== undefined) {
       obj.base = BaseResponse.toJSON(message.base);
     }
     if (message.data?.length) {
-      obj.data = message.data.map((e) => DevelopmentRequestHistoryEntry.toJSON(e));
+      obj.data = message.data.map((e) => TqmSampleRequestHistoryEntry.toJSON(e));
     }
     return obj;
   },
 
-  create(base?: DeepPartial<ListRequestHistoryResponse>): ListRequestHistoryResponse {
-    return ListRequestHistoryResponse.fromPartial(base ?? {});
+  create(base?: DeepPartial<ListTqmSampleRequestHistoryResponse>): ListTqmSampleRequestHistoryResponse {
+    return ListTqmSampleRequestHistoryResponse.fromPartial(base ?? {});
   },
-  fromPartial(object: DeepPartial<ListRequestHistoryResponse>): ListRequestHistoryResponse {
-    const message = createBaseListRequestHistoryResponse();
+  fromPartial(object: DeepPartial<ListTqmSampleRequestHistoryResponse>): ListTqmSampleRequestHistoryResponse {
+    const message = createBaseListTqmSampleRequestHistoryResponse();
     message.base = (object.base !== undefined && object.base !== null)
       ? BaseResponse.fromPartial(object.base)
       : undefined;
-    message.data = object.data?.map((e) => DevelopmentRequestHistoryEntry.fromPartial(e)) || [];
+    message.data = object.data?.map((e) => TqmSampleRequestHistoryEntry.fromPartial(e)) || [];
     return message;
   },
 };
@@ -4934,102 +4934,102 @@ export const TqmSampleRequestServiceDefinition = {
   name: "TqmSampleRequestService",
   fullName: "finance.v1.TqmSampleRequestService",
   methods: {
-    /** CreateRequest creates a DRAFT request. */
-    createRequest: {
-      name: "CreateRequest",
-      requestType: CreateRequestRequest as typeof CreateRequestRequest,
+    /** CreateTqmSampleRequest creates a DRAFT request. */
+    createTqmSampleRequest: {
+      name: "CreateTqmSampleRequest",
+      requestType: CreateTqmSampleRequestRequest as typeof CreateTqmSampleRequestRequest,
       requestStream: false,
-      responseType: CreateRequestResponse as typeof CreateRequestResponse,
+      responseType: CreateTqmSampleRequestResponse as typeof CreateTqmSampleRequestResponse,
       responseStream: false,
       options: {},
     },
-    /** GetRequest retrieves a request by id. */
-    getRequest: {
-      name: "GetRequest",
-      requestType: GetRequestRequest as typeof GetRequestRequest,
+    /** GetTqmSampleRequest retrieves a request by id. */
+    getTqmSampleRequest: {
+      name: "GetTqmSampleRequest",
+      requestType: GetTqmSampleRequestRequest as typeof GetTqmSampleRequestRequest,
       requestStream: false,
-      responseType: GetRequestResponse as typeof GetRequestResponse,
+      responseType: GetTqmSampleRequestResponse as typeof GetTqmSampleRequestResponse,
       responseStream: false,
       options: {},
     },
-    /** UpdateRequest updates a DRAFT request. */
-    updateRequest: {
-      name: "UpdateRequest",
-      requestType: UpdateRequestRequest as typeof UpdateRequestRequest,
+    /** UpdateTqmSampleRequest updates a DRAFT request. */
+    updateTqmSampleRequest: {
+      name: "UpdateTqmSampleRequest",
+      requestType: UpdateTqmSampleRequestRequest as typeof UpdateTqmSampleRequestRequest,
       requestStream: false,
-      responseType: UpdateRequestResponse as typeof UpdateRequestResponse,
+      responseType: UpdateTqmSampleRequestResponse as typeof UpdateTqmSampleRequestResponse,
       responseStream: false,
       options: {},
     },
-    /** ListRequests lists requests with filters and pagination. */
-    listRequests: {
-      name: "ListRequests",
-      requestType: ListRequestsRequest as typeof ListRequestsRequest,
+    /** ListTqmSampleRequests lists requests with filters and pagination. */
+    listTqmSampleRequests: {
+      name: "ListTqmSampleRequests",
+      requestType: ListTqmSampleRequestsRequest as typeof ListTqmSampleRequestsRequest,
       requestStream: false,
-      responseType: ListRequestsResponse as typeof ListRequestsResponse,
+      responseType: ListTqmSampleRequestsResponse as typeof ListTqmSampleRequestsResponse,
       responseStream: false,
       options: {},
     },
-    /** SubmitRequest submits a DRAFT request and issues its number. */
-    submitRequest: {
-      name: "SubmitRequest",
-      requestType: SubmitRequestRequest as typeof SubmitRequestRequest,
+    /** SubmitTqmSampleRequest submits a DRAFT request and issues its number. */
+    submitTqmSampleRequest: {
+      name: "SubmitTqmSampleRequest",
+      requestType: SubmitTqmSampleRequestRequest as typeof SubmitTqmSampleRequestRequest,
       requestStream: false,
-      responseType: SubmitRequestResponse as typeof SubmitRequestResponse,
+      responseType: SubmitTqmSampleRequestResponse as typeof SubmitTqmSampleRequestResponse,
       responseStream: false,
       options: {},
     },
-    /** ApproveRequest approves a SUBMITTED request. */
-    approveRequest: {
-      name: "ApproveRequest",
-      requestType: ApproveRequestRequest as typeof ApproveRequestRequest,
+    /** ApproveTqmSampleRequest approves a SUBMITTED request. */
+    approveTqmSampleRequest: {
+      name: "ApproveTqmSampleRequest",
+      requestType: ApproveTqmSampleRequestRequest as typeof ApproveTqmSampleRequestRequest,
       requestStream: false,
-      responseType: ApproveRequestResponse as typeof ApproveRequestResponse,
+      responseType: ApproveTqmSampleRequestResponse as typeof ApproveTqmSampleRequestResponse,
       responseStream: false,
       options: {},
     },
-    /** RejectRequest rejects a SUBMITTED request with a reason. */
-    rejectRequest: {
-      name: "RejectRequest",
-      requestType: RejectRequestRequest as typeof RejectRequestRequest,
+    /** RejectTqmSampleRequest rejects a SUBMITTED request with a reason. */
+    rejectTqmSampleRequest: {
+      name: "RejectTqmSampleRequest",
+      requestType: RejectTqmSampleRequestRequest as typeof RejectTqmSampleRequestRequest,
       requestStream: false,
-      responseType: RejectRequestResponse as typeof RejectRequestResponse,
+      responseType: RejectTqmSampleRequestResponse as typeof RejectTqmSampleRequestResponse,
       responseStream: false,
       options: {},
     },
-    /** ReviseRequest moves a request back to DRAFT with revision + 1. */
-    reviseRequest: {
-      name: "ReviseRequest",
-      requestType: ReviseRequestRequest as typeof ReviseRequestRequest,
+    /** ReviseTqmSampleRequest moves a request back to DRAFT with revision + 1. */
+    reviseTqmSampleRequest: {
+      name: "ReviseTqmSampleRequest",
+      requestType: ReviseTqmSampleRequestRequest as typeof ReviseTqmSampleRequestRequest,
       requestStream: false,
-      responseType: ReviseRequestResponse as typeof ReviseRequestResponse,
+      responseType: ReviseTqmSampleRequestResponse as typeof ReviseTqmSampleRequestResponse,
       responseStream: false,
       options: {},
     },
-    /** CancelRequest cancels a request with a reason. */
-    cancelRequest: {
-      name: "CancelRequest",
-      requestType: CancelRequestRequest as typeof CancelRequestRequest,
+    /** CancelTqmSampleRequest cancels a request with a reason. */
+    cancelTqmSampleRequest: {
+      name: "CancelTqmSampleRequest",
+      requestType: CancelTqmSampleRequestRequest as typeof CancelTqmSampleRequestRequest,
       requestStream: false,
-      responseType: CancelRequestResponse as typeof CancelRequestResponse,
+      responseType: CancelTqmSampleRequestResponse as typeof CancelTqmSampleRequestResponse,
       responseStream: false,
       options: {},
     },
-    /** DuplicateRequest copies a request into a new DRAFT. */
-    duplicateRequest: {
-      name: "DuplicateRequest",
-      requestType: DuplicateRequestRequest as typeof DuplicateRequestRequest,
+    /** DuplicateTqmSampleRequest copies a request into a new DRAFT. */
+    duplicateTqmSampleRequest: {
+      name: "DuplicateTqmSampleRequest",
+      requestType: DuplicateTqmSampleRequestRequest as typeof DuplicateTqmSampleRequestRequest,
       requestStream: false,
-      responseType: DuplicateRequestResponse as typeof DuplicateRequestResponse,
+      responseType: DuplicateTqmSampleRequestResponse as typeof DuplicateTqmSampleRequestResponse,
       responseStream: false,
       options: {},
     },
-    /** ListRequestHistory lists the status history of a request. */
-    listRequestHistory: {
-      name: "ListRequestHistory",
-      requestType: ListRequestHistoryRequest as typeof ListRequestHistoryRequest,
+    /** ListTqmSampleRequestHistory lists the status history of a request. */
+    listTqmSampleRequestHistory: {
+      name: "ListTqmSampleRequestHistory",
+      requestType: ListTqmSampleRequestHistoryRequest as typeof ListTqmSampleRequestHistoryRequest,
       requestStream: false,
-      responseType: ListRequestHistoryResponse as typeof ListRequestHistoryResponse,
+      responseType: ListTqmSampleRequestHistoryResponse as typeof ListTqmSampleRequestHistoryResponse,
       responseStream: false,
       options: {},
     },
