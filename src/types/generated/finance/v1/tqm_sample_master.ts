@@ -36,6 +36,11 @@ export interface TqmSampleLookup {
   sortOrder: number;
   /** Whether the value can be picked for new data. */
   isActive: boolean;
+  /**
+   * Decimal places for CURRENCY lookups (0-6); 0 for every other category.
+   * Output only: set by the legacy import, not by Create/Update.
+   */
+  decimalPlaces: number;
   /** Audit metadata. */
   audit: AuditInfo | undefined;
 }
@@ -660,7 +665,16 @@ export interface DownloadTqmSampleSupplierTemplateResponse {
 }
 
 function createBaseTqmSampleLookup(): TqmSampleLookup {
-  return { lookupId: 0, category: "", code: "", name: "", sortOrder: 0, isActive: false, audit: undefined };
+  return {
+    lookupId: 0,
+    category: "",
+    code: "",
+    name: "",
+    sortOrder: 0,
+    isActive: false,
+    decimalPlaces: 0,
+    audit: undefined,
+  };
 }
 
 export const TqmSampleLookup: MessageFns<TqmSampleLookup> = {
@@ -682,6 +696,9 @@ export const TqmSampleLookup: MessageFns<TqmSampleLookup> = {
     }
     if (message.isActive !== false) {
       writer.uint32(48).bool(message.isActive);
+    }
+    if (message.decimalPlaces !== 0) {
+      writer.uint32(56).int32(message.decimalPlaces);
     }
     if (message.audit !== undefined) {
       AuditInfo.encode(message.audit, writer.uint32(130).fork()).join();
@@ -750,6 +767,14 @@ export const TqmSampleLookup: MessageFns<TqmSampleLookup> = {
             message.isActive = reader.bool();
             continue;
           }
+          case 7: {
+            if (tag !== 56) {
+              break;
+            }
+
+            message.decimalPlaces = reader.int32();
+            continue;
+          }
           case 16: {
             if (tag !== 130) {
               break;
@@ -790,6 +815,11 @@ export const TqmSampleLookup: MessageFns<TqmSampleLookup> = {
         : isSet(object.is_active)
         ? globalThis.Boolean(object.is_active)
         : false,
+      decimalPlaces: isSet(object.decimalPlaces)
+        ? globalThis.Number(object.decimalPlaces)
+        : isSet(object.decimal_places)
+        ? globalThis.Number(object.decimal_places)
+        : 0,
       audit: isSet(object.audit) ? AuditInfo.fromJSON(object.audit) : undefined,
     };
   },
@@ -814,6 +844,9 @@ export const TqmSampleLookup: MessageFns<TqmSampleLookup> = {
     if (message.isActive !== false) {
       obj.isActive = message.isActive;
     }
+    if (message.decimalPlaces !== 0) {
+      obj.decimalPlaces = Math.round(message.decimalPlaces);
+    }
     if (message.audit !== undefined) {
       obj.audit = AuditInfo.toJSON(message.audit);
     }
@@ -831,6 +864,7 @@ export const TqmSampleLookup: MessageFns<TqmSampleLookup> = {
     message.name = object.name ?? "";
     message.sortOrder = object.sortOrder ?? 0;
     message.isActive = object.isActive ?? false;
+    message.decimalPlaces = object.decimalPlaces ?? 0;
     message.audit = (object.audit !== undefined && object.audit !== null)
       ? AuditInfo.fromPartial(object.audit)
       : undefined;
