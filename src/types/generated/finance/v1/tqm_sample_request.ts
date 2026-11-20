@@ -249,7 +249,7 @@ export interface TqmSampleAdviceItem {
   qty: string;
   /** Quantity unit (e.g. KG, PCS). */
   qtyUom: string;
-  /** Unit price in USD, decimal string. */
+  /** Unit price in the advice's currency_code, decimal string. */
   price: string;
   /** HS code. */
   hsCode: string;
@@ -316,19 +316,24 @@ export interface TqmSampleAdviceDetail {
   shipAddress: string;
   /** Send reason (lookup SEND_REASON, e.g. FREE_OF_CHARGE, TRIAL). */
   sendReason: string;
-  /** Insurance cost in USD, decimal string. */
+  /** Insurance cost in currency_code, decimal string. */
   insuranceCost: string;
-  /** Domestic cost in USD, decimal string. */
+  /** Domestic cost in currency_code, decimal string. */
   domesticCost: string;
-  /** Estimated selling price in USD, decimal string. */
+  /** Estimated selling price in currency_code, decimal string. */
   estimatedSellingPrice: string;
   /**
-   * Total invoice in USD, decimal string. Output only (sum of item qty * price);
-   * ignored on input.
+   * Total invoice in currency_code, decimal string. Output only (sum of item
+   * qty * price); ignored on input.
    */
-  totalInvoiceUsd: string;
+  totalInvoice: string;
   /** Remarks. */
   remarks: string;
+  /**
+   * Currency of every money field on this advice and its items (Oracle
+   * MGTDAT.FM_CURRENCY.CURR_CODE). Empty on input = USD.
+   */
+  currencyCode: string;
   /** Product lines. */
   items: TqmSampleAdviceItem[];
 }
@@ -1839,8 +1844,9 @@ function createBaseTqmSampleAdviceDetail(): TqmSampleAdviceDetail {
     insuranceCost: "",
     domesticCost: "",
     estimatedSellingPrice: "",
-    totalInvoiceUsd: "",
+    totalInvoice: "",
     remarks: "",
+    currencyCode: "",
     items: [],
   };
 }
@@ -1874,11 +1880,14 @@ export const TqmSampleAdviceDetail: MessageFns<TqmSampleAdviceDetail> = {
     if (message.estimatedSellingPrice !== "") {
       writer.uint32(74).string(message.estimatedSellingPrice);
     }
-    if (message.totalInvoiceUsd !== "") {
-      writer.uint32(82).string(message.totalInvoiceUsd);
+    if (message.totalInvoice !== "") {
+      writer.uint32(82).string(message.totalInvoice);
     }
     if (message.remarks !== "") {
       writer.uint32(90).string(message.remarks);
+    }
+    if (message.currencyCode !== "") {
+      writer.uint32(98).string(message.currencyCode);
     }
     for (const v of message.items) {
       TqmSampleAdviceItem.encode(v!, writer.uint32(170).fork()).join();
@@ -1976,7 +1985,7 @@ export const TqmSampleAdviceDetail: MessageFns<TqmSampleAdviceDetail> = {
               break;
             }
 
-            message.totalInvoiceUsd = reader.string();
+            message.totalInvoice = reader.string();
             continue;
           }
           case 11: {
@@ -1985,6 +1994,14 @@ export const TqmSampleAdviceDetail: MessageFns<TqmSampleAdviceDetail> = {
             }
 
             message.remarks = reader.string();
+            continue;
+          }
+          case 12: {
+            if (tag !== 98) {
+              break;
+            }
+
+            message.currencyCode = reader.string();
             continue;
           }
           case 21: {
@@ -2042,12 +2059,17 @@ export const TqmSampleAdviceDetail: MessageFns<TqmSampleAdviceDetail> = {
         : isSet(object.estimated_selling_price)
         ? globalThis.String(object.estimated_selling_price)
         : "",
-      totalInvoiceUsd: isSet(object.totalInvoiceUsd)
-        ? globalThis.String(object.totalInvoiceUsd)
-        : isSet(object.total_invoice_usd)
-        ? globalThis.String(object.total_invoice_usd)
+      totalInvoice: isSet(object.totalInvoice)
+        ? globalThis.String(object.totalInvoice)
+        : isSet(object.total_invoice)
+        ? globalThis.String(object.total_invoice)
         : "",
       remarks: isSet(object.remarks) ? globalThis.String(object.remarks) : "",
+      currencyCode: isSet(object.currencyCode)
+        ? globalThis.String(object.currencyCode)
+        : isSet(object.currency_code)
+        ? globalThis.String(object.currency_code)
+        : "",
       items: globalThis.Array.isArray(object?.items)
         ? object.items.map((e: any) => TqmSampleAdviceItem.fromJSON(e))
         : [],
@@ -2083,11 +2105,14 @@ export const TqmSampleAdviceDetail: MessageFns<TqmSampleAdviceDetail> = {
     if (message.estimatedSellingPrice !== "") {
       obj.estimatedSellingPrice = message.estimatedSellingPrice;
     }
-    if (message.totalInvoiceUsd !== "") {
-      obj.totalInvoiceUsd = message.totalInvoiceUsd;
+    if (message.totalInvoice !== "") {
+      obj.totalInvoice = message.totalInvoice;
     }
     if (message.remarks !== "") {
       obj.remarks = message.remarks;
+    }
+    if (message.currencyCode !== "") {
+      obj.currencyCode = message.currencyCode;
     }
     if (message.items?.length) {
       obj.items = message.items.map((e) => TqmSampleAdviceItem.toJSON(e));
@@ -2109,8 +2134,9 @@ export const TqmSampleAdviceDetail: MessageFns<TqmSampleAdviceDetail> = {
     message.insuranceCost = object.insuranceCost ?? "";
     message.domesticCost = object.domesticCost ?? "";
     message.estimatedSellingPrice = object.estimatedSellingPrice ?? "";
-    message.totalInvoiceUsd = object.totalInvoiceUsd ?? "";
+    message.totalInvoice = object.totalInvoice ?? "";
     message.remarks = object.remarks ?? "";
+    message.currencyCode = object.currencyCode ?? "";
     message.items = object.items?.map((e) => TqmSampleAdviceItem.fromPartial(e)) || [];
     return message;
   },

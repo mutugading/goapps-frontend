@@ -41,13 +41,13 @@ export interface TqmSampleLookup {
 }
 
 /**
- * TqmSampleBaseColor is a base color family. Its numeric code is the prefix of
- * every color code generated under it (legacy TQMCDM05).
+ * TqmSampleBaseColor is a base color family. Its code is the prefix of every
+ * color code generated under it (legacy TQMCDM05).
  */
 export interface TqmSampleBaseColor {
   /** Numeric primary key. */
   baseColorId: number;
-  /** Numeric code (e.g. "1"). Immutable after creation. */
+  /** Code, free text (e.g. "1"). Immutable after creation. */
   code: string;
   /** Display name (e.g. "RED"). */
   name: string;
@@ -278,7 +278,7 @@ export interface GetTqmSampleBaseColorResponse {
 
 /** CreateTqmSampleBaseColorRequest creates a base color. */
 export interface CreateTqmSampleBaseColorRequest {
-  /** Numeric code, unique (e.g. "1"). */
+  /** Code, free text, unique (e.g. "1"). */
   code: string;
   /** Display name. */
   name: string;
