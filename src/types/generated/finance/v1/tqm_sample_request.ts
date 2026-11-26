@@ -418,13 +418,18 @@ export interface TqmSampleRequestHistoryEntry {
 /**
  * CreateTqmSampleRequestRequest creates a DRAFT request. The type is derived from the
  * detail that is set. request_no is never accepted (K5); requester is the
- * caller. parent_id / source_* are set only by dedicated actions (later phases).
+ * caller. parent_id and source_request_id are immutable after create;
+ * source_variant_id is set only by a dedicated action (later phase).
  */
 export interface CreateTqmSampleRequestRequest {
   /** Customer code from the finance customer master. Empty = prospect. */
   customerCode: string;
   /** Customer name (master snapshot or prospect name). */
   customerName: string;
+  /** Parent request (redevelopment child, same type). 0 = none. */
+  parentId: number;
+  /** Source APPROVED COLOR request of a SAMPLE (K1). 0 = none. */
+  sourceRequestId: number;
   /** Creates a COLOR request. */
   color?:
     | TqmSampleColorDetail
@@ -2801,7 +2806,7 @@ export const TqmSampleRequestHistoryEntry: MessageFns<TqmSampleRequestHistoryEnt
 };
 
 function createBaseCreateTqmSampleRequestRequest(): CreateTqmSampleRequestRequest {
-  return { customerCode: "", customerName: "", color: undefined, advice: undefined };
+  return { customerCode: "", customerName: "", parentId: 0, sourceRequestId: 0, color: undefined, advice: undefined };
 }
 
 export const CreateTqmSampleRequestRequest: MessageFns<CreateTqmSampleRequestRequest> = {
@@ -2811,6 +2816,12 @@ export const CreateTqmSampleRequestRequest: MessageFns<CreateTqmSampleRequestReq
     }
     if (message.customerName !== "") {
       writer.uint32(18).string(message.customerName);
+    }
+    if (message.parentId !== 0) {
+      writer.uint32(24).int64(message.parentId);
+    }
+    if (message.sourceRequestId !== 0) {
+      writer.uint32(32).int64(message.sourceRequestId);
     }
     if (message.color !== undefined) {
       TqmSampleColorDetail.encode(message.color, writer.uint32(170).fork()).join();
@@ -2848,6 +2859,22 @@ export const CreateTqmSampleRequestRequest: MessageFns<CreateTqmSampleRequestReq
             }
 
             message.customerName = reader.string();
+            continue;
+          }
+          case 3: {
+            if (tag !== 24) {
+              break;
+            }
+
+            message.parentId = longToNumber(reader.int64());
+            continue;
+          }
+          case 4: {
+            if (tag !== 32) {
+              break;
+            }
+
+            message.sourceRequestId = longToNumber(reader.int64());
             continue;
           }
           case 21: {
@@ -2890,6 +2917,16 @@ export const CreateTqmSampleRequestRequest: MessageFns<CreateTqmSampleRequestReq
         : isSet(object.customer_name)
         ? globalThis.String(object.customer_name)
         : "",
+      parentId: isSet(object.parentId)
+        ? globalThis.Number(object.parentId)
+        : isSet(object.parent_id)
+        ? globalThis.Number(object.parent_id)
+        : 0,
+      sourceRequestId: isSet(object.sourceRequestId)
+        ? globalThis.Number(object.sourceRequestId)
+        : isSet(object.source_request_id)
+        ? globalThis.Number(object.source_request_id)
+        : 0,
       color: isSet(object.color) ? TqmSampleColorDetail.fromJSON(object.color) : undefined,
       advice: isSet(object.advice) ? TqmSampleAdviceDetail.fromJSON(object.advice) : undefined,
     };
@@ -2902,6 +2939,12 @@ export const CreateTqmSampleRequestRequest: MessageFns<CreateTqmSampleRequestReq
     }
     if (message.customerName !== "") {
       obj.customerName = message.customerName;
+    }
+    if (message.parentId !== 0) {
+      obj.parentId = Math.round(message.parentId);
+    }
+    if (message.sourceRequestId !== 0) {
+      obj.sourceRequestId = Math.round(message.sourceRequestId);
     }
     if (message.color !== undefined) {
       obj.color = TqmSampleColorDetail.toJSON(message.color);
@@ -2919,6 +2962,8 @@ export const CreateTqmSampleRequestRequest: MessageFns<CreateTqmSampleRequestReq
     const message = createBaseCreateTqmSampleRequestRequest();
     message.customerCode = object.customerCode ?? "";
     message.customerName = object.customerName ?? "";
+    message.parentId = object.parentId ?? 0;
+    message.sourceRequestId = object.sourceRequestId ?? 0;
     message.color = (object.color !== undefined && object.color !== null)
       ? TqmSampleColorDetail.fromPartial(object.color)
       : undefined;
