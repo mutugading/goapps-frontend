@@ -563,6 +563,12 @@ export interface ReviseTqmSampleRequestRequest {
   requestId: number;
   /** Optional revision note. */
   note: string;
+  /**
+   * Status the caller saw. When set and the request is no longer in it (e.g.
+   * approved meanwhile), the revise fails with FailedPrecondition.
+   * UNSPECIFIED = no check.
+   */
+  expectedStatus: TqmSampleRequestStatus;
 }
 
 /** ReviseTqmSampleRequestResponse is the response for revising a request. */
@@ -576,6 +582,12 @@ export interface CancelTqmSampleRequestRequest {
   requestId: number;
   /** Cancellation reason (required). */
   reason: string;
+  /**
+   * Status the caller saw. When set and the request is no longer in it (e.g.
+   * approved meanwhile), the cancel fails with FailedPrecondition.
+   * UNSPECIFIED = no check.
+   */
+  expectedStatus: TqmSampleRequestStatus;
 }
 
 /** CancelTqmSampleRequestResponse is the response for cancelling a request. */
@@ -4316,7 +4328,7 @@ export const RejectTqmSampleRequestResponse: MessageFns<RejectTqmSampleRequestRe
 };
 
 function createBaseReviseTqmSampleRequestRequest(): ReviseTqmSampleRequestRequest {
-  return { requestId: 0, note: "" };
+  return { requestId: 0, note: "", expectedStatus: 0 };
 }
 
 export const ReviseTqmSampleRequestRequest: MessageFns<ReviseTqmSampleRequestRequest> = {
@@ -4326,6 +4338,9 @@ export const ReviseTqmSampleRequestRequest: MessageFns<ReviseTqmSampleRequestReq
     }
     if (message.note !== "") {
       writer.uint32(18).string(message.note);
+    }
+    if (message.expectedStatus !== 0) {
+      writer.uint32(24).int32(message.expectedStatus);
     }
     return writer;
   },
@@ -4359,6 +4374,14 @@ export const ReviseTqmSampleRequestRequest: MessageFns<ReviseTqmSampleRequestReq
             message.note = reader.string();
             continue;
           }
+          case 3: {
+            if (tag !== 24) {
+              break;
+            }
+
+            message.expectedStatus = reader.int32() as any;
+            continue;
+          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -4379,6 +4402,11 @@ export const ReviseTqmSampleRequestRequest: MessageFns<ReviseTqmSampleRequestReq
         ? globalThis.Number(object.request_id)
         : 0,
       note: isSet(object.note) ? globalThis.String(object.note) : "",
+      expectedStatus: isSet(object.expectedStatus)
+        ? tqmSampleRequestStatusFromJSON(object.expectedStatus)
+        : isSet(object.expected_status)
+        ? tqmSampleRequestStatusFromJSON(object.expected_status)
+        : 0,
     };
   },
 
@@ -4390,6 +4418,9 @@ export const ReviseTqmSampleRequestRequest: MessageFns<ReviseTqmSampleRequestReq
     if (message.note !== "") {
       obj.note = message.note;
     }
+    if (message.expectedStatus !== 0) {
+      obj.expectedStatus = tqmSampleRequestStatusToJSON(message.expectedStatus);
+    }
     return obj;
   },
 
@@ -4400,6 +4431,7 @@ export const ReviseTqmSampleRequestRequest: MessageFns<ReviseTqmSampleRequestReq
     const message = createBaseReviseTqmSampleRequestRequest();
     message.requestId = object.requestId ?? 0;
     message.note = object.note ?? "";
+    message.expectedStatus = object.expectedStatus ?? 0;
     return message;
   },
 };
@@ -4494,7 +4526,7 @@ export const ReviseTqmSampleRequestResponse: MessageFns<ReviseTqmSampleRequestRe
 };
 
 function createBaseCancelTqmSampleRequestRequest(): CancelTqmSampleRequestRequest {
-  return { requestId: 0, reason: "" };
+  return { requestId: 0, reason: "", expectedStatus: 0 };
 }
 
 export const CancelTqmSampleRequestRequest: MessageFns<CancelTqmSampleRequestRequest> = {
@@ -4504,6 +4536,9 @@ export const CancelTqmSampleRequestRequest: MessageFns<CancelTqmSampleRequestReq
     }
     if (message.reason !== "") {
       writer.uint32(18).string(message.reason);
+    }
+    if (message.expectedStatus !== 0) {
+      writer.uint32(24).int32(message.expectedStatus);
     }
     return writer;
   },
@@ -4537,6 +4572,14 @@ export const CancelTqmSampleRequestRequest: MessageFns<CancelTqmSampleRequestReq
             message.reason = reader.string();
             continue;
           }
+          case 3: {
+            if (tag !== 24) {
+              break;
+            }
+
+            message.expectedStatus = reader.int32() as any;
+            continue;
+          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -4557,6 +4600,11 @@ export const CancelTqmSampleRequestRequest: MessageFns<CancelTqmSampleRequestReq
         ? globalThis.Number(object.request_id)
         : 0,
       reason: isSet(object.reason) ? globalThis.String(object.reason) : "",
+      expectedStatus: isSet(object.expectedStatus)
+        ? tqmSampleRequestStatusFromJSON(object.expectedStatus)
+        : isSet(object.expected_status)
+        ? tqmSampleRequestStatusFromJSON(object.expected_status)
+        : 0,
     };
   },
 
@@ -4568,6 +4616,9 @@ export const CancelTqmSampleRequestRequest: MessageFns<CancelTqmSampleRequestReq
     if (message.reason !== "") {
       obj.reason = message.reason;
     }
+    if (message.expectedStatus !== 0) {
+      obj.expectedStatus = tqmSampleRequestStatusToJSON(message.expectedStatus);
+    }
     return obj;
   },
 
@@ -4578,6 +4629,7 @@ export const CancelTqmSampleRequestRequest: MessageFns<CancelTqmSampleRequestReq
     const message = createBaseCancelTqmSampleRequestRequest();
     message.requestId = object.requestId ?? 0;
     message.reason = object.reason ?? "";
+    message.expectedStatus = object.expectedStatus ?? 0;
     return message;
   },
 };
