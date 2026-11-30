@@ -7,7 +7,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { isDecimalString, MAX_ADVICE_ITEMS, TqmSampleAdviceItem } from "@/types/finance/tqm-sample-request"
+import { isDecimalString, isDecimalTyping, MAX_ADVICE_ITEMS, TqmSampleAdviceItem } from "@/types/finance/tqm-sample-request"
 import { ShadeField } from "./shade-field"
 
 type K = keyof TqmSampleAdviceItem & string
@@ -47,7 +47,7 @@ export function AdviceItemsEditor({ items, onChange, currency, disabled }: {
                 <Label htmlFor={`it-${i}-${k}`}>{k === "price" ? `${label} (${currency})` : label}</Label>
                 <Input id={`it-${i}-${k}`} inputMode="decimal" value={str(it, k)} disabled={disabled}
                   aria-invalid={!isDecimalString(str(it, k))}
-                  onChange={(e) => isDecimalString(e.target.value) && patch(i, { [k]: e.target.value })} />
+                  onChange={(e) => isDecimalTyping(e.target.value) && patch(i, { [k]: e.target.value })} />
               </div>
             ))}
             {field(i, "qtyUom", "Qty UoM", 20)}

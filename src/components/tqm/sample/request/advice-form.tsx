@@ -3,7 +3,7 @@
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { isDecimalString, type TqmSampleAdviceDetail } from "@/types/finance/tqm-sample-request"
+import { isDecimalString, isDecimalTyping, type TqmSampleAdviceDetail } from "@/types/finance/tqm-sample-request"
 import { AdviceItemsEditor } from "./advice-items-editor"
 import { LookupSelect } from "./lookup-select"
 
@@ -21,7 +21,8 @@ export function AdviceForm({ value, onChange, disabled }: { value: TqmSampleAdvi
     <div className="space-y-1">
       <Label htmlFor={`af-${k}`}>{`${label} (${value.currencyCode})`}</Label>
       <Input id={`af-${k}`} inputMode="decimal" value={String(value[k] ?? "")} disabled={disabled}
-        onChange={(e) => isDecimalString(e.target.value) && set({ [k]: e.target.value })} />
+        aria-invalid={!isDecimalString(String(value[k] ?? ""))}
+        onChange={(e) => isDecimalTyping(e.target.value) && set({ [k]: e.target.value })} />
     </div>
   )
   return (

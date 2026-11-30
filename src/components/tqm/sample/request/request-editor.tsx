@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { CustomerCombobox, type CustomerComboboxValue } from "@/components/finance/customer/customer-combobox"
 import { useCreateTqmSampleRequest, useUpdateTqmSampleRequest } from "@/hooks/finance/use-tqm-sample-request"
-import { TqmSampleAdviceDetail, TqmSampleColorDetail, type TqmSampleRequest } from "@/types/finance/tqm-sample-request"
+import { adviceDecimalsValid, TqmSampleAdviceDetail, TqmSampleColorDetail, type TqmSampleRequest } from "@/types/finance/tqm-sample-request"
 import { AdviceForm } from "./advice-form"
 import { ColorForm } from "./color-form"
 
@@ -33,11 +33,12 @@ export function RequestEditor({ type, existing, initial, sourceRequestId, onSave
   const pending = create.isPending || update.isPending
   const [touched, setTouched] = useState(false)
   const missingCustomer = !customer.customerName.trim()
+  const badDecimals = type === "SAMPLE" && !adviceDecimalsValid(advice)
 
   const save = (e: React.FormEvent) => {
     e.preventDefault()
     setTouched(true)
-    if (missingCustomer) return
+    if (missingCustomer || badDecimals) return
     const detail = type === "COLOR" ? { color } : { advice }
     const base = { customerCode: customer.customerCode ?? "", customerName: customer.customerName.trim(), ...detail }
     if (existing) update.mutate({ requestId: existing.requestId, ...base }, { onSuccess: (r) => onSaved(r.requestId) })
@@ -53,6 +54,7 @@ export function RequestEditor({ type, existing, initial, sourceRequestId, onSave
         </div>
         {touched && missingCustomer && <p role="alert" className="text-xs text-destructive">Select a customer or type a prospect name.</p>}
       </div>
+      {touched && badDecimals && <p role="alert" className="text-xs text-destructive">Fix the highlighted numbers (up to 12 digits, optional . and up to 6 decimals, e.g. 1.5, not 1.).</p>}
       {type === "COLOR" ? <ColorForm value={color} onChange={setColor} disabled={pending} /> : <AdviceForm value={advice} onChange={setAdvice} disabled={pending} />}
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>{pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save draft</Button>

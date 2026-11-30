@@ -1,5 +1,6 @@
 // TQM sample request types: re-exports of the generated types plus enum <-> label helpers.
 // Money, qty and weight stay decimal strings end to end (never parseFloat them).
+import type { TqmSampleAdviceDetail } from "@/types/generated/finance/v1/tqm_sample_request"
 
 export {
   TqmSampleRequestType,
@@ -56,3 +57,11 @@ export interface ListTqmSampleRequestsParams {
 
 /** Decimal-string input guard (matches the proto pattern; empty allowed). Never converts to a number. */
 export const isDecimalString = (v: string) => /^$|^[0-9]{1,12}(\.[0-9]{1,6})?$/.test(v)
+
+/** Typing guard: accepts partial input such as "1." (strict pattern is enforced on save). */
+export const isDecimalTyping = (v: string) => /^[0-9]{0,12}(\.[0-9]{0,6})?$/.test(v)
+
+/** True when every advice money/qty field is empty or strictly valid (no trailing dot). */
+export const adviceDecimalsValid = (a: TqmSampleAdviceDetail) =>
+  [a.insuranceCost, a.domesticCost, a.estimatedSellingPrice].every(isDecimalString) &&
+  a.items.every((it) => [it.qty, it.price, it.netWeightKg].every((v) => isDecimalString(String(v ?? ""))))
