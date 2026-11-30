@@ -20,13 +20,19 @@ export function handle(
   return async (request: NextRequest, ctx?: IdCtx) => {
     try {
       const body = opts.body ? await request.json().catch(() => ({})) : {}
-      const requestId = ctx ? Number((await ctx.params).requestId ?? 0) : 0
+      // Static routes (requests/) get a ctx whose params resolve to undefined.
+      const requestId = Number((await ctx?.params)?.requestId ?? 0)
       const client = getTqmSampleRequestClient() as unknown as Record<string, Rpc>
       const r = await client[rpcName](
         build({ body, requestId, sp: new URL(request.url).searchParams }),
         createMetadataFromRequest(request)
       )
-      return NextResponse.json(r)
+      // The backend folds business errors into base (HTTP 200). Surface base.statusCode as the HTTP status so
+      // apiClient throws and the hooks see e.g. 412 (reload) / 403 (self-approval) instead of a success toast.
+      const base = r.base as { isSuccess?: boolean; statusCode?: string } | undefined
+      if (!base || base.isSuccess) return NextResponse.json(r)
+      const code = Number(base.statusCode)
+      return NextResponse.json(r, { status: code >= 400 && code < 600 ? code : 400 })
     } catch (error) {
       if (isGrpcError(error)) {
         if (error.code === grpcStatus.FAILED_PRECONDITION) return NextResponse.json(grpcErrorToResponse(error), { status: 412 })
