@@ -175,7 +175,7 @@ const ENTITIES: Record<string, Entity> = {
 const HANDLERS = Object.fromEntries(Object.entries(ENTITIES).map(([k, e]) => [k, entityHandlers(e)]))
 
 type Kind = "collection" | "item" | "export" | "import" | "template"
-type FullCtx = { params: Promise<{ entity: string; id: string }> }
+type FullCtx = { params: Promise<{ entity: string; id?: string }> }
 
 /** Route-file adapter: dispatches /tqm-sample/[entity]/... to the matching entity handler. */
 export function route(kind: Kind, method: "GET" | "POST" | "PUT" | "DELETE") {
