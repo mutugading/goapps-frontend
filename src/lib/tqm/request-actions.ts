@@ -29,7 +29,7 @@ export function availableActions(req: { status: string; requester: string }, me:
     if (a === "duplicate") return has("TQM_SAMPLE_REQUESTER") || has("TQM_SAMPLE_OFFICER")
     const r = RULES[a]
     if (!r.from.includes(req.status)) return false
-    if (r.approver) return has("TQM_SAMPLE_APPROVER") && !isOwner
+    if (r.approver) return has("TQM_SAMPLE_APPROVER") && (!isOwner || sa)
     return has("TQM_SAMPLE_OFFICER") || (isOwner && has("TQM_SAMPLE_REQUESTER"))
   })
 }

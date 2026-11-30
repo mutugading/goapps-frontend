@@ -24,9 +24,9 @@ describe("availableActions", () => {
     expect(availableActions(req("SUBMITTED"), me)).not.toContain("approve")
     expect(availableActions(req("SUBMITTED"), me)).not.toContain("reject")
   })
-  it("super admin passes roles but not self-approval", () => {
+  it("super admin passes roles and may self-approve", () => {
     const sa: Me = { userId: "u1", roles: ["SUPER_ADMIN"], permissions: [] }
-    expect(availableActions(req("SUBMITTED"), sa)).toEqual(["revise", "cancel", "duplicate"])
+    expect(availableActions(req("SUBMITTED"), sa)).toEqual(["approve", "reject", "revise", "cancel", "duplicate"])
     expect(availableActions(req("SUBMITTED", "x"), sa)).toEqual(["approve", "reject", "revise", "cancel", "duplicate"])
   })
   it("officer on APPROVED", () => {
