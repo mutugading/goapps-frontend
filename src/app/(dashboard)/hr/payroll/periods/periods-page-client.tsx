@@ -8,6 +8,7 @@ import {
   BankExportDialog,
   PeriodActionDialog,
   PeriodsTable,
+  ReconExportDialog,
   RunsFilters,
   parseYymm,
   type PeriodDialogAction,
@@ -25,11 +26,16 @@ function PeriodsPageContent() {
   const [action, setAction] = useState<PeriodDialogAction | null>(null)
   const [selected, setSelected] = useState<Period | null>(null)
   const [bankPeriod, setBankPeriod] = useState<Period | null>(null)
+  const [reconPeriod, setReconPeriod] = useState<Period | null>(null)
   const exportReport = useExportPayrollReport()
 
   const handleAction = (a: PeriodRowAction, p: Period) => {
     if (a === "export-reco") {
       void exportReport.download({ kind: "reco", yymm: p.yymm, division: p.division })
+    } else if (a === "export-overtime") {
+      void exportReport.download({ kind: "overtime", yymm: p.yymm, division: p.division })
+    } else if (a === "export-salary-recon") {
+      setReconPeriod(p)
     } else if (a === "export-bank") {
       setBankPeriod(p)
     } else {
@@ -71,6 +77,12 @@ function PeriodsPageContent() {
         period={bankPeriod}
         onOpenChange={(open) => {
           if (!open) setBankPeriod(null)
+        }}
+      />
+      <ReconExportDialog
+        period={reconPeriod}
+        onOpenChange={(open) => {
+          if (!open) setReconPeriod(null)
         }}
       />
       <PeriodActionDialog

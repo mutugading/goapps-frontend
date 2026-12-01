@@ -1,6 +1,6 @@
 "use client"
 
-import { CheckCircle2, FileSpreadsheet, Landmark, Lock, Unlock } from "lucide-react"
+import { CheckCircle2, Clock, FileSpreadsheet, GitCompareArrows, Landmark, Lock, Unlock } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { DataTable, type ColumnDef, type RowAction } from "@/components/shared"
@@ -19,7 +19,7 @@ import {
 
 export type PeriodDialogAction = "approve" | "close" | "reopen"
 /** Row actions: the dialog actions plus the report downloads (T030d2). */
-export type PeriodRowAction = PeriodDialogAction | "export-reco" | "export-bank"
+export type PeriodRowAction = PeriodDialogAction | "export-reco" | "export-bank" | "export-overtime" | "export-salary-recon"
 
 interface PeriodsTableProps {
   data: Period[]
@@ -41,10 +41,13 @@ export function allowedPeriodActions(status: string): PeriodDialogAction[] {
   }
 }
 
-/** Reco needs an active run; bank only for APPROVED/CLOSED periods (the service refuses otherwise). */
-export function canExportReport(kind: "reco" | "bank", period: Pick<Period, "status" | "activeRunId">): boolean {
+/**
+ * Reco, overtime and salary-recon need an active run (read-only, any period status, D-87); bank only for
+ * APPROVED/CLOSED periods (the service refuses otherwise).
+ */
+export function canExportReport(kind: "reco" | "bank" | "overtime" | "salary-recon", period: Pick<Period, "status" | "activeRunId">): boolean {
   if (period.activeRunId <= 0) return false
-  return kind === "reco" || period.status === "APPROVED" || period.status === "CLOSED"
+  return kind !== "bank" || period.status === "APPROVED" || period.status === "CLOSED"
 }
 
 export function PeriodsTable({ data, isLoading, onAction }: PeriodsTableProps) {
@@ -140,6 +143,20 @@ export function PeriodsTable({ data, isLoading, onAction }: PeriodsTableProps) {
         icon: <Landmark className="h-4 w-4" />,
         onClick: (row) => onAction("export-bank", row),
         disabled: (row) => !canExportReport("bank", row),
+      },
+      {
+        id: "export-overtime",
+        label: "Lembur (SALARY003)",
+        icon: <Clock className="h-4 w-4" />,
+        onClick: (row) => onAction("export-overtime", row),
+        disabled: (row) => !canExportReport("overtime", row),
+      },
+      {
+        id: "export-salary-recon",
+        label: "Recon master (SALARY005)",
+        icon: <GitCompareArrows className="h-4 w-4" />,
+        onClick: (row) => onAction("export-salary-recon", row),
+        disabled: (row) => !canExportReport("salary-recon", row),
       }
     )
   }

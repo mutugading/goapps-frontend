@@ -219,7 +219,7 @@ export const useClosePeriod = () =>
 export const useReopenPeriod = () =>
   usePeriodMutation("reopen", (r) => ReopenPeriodResponse.fromJSON(r), "Period reopened")
 
-export type PayrollReportKind = "reco" | "bank"
+export type PayrollReportKind = "reco" | "bank" | "overtime" | "salary-recon"
 
 export interface ExportReportVars {
   kind: PayrollReportKind
@@ -227,14 +227,20 @@ export interface ExportReportVars {
   division: string
   /** YYYY-MM-DD; required for bank. */
   transferDate?: string
+  /** YYYYMM comparison period; required for salary-recon (T073). */
+  yymmBefore?: number
+  /** Department filter; overtime only (T073). */
+  dept?: string
 }
 
-export function reportExportPath({ kind, yymm, division, transferDate }: ExportReportVars): string {
+export function reportExportPath({ kind, yymm, division, transferDate, yymmBefore, dept }: ExportReportVars): string {
   return `/api/v1/payroll/reports/export${buildQueryString({
     kind,
     yymm,
     division,
     transferDate: kind === "bank" ? transferDate : undefined,
+    yymmBefore: kind === "salary-recon" ? yymmBefore : undefined,
+    dept: kind === "overtime" ? dept : undefined,
   })}`
 }
 
@@ -244,12 +250,22 @@ export function reportExportPath({ kind, yymm, division, transferDate }: ExportR
  */
 export function exportSuccessMessage(kind: PayrollReportKind, skipped: number, noHead: number): string {
   const notes: string[] = []
-  if (skipped > 0) notes.push(`${skipped} ${kind === "bank" ? "employee(s) skipped" : "component(s) without GL setup"}`)
+  if (skipped > 0 && (kind === "bank" || kind === "reco")) {
+    notes.push(`${skipped} ${kind === "bank" ? "employee(s) skipped" : "component(s) without GL setup"}`)
+  }
   if (noHead > 0) notes.push(`${noHead} karyawan tanpa head dilewati`)
   return notes.length > 0 ? `Report downloaded (${notes.join("; ")})` : "Report downloaded"
 }
 
-/** Downloads the reco / bank xlsx of a period (T030d2). Own pending state; resolves true on success. */
+/** Friendly fallback when the error body carries no message (T073). */
+export function exportErrorMessage(status: number): string {
+  if (status === 404) return "Tidak ada data untuk laporan ini (periode belum punya run aktif atau tanpa data)"
+  if (status === 400) return "Parameter laporan tidak valid"
+  if (status === 403) return "Anda tidak berhak mengunduh laporan ini"
+  return "Failed to export report"
+}
+
+/** Downloads the reco / bank / overtime / salary-recon xlsx of a period (T030d2, T073). Own pending state; resolves true on success. */
 export function useExportPayrollReport() {
   const [isDownloading, setIsDownloading] = useState(false)
 
@@ -258,7 +274,7 @@ export function useExportPayrollReport() {
     try {
       const res = await fetch(reportExportPath(vars))
       if (!res.ok) {
-        let message = "Failed to export report"
+        let message = exportErrorMessage(res.status)
         try {
           const json = (await res.json()) as { base?: { message?: string } }
           message = json.base?.message || message
@@ -269,7 +285,7 @@ export function useExportPayrollReport() {
       }
       const blob = await res.blob()
       const match = /filename="?([^"]+)"?/.exec(res.headers.get("Content-Disposition") ?? "")
-      const fileName = match?.[1] ?? `${vars.kind}_${vars.division}_${vars.yymm}.xlsx`
+      const fileName = match?.[1] ?? `${vars.kind.replace("-", "_")}_${vars.division}_${vars.yymm}.xlsx`
       const url = URL.createObjectURL(blob)
       const link = document.createElement("a")
       link.href = url

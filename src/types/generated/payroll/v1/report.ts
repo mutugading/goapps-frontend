@@ -23,6 +23,18 @@ export enum ReportKind {
    * APPROVED or CLOSED period; employees failing the pre-check are left out.
    */
   REPORT_KIND_BANK = 2,
+  /**
+   * REPORT_KIND_OVERTIME - Overtime workbook (SALARY003, D-87): one sheet per department, paid and
+   * actual hours, rupiah per column. Also available for a period that is not
+   * yet APPROVED.
+   */
+  REPORT_KIND_OVERTIME = 3,
+  /**
+   * REPORT_KIND_SALARY_RECON - Master reconciliation (SALARY005, D-87): fixed-income components compared
+   * between two periods (yymm_before and yymm). Also available for a period
+   * that is not yet APPROVED.
+   */
+  REPORT_KIND_SALARY_RECON = 4,
   UNRECOGNIZED = -1,
 }
 
@@ -37,6 +49,12 @@ export function reportKindFromJSON(object: any): ReportKind {
     case 2:
     case "REPORT_KIND_BANK":
       return ReportKind.REPORT_KIND_BANK;
+    case 3:
+    case "REPORT_KIND_OVERTIME":
+      return ReportKind.REPORT_KIND_OVERTIME;
+    case 4:
+    case "REPORT_KIND_SALARY_RECON":
+      return ReportKind.REPORT_KIND_SALARY_RECON;
     case -1:
     case "UNRECOGNIZED":
     default:
@@ -52,6 +70,10 @@ export function reportKindToJSON(object: ReportKind): string {
       return "REPORT_KIND_RECO";
     case ReportKind.REPORT_KIND_BANK:
       return "REPORT_KIND_BANK";
+    case ReportKind.REPORT_KIND_OVERTIME:
+      return "REPORT_KIND_OVERTIME";
+    case ReportKind.REPORT_KIND_SALARY_RECON:
+      return "REPORT_KIND_SALARY_RECON";
     case ReportKind.UNRECOGNIZED:
     default:
       return "UNRECOGNIZED";
@@ -68,6 +90,16 @@ export interface ExportReportRequest {
    * ignored for RECO.
    */
   transferDate: string;
+  /**
+   * Comparison period YYYYMM (D-87). 0 = not used. Required for SALARY_RECON
+   * (must be earlier than yymm; validated in the handler), ignored otherwise.
+   */
+  yymmBefore: number;
+  /**
+   * Department filter (D-87). Empty = all departments. Used by OVERTIME,
+   * ignored otherwise.
+   */
+  dept: string;
 }
 
 /** ExportReportResponse contains the xlsx file. */
@@ -94,7 +126,7 @@ export interface ExportReportResponse {
 }
 
 function createBaseExportReportRequest(): ExportReportRequest {
-  return { yymm: 0, division: "", kind: 0, transferDate: "" };
+  return { yymm: 0, division: "", kind: 0, transferDate: "", yymmBefore: 0, dept: "" };
 }
 
 export const ExportReportRequest: MessageFns<ExportReportRequest> = {
@@ -110,6 +142,12 @@ export const ExportReportRequest: MessageFns<ExportReportRequest> = {
     }
     if (message.transferDate !== "") {
       writer.uint32(34).string(message.transferDate);
+    }
+    if (message.yymmBefore !== 0) {
+      writer.uint32(40).int32(message.yymmBefore);
+    }
+    if (message.dept !== "") {
+      writer.uint32(50).string(message.dept);
     }
     return writer;
   },
@@ -153,6 +191,22 @@ export const ExportReportRequest: MessageFns<ExportReportRequest> = {
           message.transferDate = reader.string();
           continue;
         }
+        case 5: {
+          if (tag !== 40) {
+            break;
+          }
+
+          message.yymmBefore = reader.int32();
+          continue;
+        }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.dept = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -172,6 +226,12 @@ export const ExportReportRequest: MessageFns<ExportReportRequest> = {
         : isSet(object.transfer_date)
         ? globalThis.String(object.transfer_date)
         : "",
+      yymmBefore: isSet(object.yymmBefore)
+        ? globalThis.Number(object.yymmBefore)
+        : isSet(object.yymm_before)
+        ? globalThis.Number(object.yymm_before)
+        : 0,
+      dept: isSet(object.dept) ? globalThis.String(object.dept) : "",
     };
   },
 
@@ -189,6 +249,12 @@ export const ExportReportRequest: MessageFns<ExportReportRequest> = {
     if (message.transferDate !== "") {
       obj.transferDate = message.transferDate;
     }
+    if (message.yymmBefore !== 0) {
+      obj.yymmBefore = Math.round(message.yymmBefore);
+    }
+    if (message.dept !== "") {
+      obj.dept = message.dept;
+    }
     return obj;
   },
 
@@ -201,6 +267,8 @@ export const ExportReportRequest: MessageFns<ExportReportRequest> = {
     message.division = object.division ?? "";
     message.kind = object.kind ?? 0;
     message.transferDate = object.transferDate ?? "";
+    message.yymmBefore = object.yymmBefore ?? 0;
+    message.dept = object.dept ?? "";
     return message;
   },
 };
