@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Check, Copy, Pencil, RotateCcw, Send, X, XCircle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { ApiError } from "@/lib/api"
 import { availableActions, type Action } from "@/lib/tqm/request-actions"
 import { usePermission } from "@/lib/hooks/use-permission"
 import { useAuth } from "@/providers/auth-provider"
@@ -35,7 +36,9 @@ export function ActionBar({ request, onEdit, onDuplicated }: { request: TqmSampl
   const run = (action: "submit" | "approve" | "reject" | "revise" | "cancel" | "duplicate", reason?: string) =>
     m.mutate(
       { requestId: request.requestId, action, reason, expectedStatus: request.status },
-      { onSuccess: (r) => { setDialog(null); if (action === "duplicate") onDuplicated(r.requestId) }, onError: () => setDialog(null) }
+      // On error the dialog stays open so the typed reason survives; 412 closes it (the request is reloaded).
+      { onSuccess: (r) => { setDialog(null); if (action === "duplicate") onDuplicated(r.requestId) },
+        onError: (e) => { if (e instanceof ApiError && e.statusCode === 412) setDialog(null) } }
     )
   const click = (a: Action) => {
     if (a === "update") onEdit()

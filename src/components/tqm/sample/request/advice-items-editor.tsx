@@ -21,10 +21,24 @@ const K7: [K, string][] = [
 // Decimal fields stay strings; invalid input is simply not accepted (no number conversion anywhere).
 const DECIMAL: [K, string][] = [["qty", "Qty"], ["price", "Price"], ["netWeightKg", "Net weight (kg)"]]
 
+// Client-only React keys by item identity (never part of the payload). patch() carries the key to the new object.
+const itemKeys = new WeakMap<TqmSampleAdviceItem, number>()
+let nextItemKey = 0
+function keyOf(it: TqmSampleAdviceItem): number {
+  let k = itemKeys.get(it)
+  if (k === undefined) itemKeys.set(it, (k = ++nextItemKey))
+  return k
+}
+
 export function AdviceItemsEditor({ items, onChange, currency, disabled }: {
   items: TqmSampleAdviceItem[]; onChange: (items: TqmSampleAdviceItem[]) => void; currency: string; disabled?: boolean
 }) {
-  const patch = (i: number, p: Partial<TqmSampleAdviceItem>) => onChange(items.map((it, j) => (j === i ? { ...it, ...p } : it)))
+  const patch = (i: number, p: Partial<TqmSampleAdviceItem>) => onChange(items.map((it, j) => {
+    if (j !== i) return it
+    const n = { ...it, ...p }
+    itemKeys.set(n, keyOf(it))
+    return n
+  }))
   const str = (it: TqmSampleAdviceItem, k: K) => String(it[k] ?? "")
   const field = (i: number, k: K, label: string, max: number) => (
     <div className="space-y-1">
@@ -35,7 +49,7 @@ export function AdviceItemsEditor({ items, onChange, currency, disabled }: {
   return (
     <div className="space-y-4">
       {items.map((it, i) => (
-        <fieldset key={i} className="space-y-3 rounded-lg border p-4" disabled={disabled}>
+        <fieldset key={keyOf(it)}className="space-y-3 rounded-lg border p-4" disabled={disabled}>
           <legend className="px-1 text-sm font-semibold">Item {i + 1}</legend>
           <div className="grid gap-3 md:grid-cols-3">
             <div className="md:col-span-3">{field(i, "productName", "Product name", 200)}</div>
