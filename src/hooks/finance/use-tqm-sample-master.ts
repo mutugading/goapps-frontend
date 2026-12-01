@@ -2,7 +2,7 @@
 
 // TQM sample master hooks (lookup, base color, color, supplier) + shared export/import/template.
 
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { createCrudHooks } from "@/lib/hooks"
@@ -26,6 +26,8 @@ import type {
 } from "@/types/finance/tqm-sample-master"
 
 const BASE = "/api/v1/finance/tqm-sample"
+// Writes are not idempotent (color create takes the next seq): never auto-retry a 5xx.
+const NO_RETRY = { retries: 0 }
 
 const {
   useList: useTqmSampleLookupsList,
@@ -36,6 +38,7 @@ const {
   queryKeys: tqmSampleLookupKeys,
 } = createCrudHooks<TqmSampleLookup, ListTqmSampleLookupsParams, CreateTqmSampleLookupRequest, UpdateTqmSampleLookupRequest>({
   serviceScope: "finance",
+  mutationConfig: NO_RETRY,
   resourceName: "TqmSampleLookup",
   apiBasePath: `${BASE}/lookups`,
   parsers: {
@@ -71,6 +74,7 @@ const {
   queryKeys: tqmSampleBaseColorKeys,
 } = createCrudHooks<TqmSampleBaseColor, ListTqmSampleBaseColorsParams, CreateTqmSampleBaseColorRequest, UpdateTqmSampleBaseColorRequest>({
   serviceScope: "finance",
+  mutationConfig: NO_RETRY,
   resourceName: "TqmSampleBaseColor",
   apiBasePath: `${BASE}/base-colors`,
   parsers: {
@@ -106,6 +110,7 @@ const {
   queryKeys: tqmSampleColorKeys,
 } = createCrudHooks<TqmSampleColor, ListTqmSampleColorsParams, CreateTqmSampleColorRequest, UpdateTqmSampleColorRequest>({
   serviceScope: "finance",
+  mutationConfig: NO_RETRY,
   resourceName: "TqmSampleColor",
   apiBasePath: `${BASE}/colors`,
   parsers: {
@@ -141,6 +146,7 @@ const {
   queryKeys: tqmSampleSupplierKeys,
 } = createCrudHooks<TqmSampleSupplier, ListTqmSampleSuppliersParams, CreateTqmSampleSupplierRequest, UpdateTqmSampleSupplierRequest>({
   serviceScope: "finance",
+  mutationConfig: NO_RETRY,
   resourceName: "TqmSampleSupplier",
   apiBasePath: `${BASE}/suppliers`,
   parsers: {
@@ -171,16 +177,36 @@ export {
 // Q015 contract: useTqmSampleLookups({ category, activeOnly }) -> TqmSampleLookup[]
 // ---------------------------------------------------------------------------
 
+const LOOKUP_PAGE_SIZE = 100 // backend max
+
+/** Fetches every page of one lookup category (Q011 data has up to ~235 values per category). */
+export async function fetchAllTqmSampleLookups(category: string, activeOnly: boolean): Promise<TqmSampleLookup[]> {
+  const all: TqmSampleLookup[] = []
+  for (let page = 1; ; page++) {
+    const raw = await apiClient.get<unknown>(`${BASE}/lookups${buildQueryString({
+      page,
+      pageSize: LOOKUP_PAGE_SIZE,
+      category,
+      activeFilter: activeOnly ? ActiveFilter.ACTIVE_FILTER_ACTIVE : ActiveFilter.ACTIVE_FILTER_UNSPECIFIED,
+      sortBy: "sort_order",
+      sortOrder: "asc",
+    })}`)
+    const r = ListTqmSampleLookupsResponse.fromJSON(raw)
+    if (r.base && !r.base.isSuccess) throw new Error(r.base.message || "Failed to load lookups")
+    all.push(...r.data)
+    const total = Number(r.pagination?.totalItems ?? 0)
+    // Stop on a short page too, so a missing/wrong total can never loop forever.
+    if (r.data.length < LOOKUP_PAGE_SIZE || all.length >= total) return all
+  }
+}
+
 export function useTqmSampleLookups({ category, activeOnly = true }: { category: string; activeOnly?: boolean }) {
-  const q = useTqmSampleLookupsList({
-    page: 1,
-    pageSize: 100, // backend max; categories hold well under 100 values
-    category,
-    activeFilter: activeOnly ? ActiveFilter.ACTIVE_FILTER_ACTIVE : ActiveFilter.ACTIVE_FILTER_UNSPECIFIED,
-    sortBy: "sort_order",
-    sortOrder: "asc",
+  const q = useQuery({
+    queryKey: [...tqmSampleLookupKeys.lists(), "all", category, activeOnly],
+    queryFn: () => fetchAllTqmSampleLookups(category, activeOnly),
+    staleTime: 5 * 60 * 1000,
   })
-  return { ...q, data: (q.data?.data ?? []) as TqmSampleLookup[] }
+  return { ...q, data: q.data ?? [] }
 }
 
 // ---------------------------------------------------------------------------
@@ -232,7 +258,7 @@ export function useImportTqmSample(entity: TqmSampleEntityPath) {
         fileContent: Array.from(d.fileContent),
         fileName: d.fileName,
         duplicateAction: d.duplicateAction,
-      })
+      }, NO_RETRY)
       return ImportTqmSampleLookupsResponse.fromJSON(raw)
     },
     onSuccess: (r) => {

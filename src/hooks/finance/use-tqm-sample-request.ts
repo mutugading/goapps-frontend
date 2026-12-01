@@ -20,6 +20,8 @@ import {
 import type { ListTqmSampleRequestsParams } from "@/types/finance/tqm-sample-request"
 
 const BASE = "/api/v1/finance/tqm-sample/requests"
+// Writes are not idempotent (create/duplicate insert, submit takes a number): never auto-retry a 5xx.
+const NO_RETRY = { retries: 0 }
 export const tqmRequestKeys = {
   all: ["finance", "tqm-sample-request"] as const,
   list: (p: ListTqmSampleRequestsParams) => ["finance", "tqm-sample-request", "list", p] as const,
@@ -85,7 +87,7 @@ export function useCreateTqmSampleRequest() {
   const invalidate = useInvalidate()
   return useMutation({
     mutationFn: async (d: CreateRequestInput) =>
-      CreateTqmSampleRequestResponse.fromJSON(await apiClient.post<unknown>(BASE, d)).data as TqmSampleRequest,
+      CreateTqmSampleRequestResponse.fromJSON(await apiClient.post<unknown>(BASE, d, NO_RETRY)).data as TqmSampleRequest,
     onSuccess: () => { toast.success("Request saved as draft"); invalidate() },
     onError: (e) => onFail(e, invalidate),
   })
@@ -95,7 +97,7 @@ export function useUpdateTqmSampleRequest() {
   const invalidate = useInvalidate()
   return useMutation({
     mutationFn: async ({ requestId, ...d }: UpdateRequestInput) =>
-      GetTqmSampleRequestResponse.fromJSON(await apiClient.put<unknown>(`${BASE}/${requestId}`, d)).data as TqmSampleRequest,
+      GetTqmSampleRequestResponse.fromJSON(await apiClient.put<unknown>(`${BASE}/${requestId}`, d, NO_RETRY)).data as TqmSampleRequest,
     onSuccess: () => { toast.success("Request updated"); invalidate() },
     onError: (e) => onFail(e, invalidate),
   })
@@ -116,7 +118,7 @@ export function useTqmSampleRequestAction() {
       if (d.action === "approve" || d.action === "revise") body.note = d.reason ?? ""
       if (d.action === "reject" || d.action === "cancel") body.reason = d.reason ?? ""
       if (d.action === "revise" || d.action === "cancel") body.expectedStatus = d.expectedStatus ?? 0
-      const raw = await apiClient.post<unknown>(`${BASE}/${d.requestId}/${d.action}`, body)
+      const raw = await apiClient.post<unknown>(`${BASE}/${d.requestId}/${d.action}`, body, NO_RETRY)
       return GetTqmSampleRequestResponse.fromJSON(raw).data as TqmSampleRequest
     },
     onSuccess: (_r, v) => { toast.success(DONE[v.action]); invalidate() },
