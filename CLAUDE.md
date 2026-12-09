@@ -1315,6 +1315,7 @@ const STATUS_OPTIONS = [
 | **DebouncedSearchInput for all search inputs** | Prevents keystroke lag on every filter |
 | **`useUrlState` for all filter/pagination state** | Enables shareable URLs and browser back/forward |
 | **Most BFF routes return HTTP 200 with the error in `base`** — check `base.isSuccess` / `base.statusCode`, not only the HTTP status | e.g. MB recipe Approve/Validate signals supersede with `base.statusCode` 409 + message prefix `SUPERSEDE_CONFIRMATION_REQUIRED` (`isSupersedeConfirmationError`) |
+| **Combobox / button with a long label inside a dialog or grid: `min-w-0 overflow-hidden` on the trigger, `min-w-0 flex-1 truncate` on the label, `min-w-0` on the `<form>`** | `w-full` + `truncate` alone still lets the text widen the whole dialog (RULES.md Mistake 14) |
 | **MB spin FG is editable only when `!fgFollowsRecipe && fgLinkSource !== "RECIPE"`** and the spin is live | Backend rule `mbspin.FgFollowsRecipe`; FG pickers (`FgPoyCombobox`) must filter by the spin/recipe shade |
 
 ### Forms
