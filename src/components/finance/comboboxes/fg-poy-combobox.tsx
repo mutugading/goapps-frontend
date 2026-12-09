@@ -194,14 +194,14 @@ export function FgPoyCombobox({
             aria-expanded={open}
             aria-label="FG Product (POY)"
             disabled={disabled}
-            className={cn("w-full justify-between font-normal", className)}
+            className={cn("w-full min-w-0 justify-between overflow-hidden font-normal", className)}
           >
             {selected ? (
-              <span className="truncate">
+              <span className="min-w-0 flex-1 truncate text-left">
                 <span className="text-muted-foreground">{selected.productCode}</span> — {selected.productName}
               </span>
             ) : value && selectedLabel ? (
-              <span className="truncate">{selectedLabel}</span>
+              <span className="min-w-0 flex-1 truncate text-left">{selectedLabel}</span>
             ) : (
               <span className="text-muted-foreground">{placeholder}</span>
             )}
