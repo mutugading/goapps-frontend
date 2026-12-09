@@ -636,6 +636,29 @@ Until the file is updated, **do not use `typography.cardTitle`** for CardTitle. 
 
 ---
 
+### Mistake 14: Long text inside a dialog / grid cell widens the whole form
+
+`DialogContent` (and any `grid` / `flex` parent) sizes its column to the **min-content** of its children. A `w-full` combobox trigger or button with `whitespace-nowrap` and a long label (e.g. a product name) therefore stretches every field past the dialog edge. `w-full` alone does **not** cap it.
+
+```tsx
+// ✗ Wrong — long label pushes the dialog wider
+<Button variant="outline" role="combobox" className="w-full justify-between">
+  <span className="truncate">{product.code} — {product.name}</span>
+  <ChevronsUpDown className="h-4 w-4 shrink-0" />
+</Button>
+
+// ✓ Correct — trigger and label can shrink, label ends with "…"
+<Button variant="outline" role="combobox" className="w-full min-w-0 justify-between overflow-hidden">
+  <span className="min-w-0 flex-1 truncate text-left">{product.code} — {product.name}</span>
+  <ChevronsUpDown className="h-4 w-4 shrink-0" />
+</Button>
+// and the <form> inside the dialog: className="min-w-0 space-y-4"
+```
+
+Rule: `truncate` only works when **every** ancestor up to the fixed-width box can shrink — add `min-w-0` to the trigger, its label span, and the form/grid child. Test with a 100+ char value. Reference fix: `FgPoyCombobox` (PR #198).
+
+---
+
 ## 9. When Extending the Design System
 
 ### Adding a new status type
