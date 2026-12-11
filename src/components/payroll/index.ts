@@ -27,3 +27,10 @@ export {
 } from "./employees-filters"
 export { EmployeesTable } from "./employees-table"
 export { EmployeeComponentsTable, filterEmployeeComponents, formatValidity } from "./employee-components-table"
+export {
+  ComponentsFilters,
+  DEFAULT_COMPONENTS_FILTERS,
+  type ComponentsFilterValues,
+} from "./components-filters"
+export { ComponentsTable, componentStatusVariant } from "./components-table"
+export { TemplateTable } from "./template-table"
