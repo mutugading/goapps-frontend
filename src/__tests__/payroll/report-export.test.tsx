@@ -33,7 +33,7 @@ import {
 } from "@/components/payroll"
 import type { Period } from "@/types/generated/payroll/v1/run"
 import { ReportKind } from "@/types/generated/payroll/v1/report"
-import { exportErrorMessage, exportSuccessMessage, reportExportPath } from "@/hooks/payroll/use-payroll-run"
+import { exportErrorMessage, exportFallbackExt, exportSuccessMessage, reportExportPath } from "@/hooks/payroll/use-payroll-run"
 
 const BASE = "http://localhost:3000/api/v1/payroll/reports/export"
 const OK = { isSuccess: true, statusCode: "200", message: "OK", validationErrors: [] }
@@ -189,12 +189,60 @@ describe("GET /payroll/reports/export", () => {
     expect(exportReport.mock.calls[0][0]).toMatchObject({ nik: "" })
   })
 
-  it("pph-annual: relays the workbook as xlsx (T107)", async () => {
+  it("pph-annual: relays the workbook as xlsx without nik (T107)", async () => {
     exportReport.mockResolvedValue({ base: OK, fileContent: new Uint8Array([80, 75]), fileName: "pph_annual_SOLO_2027.xlsx", rowCount: 5, skippedCount: 0 })
-    const res = await exportRoute(new NextRequest(`${BASE}?kind=pph-annual&yymm=202703&division=SOLO&nik=X1`))
+    const res = await exportRoute(new NextRequest(`${BASE}?kind=pph-annual&yymm=202703&division=SOLO`))
     expect(res.status).toBe(200)
     expect(exportReport.mock.calls[0][0]).toMatchObject({ kind: ReportKind.REPORT_KIND_PPH_ANNUAL, yymm: 202703, nik: "" })
     expect(res.headers.get("Content-Type")).toContain("spreadsheetml")
+  })
+
+  it("pph-monthly and pph-dec-settle: nik = one PDF, no nik = zip, forwards the kind (T112)", async () => {
+    const cases: [string, ReportKind][] = [
+      ["pph-monthly", ReportKind.REPORT_KIND_PPH_MONTHLY],
+      ["pph-dec-settle", ReportKind.REPORT_KIND_PPH_DEC_SETTLE],
+    ]
+    let n = 0
+    for (const [kindStr, kind] of cases) {
+      exportReport.mockResolvedValue({ base: OK, fileContent: new Uint8Array([37, 80]), fileName: "2712M12345.pdf", rowCount: 1, skippedCount: 0 })
+      const one = await exportRoute(new NextRequest(`${BASE}?kind=${kindStr}&yymm=202712&division=SOLO&nik=%20A12345%20`))
+      expect(one.status).toBe(200)
+      expect(exportReport.mock.calls[n++][0]).toEqual({
+        yymm: 202712, division: "SOLO", kind, transferDate: "", yymmBefore: 0, dept: "", nik: "A12345",
+      })
+      expect(one.headers.get("Content-Type")).toBe("application/pdf")
+      exportReport.mockResolvedValue({ base: OK, fileContent: new Uint8Array([80, 75]), fileName: "pph_SOLO_202712.zip", rowCount: 40, skippedCount: 3 })
+      const zip = await exportRoute(new NextRequest(`${BASE}?kind=${kindStr}&yymm=202712&division=SOLO`))
+      expect(exportReport.mock.calls[n++][0]).toMatchObject({ kind, nik: "" })
+      expect(zip.headers.get("Content-Type")).toBe("application/zip")
+      expect(zip.headers.get("X-Skipped-Count")).toBe("3")
+    }
+  })
+
+  it("pph-monthly / pph-dec-settle / pph-annual: reject a bad nik without calling gRPC (T112)", async () => {
+    for (const kind of ["pph-monthly", "pph-dec-settle", "pph-annual"]) {
+      for (const nik of ["1234567890123456", "A-1"]) {
+        expect((await exportRoute(new NextRequest(`${BASE}?kind=${kind}&yymm=202712&division=SOLO&nik=${nik}`))).status).toBe(400)
+      }
+    }
+    expect(exportReport).not.toHaveBeenCalled()
+  })
+
+  it("pph-annual: nik forwards one PDF (PPHSLIP01), no nik stays the xlsx (T112)", async () => {
+    exportReport.mockResolvedValue({ base: OK, fileContent: new Uint8Array([37, 80]), fileName: "2027S12345.pdf", rowCount: 1, skippedCount: 0 })
+    const one = await exportRoute(new NextRequest(`${BASE}?kind=pph-annual&yymm=202703&division=SOLO&nik=X1`))
+    expect(exportReport.mock.calls[0][0]).toMatchObject({ kind: ReportKind.REPORT_KIND_PPH_ANNUAL, yymm: 202703, nik: "X1" })
+    expect(one.headers.get("Content-Type")).toBe("application/pdf")
+    exportReport.mockResolvedValue({ base: OK, fileContent: new Uint8Array([80, 75]), fileName: "pph_annual_SOLO_2027.xlsx", rowCount: 5, skippedCount: 0 })
+    const all = await exportRoute(new NextRequest(`${BASE}?kind=pph-annual&yymm=202703&division=SOLO`))
+    expect(exportReport.mock.calls[1][0]).toMatchObject({ nik: "" })
+    expect(all.headers.get("Content-Type")).toContain("spreadsheetml")
+  })
+
+  it("pph-monthly: falls back to a zip name when the backend sends no file_name (T112)", async () => {
+    exportReport.mockResolvedValue({ base: OK, fileContent: new Uint8Array([80, 75]), fileName: "", rowCount: 1, skippedCount: 0 })
+    const res = await exportRoute(new NextRequest(`${BASE}?kind=pph-monthly&yymm=202701&division=SOLO`))
+    expect(res.headers.get("Content-Disposition")).toBe('attachment; filename="pph_monthly_SOLO_202701.zip"')
   })
 
   it("payslip: relays 412 and 429 from the backend (T107)", async () => {
@@ -242,7 +290,20 @@ describe("client helpers (T073)", () => {
     expect(one).toContain("kind=payslip")
     expect(one).toContain("nik=A1")
     expect(reportExportPath({ kind: "payslip", yymm: 202701, division: "SOLO" })).not.toContain("nik")
-    expect(reportExportPath({ kind: "pph-annual", yymm: 202701, division: "SOLO", nik: "A1" })).not.toContain("nik")
+    expect(reportExportPath({ kind: "reco", yymm: 202701, division: "SOLO", nik: "A1" })).not.toContain("nik")
+  })
+
+  it("builds the PPh paths with nik for monthly, dec-settle and annual (T112)", () => {
+    for (const kind of ["pph-monthly", "pph-dec-settle", "pph-annual"] as const) {
+      expect(reportExportPath({ kind, yymm: 202712, division: "SOLO", nik: "A1" })).toContain(`kind=${kind}`)
+      expect(reportExportPath({ kind, yymm: 202712, division: "SOLO", nik: "A1" })).toContain("nik=A1")
+      expect(reportExportPath({ kind, yymm: 202712, division: "SOLO" })).not.toContain("nik")
+    }
+    expect(exportFallbackExt("pph-monthly")).toBe("zip")
+    expect(exportFallbackExt("pph-dec-settle", "A1")).toBe("pdf")
+    expect(exportFallbackExt("pph-annual")).toBe("xlsx")
+    expect(exportFallbackExt("pph-annual", "A1")).toBe("pdf")
+    expect(exportSuccessMessage("pph-monthly", 2, 0)).toContain("2 karyawan dilewati")
   })
 
   it("maps 412/429/413 to friendly messages (T107)", () => {
@@ -280,6 +341,40 @@ describe("period export actions", () => {
     expect(canExportReport("payslip", period({ status: "CLOSED" }))).toBe(true)
     expect(canExportReport("payslip", period({ status: "CLOSED", activeRunId: 0 }))).toBe(false)
     expect(canExportReport("pph-annual", period({ status: "DRAFT" }))).toBe(true)
+  })
+
+  it("gates pph-monthly by status, pph-dec-settle zip to December and the NIK variant to any approved period (T112)", () => {
+    const dec = (status: string) => period({ yymm: 202712, status })
+    expect(canExportReport("pph-monthly", period({ status: "DRAFT" }))).toBe(false)
+    expect(canExportReport("pph-monthly", period({ status: "APPROVED" }))).toBe(true)
+    expect(canExportReport("pph-monthly", period({ status: "CLOSED", activeRunId: 0 }))).toBe(false)
+    expect(canExportReport("pph-dec-settle", dec("APPROVED"))).toBe(true)
+    expect(canExportReport("pph-dec-settle", dec("CLOSED"))).toBe(true)
+    expect(canExportReport("pph-dec-settle", dec("DRAFT"))).toBe(false)
+    expect(canExportReport("pph-dec-settle", period({ yymm: 202703, status: "APPROVED" }))).toBe(false)
+    // resign month: only by NIK
+    expect(canExportReport("pph-dec-settle-nik", period({ yymm: 202703, status: "APPROVED" }))).toBe(true)
+    expect(canExportReport("pph-dec-settle-nik", period({ yymm: 202703, status: "DRAFT" }))).toBe(false)
+  })
+
+  it("PPh actions need both permissions, forward the click, and the December zip is disabled outside December (T112)", () => {
+    const p = period({ yymm: 202703, status: "APPROVED" })
+    perms = ["payroll.report.data.view"]
+    const { unmount } = render(<PeriodsTable data={[p]} onAction={vi.fn()} />)
+    expect(screen.queryByRole("button", { name: /PPh bulanan/ })).toBeNull()
+    unmount()
+    perms = ["payroll.report.data.view", "payroll.salary.amount.view"]
+    const onAction = vi.fn()
+    render(<PeriodsTable data={[p]} onAction={onAction} />)
+    expect((screen.getByRole("button", { name: /Unduh PPh Desember \(zip\)/ }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole("button", { name: /Unduh PPh bulanan \(zip\)/ }))
+    fireEvent.click(screen.getByRole("button", { name: /Unduh PPh bulanan satu NIK/ }))
+    fireEvent.click(screen.getByRole("button", { name: /Unduh PPh Desember\/resign satu NIK/ }))
+    fireEvent.click(screen.getByRole("button", { name: /Unduh PPHSLIP01 satu NIK/ }))
+    expect(onAction).toHaveBeenNthCalledWith(1, "export-pph-monthly-zip", p)
+    expect(onAction).toHaveBeenNthCalledWith(2, "export-pph-monthly-nik", p)
+    expect(onAction).toHaveBeenNthCalledWith(3, "export-pph-dec-nik", p)
+    expect(onAction).toHaveBeenNthCalledWith(4, "export-pph-annual-nik", p)
   })
 
   it("slip and pph-annual actions need both permissions and forward the click (T107)", () => {
@@ -395,6 +490,19 @@ describe("SlipExportDialog (T107)", () => {
       expect(download).toHaveBeenCalledWith({ kind: "payslip", yymm: 202701, division: "SOLO", nik: "12345" })
     )
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+  })
+
+  it("downloads the PPh kind it is opened for and states the engine-only / legacy rules (T112)", async () => {
+    download.mockResolvedValue(true)
+    const { unmount } = render(<SlipExportDialog kind="pph-monthly" period={period({ status: "APPROVED" })} onOpenChange={vi.fn()} />)
+    expect(screen.getByText(/hanya run ENGINE/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText("NIK"), { target: { value: "A1" } })
+    fireEvent.click(screen.getByRole("button", { name: "Download" }))
+    await waitFor(() => expect(download).toHaveBeenCalledWith({ kind: "pph-monthly", yymm: 202701, division: "SOLO", nik: "A1" }))
+    unmount()
+    render(<SlipExportDialog kind="pph-annual" period={period({ status: "APPROVED" })} onOpenChange={vi.fn()} />)
+    expect(screen.getByText(/Bulan LEGACY ikut dihitung/)).toBeTruthy()
+    expect(screen.getByText(/tahun 2027/)).toBeTruthy()
   })
 
   it("validates the NIK like the proto", () => {

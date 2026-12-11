@@ -12,6 +12,7 @@ import {
   RunsFilters,
   SlipExportDialog,
   parseYymm,
+  type NikExportKind,
   type PeriodDialogAction,
   type PeriodRowAction,
   type RunsFilterValues,
@@ -29,6 +30,7 @@ function PeriodsPageContent() {
   const [bankPeriod, setBankPeriod] = useState<Period | null>(null)
   const [reconPeriod, setReconPeriod] = useState<Period | null>(null)
   const [slipPeriod, setSlipPeriod] = useState<Period | null>(null)
+  const [slipKind, setSlipKind] = useState<NikExportKind>("payslip")
   const exportReport = useExportPayrollReport()
 
   const handleAction = (a: PeriodRowAction, p: Period) => {
@@ -41,6 +43,20 @@ function PeriodsPageContent() {
     } else if (a === "export-slip-zip") {
       void exportReport.download({ kind: "payslip", yymm: p.yymm, division: p.division })
     } else if (a === "export-slip-nik") {
+      setSlipKind("payslip")
+      setSlipPeriod(p)
+    } else if (a === "export-pph-annual-nik") {
+      setSlipKind("pph-annual")
+      setSlipPeriod(p)
+    } else if (a === "export-pph-monthly-zip") {
+      void exportReport.download({ kind: "pph-monthly", yymm: p.yymm, division: p.division })
+    } else if (a === "export-pph-monthly-nik") {
+      setSlipKind("pph-monthly")
+      setSlipPeriod(p)
+    } else if (a === "export-pph-dec-zip") {
+      void exportReport.download({ kind: "pph-dec-settle", yymm: p.yymm, division: p.division })
+    } else if (a === "export-pph-dec-nik") {
+      setSlipKind("pph-dec-settle")
       setSlipPeriod(p)
     } else if (a === "export-pph-annual") {
       void exportReport.download({ kind: "pph-annual", yymm: p.yymm, division: p.division })
@@ -95,6 +111,7 @@ function PeriodsPageContent() {
       />
       <SlipExportDialog
         period={slipPeriod}
+        kind={slipKind}
         onOpenChange={(open) => {
           if (!open) setSlipPeriod(null)
         }}

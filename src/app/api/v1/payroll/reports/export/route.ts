@@ -1,6 +1,7 @@
 // GET /api/v1/payroll/reports/export?kind=reco|bank|overtime|salary-recon&yymm=&division=&transferDate=YYYY-MM-DD
 //   &dept= (overtime, optional) &yymmBefore=YYYYMM (salary-recon, required, < yymm) (T030d2, T073)
-//   kind=payslip &nik= (optional, max 15 alphanumerics: one PDF; empty: zip of the division) | kind=pph-annual (T107, D-92)
+//   kind=payslip|pph-monthly|pph-dec-settle &nik= (optional, max 15 alphanumerics: one PDF; empty: zip of the division) (T107, T112, D-93)
+//   kind=pph-annual &nik= (optional: one PPHSLIP01 PDF; empty: the division workbook xlsx) (T107, T112, D-93 (4))
 // Relays the bytes of ExportReport (T030d) as a download; Content-Disposition and Content-Type come from file_name.
 // Permission checks (report.data.view + salary.amount.view) are enforced by the backend.
 
@@ -20,7 +21,16 @@ const KINDS: Record<string, ReportKind> = {
   "salary-recon": ReportKind.REPORT_KIND_SALARY_RECON,
   payslip: ReportKind.REPORT_KIND_PAYSLIP,
   "pph-annual": ReportKind.REPORT_KIND_PPH_ANNUAL,
+  "pph-monthly": ReportKind.REPORT_KIND_PPH_MONTHLY,
+  "pph-dec-settle": ReportKind.REPORT_KIND_PPH_DEC_SETTLE,
 }
+// Kinds that take an optional nik (D-92 (2), D-93 (4)); the others ignore it.
+const NIK_KINDS = new Set<ReportKind>([
+  ReportKind.REPORT_KIND_PAYSLIP,
+  ReportKind.REPORT_KIND_PPH_MONTHLY,
+  ReportKind.REPORT_KIND_PPH_DEC_SETTLE,
+  ReportKind.REPORT_KIND_PPH_ANNUAL,
+])
 
 /** Content-Type from the extension of the server's file_name; anything else is the xlsx workbook. */
 function contentTypeFor(fileName: string): string {
@@ -34,7 +44,7 @@ export async function GET(request: NextRequest) {
   const sp = new URL(request.url).searchParams
   const kindStr = qStr(sp, "kind").toLowerCase()
   const kind = Object.hasOwn(KINDS, kindStr) ? KINDS[kindStr] : undefined
-  if (kind === undefined) return badRequest("kind must be reco, bank, overtime, salary-recon, payslip or pph-annual")
+  if (kind === undefined) return badRequest("kind must be reco, bank, overtime, salary-recon, payslip, pph-annual, pph-monthly or pph-dec-settle")
   const yymm = qInt(sp, "yymm")
   const division = qStr(sp, "division")
   if (!yymm || !division) return badRequest("yymm and division are required")
@@ -51,8 +61,8 @@ export async function GET(request: NextRequest) {
     yymmBefore = Number(raw)
     if (yymmBefore >= yymm) return badRequest("yymmBefore must be earlier than yymm")
   }
-  // Empty = the whole division as a zip; set = one PDF. Checked here so a bad value never reaches gRPC (T107).
-  const nik = kind === ReportKind.REPORT_KIND_PAYSLIP ? qStr(sp, "nik").trim() : ""
+  // Empty = the whole division (zip, or the xlsx for pph-annual); set = one PDF. Checked here so a bad value never reaches gRPC (T107, T112).
+  const nik = NIK_KINDS.has(kind) ? qStr(sp, "nik").trim() : ""
   if (nik !== "" && !NIK_RE.test(nik)) return badRequest("nik must be at most 15 letters or digits")
 
   try {
@@ -70,7 +80,10 @@ export async function GET(request: NextRequest) {
     )
     // Relay the backend status (e.g. 404 "tidak ada run ACTIVE" for a LEGACY-only period), not a blanket 400 (T030f).
     if (!res.base?.isSuccess) return NextResponse.json({ base: res.base }, { status: baseHttpStatus(res) })
-    const fileName = (res.fileName || `${kindStr.replace("-", "_")}_${division}_${yymm}.${kind === ReportKind.REPORT_KIND_PAYSLIP ? (nik ? "pdf" : "zip") : "xlsx"}`).replace(/["\r\n\\]/g, "_")
+    const fallbackExt = kind === ReportKind.REPORT_KIND_PAYSLIP || kind === ReportKind.REPORT_KIND_PPH_MONTHLY || kind === ReportKind.REPORT_KIND_PPH_DEC_SETTLE
+      ? (nik ? "pdf" : "zip")
+      : kind === ReportKind.REPORT_KIND_PPH_ANNUAL && nik ? "pdf" : "xlsx"
+    const fileName = (res.fileName || `${kindStr.replaceAll("-", "_")}_${division}_${yymm}.${fallbackExt}`).replace(/["\r\n\\]/g, "_")
     return new NextResponse(Buffer.from(res.fileContent), {
       headers: {
         "Content-Type": contentTypeFor(fileName),

@@ -11,7 +11,7 @@ export {
 } from "./periods-table"
 export { BankExportDialog } from "./bank-export-dialog"
 export { ReconExportDialog, previousYymm, isValidYymmBefore } from "./recon-export-dialog"
-export { SlipExportDialog, isValidSlipNik } from "./slip-export-dialog"
+export { SlipExportDialog, isValidSlipNik, type NikExportKind } from "./slip-export-dialog"
 export { PeriodActionDialog } from "./period-action-dialog"
 export { RunDiffTable } from "./run-diff-table"
 export { RunDiffSummary } from "./run-diff-summary"

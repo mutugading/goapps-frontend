@@ -1,6 +1,6 @@
 "use client"
 
-import { CheckCircle2, Clock, FileArchive, FileSpreadsheet, FileText, GitCompareArrows, Landmark, Lock, Sigma, Unlock } from "lucide-react"
+import { CheckCircle2, Clock, FileArchive, FileSpreadsheet, FileText, GitCompareArrows, Landmark, Lock, Receipt, Sigma, Unlock } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { DataTable, type ColumnDef, type RowAction } from "@/components/shared"
@@ -21,6 +21,7 @@ export type PeriodDialogAction = "approve" | "close" | "reopen"
 /** Row actions: the dialog actions plus the report downloads (T030d2). */
 export type PeriodRowAction = PeriodDialogAction | "export-reco" | "export-bank" | "export-overtime" | "export-salary-recon"
   | "export-slip-zip" | "export-slip-nik" | "export-pph-annual"
+  | "export-pph-monthly-zip" | "export-pph-monthly-nik" | "export-pph-dec-zip" | "export-pph-dec-nik" | "export-pph-annual-nik"
 
 interface PeriodsTableProps {
   data: Period[]
@@ -42,19 +43,29 @@ export function allowedPeriodActions(status: string): PeriodDialogAction[] {
   }
 }
 
+export type ExportGateKind =
+  | "reco" | "bank" | "overtime" | "salary-recon" | "payslip" | "pph-annual"
+  | "pph-monthly" | "pph-dec-settle" | "pph-dec-settle-nik"
+
 /**
  * Reco, overtime and salary-recon need an active run (read-only, any period status, D-87); bank and payslip only for
  * APPROVED/CLOSED periods (the service refuses otherwise); pph-annual is always offered (year of the period, D-92 (3)).
+ * pph-monthly (ENGINE run, APPROVED/CLOSED) like payslip; pph-dec-settle (zip of the division) only for a December period,
+ * while "pph-dec-settle-nik" (one NIK) is offered for any APPROVED/CLOSED period because a leaver's settlement falls in the
+ * leaving month (D-93 (2)(4)).
  */
 export function canExportReport(
-  kind: "reco" | "bank" | "overtime" | "salary-recon" | "payslip" | "pph-annual",
-  period: Pick<Period, "status" | "activeRunId">,
+  kind: ExportGateKind,
+  period: Pick<Period, "status" | "activeRunId" | "yymm">,
 ): boolean {
   // pph-annual reads the CLOSED months of the period's year, not this period's run (D-92 (3)): always offered, 404 when none.
   if (kind === "pph-annual") return true
   if (period.activeRunId <= 0) return false
   // payslip: APPROVED/CLOSED only, like bank (D-92 (2)).
-  if (kind === "bank" || kind === "payslip") return period.status === "APPROVED" || period.status === "CLOSED"
+  if (kind === "pph-dec-settle" && period.yymm % 100 !== 12) return false
+  if (kind === "bank" || kind === "payslip" || kind === "pph-monthly" || kind === "pph-dec-settle" || kind === "pph-dec-settle-nik") {
+    return period.status === "APPROVED" || period.status === "CLOSED"
+  }
   return true
 }
 
@@ -186,6 +197,41 @@ export function PeriodsTable({ data, isLoading, onAction }: PeriodsTableProps) {
         icon: <Sigma className="h-4 w-4" />,
         onClick: (row) => onAction("export-pph-annual", row),
         disabled: (row) => !canExportReport("pph-annual", row),
+      },
+      {
+        id: "export-pph-annual-nik",
+        label: "Unduh PPHSLIP01 satu NIK",
+        icon: <FileText className="h-4 w-4" />,
+        onClick: (row) => onAction("export-pph-annual-nik", row),
+        disabled: (row) => !canExportReport("pph-annual", row),
+      },
+      {
+        id: "export-pph-monthly-zip",
+        label: "Unduh PPh bulanan (zip)",
+        icon: <Receipt className="h-4 w-4" />,
+        onClick: (row) => onAction("export-pph-monthly-zip", row),
+        disabled: (row) => !canExportReport("pph-monthly", row),
+      },
+      {
+        id: "export-pph-monthly-nik",
+        label: "Unduh PPh bulanan satu NIK",
+        icon: <FileText className="h-4 w-4" />,
+        onClick: (row) => onAction("export-pph-monthly-nik", row),
+        disabled: (row) => !canExportReport("pph-monthly", row),
+      },
+      {
+        id: "export-pph-dec-zip",
+        label: "Unduh PPh Desember (zip)",
+        icon: <Receipt className="h-4 w-4" />,
+        onClick: (row) => onAction("export-pph-dec-zip", row),
+        disabled: (row) => !canExportReport("pph-dec-settle", row),
+      },
+      {
+        id: "export-pph-dec-nik",
+        label: "Unduh PPh Desember/resign satu NIK",
+        icon: <FileText className="h-4 w-4" />,
+        onClick: (row) => onAction("export-pph-dec-nik", row),
+        disabled: (row) => !canExportReport("pph-dec-settle-nik", row),
       }
     )
   }

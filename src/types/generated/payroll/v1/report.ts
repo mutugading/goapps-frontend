@@ -46,6 +46,17 @@ export enum ReportKind {
    * yymm, CLOSED periods only.
    */
   REPORT_KIND_PPH_ANNUAL = 6,
+  /**
+   * REPORT_KIND_PPH_MONTHLY - Monthly PPh slip PDFs (D-93): TER or annual calculation detail per
+   * employee. Only for an APPROVED or CLOSED period (ENGINE run). With nik: one
+   * PDF; without: a zip of the division. Encrypted like PAYSLIP.
+   */
+  REPORT_KIND_PPH_MONTHLY = 7,
+  /**
+   * REPORT_KIND_PPH_DEC_SETTLE - December settlement PPh slip PDFs (D-93): annual calculation of the year of
+   * yymm (December, or the leaving month). Same delivery as PPH_MONTHLY.
+   */
+  REPORT_KIND_PPH_DEC_SETTLE = 8,
   UNRECOGNIZED = -1,
 }
 
@@ -72,6 +83,12 @@ export function reportKindFromJSON(object: any): ReportKind {
     case 6:
     case "REPORT_KIND_PPH_ANNUAL":
       return ReportKind.REPORT_KIND_PPH_ANNUAL;
+    case 7:
+    case "REPORT_KIND_PPH_MONTHLY":
+      return ReportKind.REPORT_KIND_PPH_MONTHLY;
+    case 8:
+    case "REPORT_KIND_PPH_DEC_SETTLE":
+      return ReportKind.REPORT_KIND_PPH_DEC_SETTLE;
     case -1:
     case "UNRECOGNIZED":
     default:
@@ -95,6 +112,10 @@ export function reportKindToJSON(object: ReportKind): string {
       return "REPORT_KIND_PAYSLIP";
     case ReportKind.REPORT_KIND_PPH_ANNUAL:
       return "REPORT_KIND_PPH_ANNUAL";
+    case ReportKind.REPORT_KIND_PPH_MONTHLY:
+      return "REPORT_KIND_PPH_MONTHLY";
+    case ReportKind.REPORT_KIND_PPH_DEC_SETTLE:
+      return "REPORT_KIND_PPH_DEC_SETTLE";
     case ReportKind.UNRECOGNIZED:
     default:
       return "UNRECOGNIZED";
@@ -122,8 +143,9 @@ export interface ExportReportRequest {
    */
   dept: string;
   /**
-   * Employee number (D-92). Empty = whole division. Used by PAYSLIP only (one
-   * PDF), ignored otherwise.
+   * Employee number (D-92, D-93). Empty = whole division. Used by PAYSLIP,
+   * PPH_MONTHLY, PPH_DEC_SETTLE (one PDF instead of a zip) and PPH_ANNUAL (one
+   * PDF instead of the division workbook), ignored otherwise.
    */
   nik: string;
 }
