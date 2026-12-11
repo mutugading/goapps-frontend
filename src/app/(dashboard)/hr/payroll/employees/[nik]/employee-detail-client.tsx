@@ -35,7 +35,7 @@ export default function EmployeeDetailClient({ nik }: { nik: string }) {
     <div className="min-w-0 space-y-6">
       <PageHeader title={e ? e.nama : `Employee ${nik}`} subtitle={e ? `${e.nik} - ${e.division}` : undefined}>
         <Button variant="outline" asChild>
-          <Link href="/hr/payroll/runs">
+          <Link href="/hr/payroll/employees">
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back
           </Link>

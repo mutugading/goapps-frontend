@@ -19,3 +19,10 @@ export { RunDiffPanel } from "./run-diff-panel"
 export { DryRunDialog } from "./dry-run-dialog"
 export { TaxStatusCorrectionDialog } from "./tax-status-correction-dialog"
 export { TaxHistoryTable } from "./tax-history-table"
+export {
+  EmployeesFilters,
+  DEFAULT_EMPLOYEES_FILTERS,
+  stsPayrollOf,
+  type EmployeesFilterValues,
+} from "./employees-filters"
+export { EmployeesTable } from "./employees-table"

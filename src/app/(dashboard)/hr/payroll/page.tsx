@@ -1,0 +1,41 @@
+import Link from "next/link"
+import { Building2, CalendarDays, Layers, ListChecks, Play, Users } from "lucide-react"
+
+import { PageHeader } from "@/components/common/page-header"
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { generateMetadata as genMeta } from "@/config/site"
+
+export const metadata = genMeta("Payroll")
+
+// Hub of payroll screens (T114, D-94 (3)): links only, no data is loaded here.
+const LINKS = [
+  { href: "/hr/payroll/runs", title: "Runs", description: "Run history per period and division", icon: Play },
+  { href: "/hr/payroll/periods", title: "Periods", description: "Payroll periods and their status", icon: CalendarDays },
+  { href: "/hr/payroll/employees", title: "Employees", description: "Employee master and attached components", icon: Users },
+  { href: "/hr/payroll/components", title: "Components", description: "Earning and deduction components", icon: ListChecks },
+  { href: "/hr/payroll/templates", title: "Templates", description: "Component template per level", icon: Layers },
+  { href: "/hr/payroll/companies", title: "Companies", description: "Companies and their divisions", icon: Building2 },
+] as const
+
+export default function PayrollHubPage() {
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Payroll" subtitle="Payroll runs, periods and master data" />
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {LINKS.map(({ href, title, description, icon: Icon }) => (
+          <Link key={href} href={href} className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Card className="h-full transition-colors hover:bg-muted/50">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Icon className="h-4 w-4 text-muted-foreground" />
+                  {title}
+                </CardTitle>
+                <CardDescription>{description}</CardDescription>
+              </CardHeader>
+            </Card>
+          </Link>
+        ))}
+      </div>
+    </div>
+  )
+}
