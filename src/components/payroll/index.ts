@@ -34,3 +34,4 @@ export {
 } from "./components-filters"
 export { ComponentsTable, componentStatusVariant } from "./components-table"
 export { TemplateTable } from "./template-table"
+export { CompaniesTable, DivisionsTable } from "./companies-table"
