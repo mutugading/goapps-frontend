@@ -60,6 +60,9 @@ function PeriodsPageContent() {
       setSlipPeriod(p)
     } else if (a === "export-pph-annual") {
       void exportReport.download({ kind: "pph-annual", yymm: p.yymm, division: p.division })
+    } else if (a === "export-gl") {
+      // Each download records a PREVIEW export row: ignore a second click while one is running (T120, D-95 (2)).
+      if (!exportReport.isDownloading) void exportReport.download({ kind: "gl", yymm: p.yymm, division: p.division })
     } else if (a === "export-bank") {
       setBankPeriod(p)
     } else {
@@ -93,6 +96,7 @@ function PeriodsPageContent() {
               data={rows}
               isLoading={isLoading}
               onAction={handleAction}
+              exportBusy={exportReport.isDownloading}
             />
           )}
         </CardContent>

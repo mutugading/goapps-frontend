@@ -189,6 +189,34 @@ describe("GET /payroll/reports/export", () => {
     expect(exportReport.mock.calls[0][0]).toMatchObject({ nik: "" })
   })
 
+  it("gl: relays the xlsx journal with the server file name and sends no nik (T120)", async () => {
+    exportReport.mockResolvedValue({ base: OK, fileContent: new Uint8Array([80, 75]), fileName: "gl_SOLO_2701.xlsx", rowCount: 12, skippedCount: 0 })
+    const res = await exportRoute(new NextRequest(`${BASE}?kind=gl&yymm=202701&division=SOLO&transferDate=2027-01-26&dept=PRD`))
+    expect(res.status).toBe(200)
+    expect(exportReport.mock.calls[0][0]).toEqual({
+      yymm: 202701, division: "SOLO", kind: ReportKind.REPORT_KIND_GL, transferDate: "", yymmBefore: 0, dept: "", nik: "",
+    })
+    expect(res.headers.get("Content-Disposition")).toBe('attachment; filename="gl_SOLO_2701.xlsx"')
+    expect(res.headers.get("Content-Type")).toContain("spreadsheetml")
+  })
+
+  it("gl: falls back to gl_<division>_<yymm>.xlsx and shows the backend BUSINESS_RULE message as is (T120)", async () => {
+    exportReport.mockResolvedValueOnce({ base: OK, fileContent: new Uint8Array([1]), fileName: "", rowCount: 1, skippedCount: 0 })
+    const ok = await exportRoute(new NextRequest(`${BASE}?kind=gl&yymm=202701&division=SOLO`))
+    expect(ok.headers.get("Content-Disposition")).toBe('attachment; filename="gl_SOLO_202701.xlsx"')
+    const base = { isSuccess: false, statusCode: "422", message: "gl: 3 komponen tanpa mapping akun", validationErrors: [] }
+    exportReport.mockResolvedValueOnce({ base, fileContent: new Uint8Array(), fileName: "", rowCount: 0, skippedCount: 0 })
+    const bad = await exportRoute(new NextRequest(`${BASE}?kind=gl&yymm=202701&division=SOLO`))
+    expect(bad.status).toBe(422)
+    expect((await bad.json()).base.message).toBe("gl: 3 komponen tanpa mapping akun")
+  })
+
+  it("gl: rejects a nik with 400 and never calls gRPC (T120)", async () => {
+    const res = await exportRoute(new NextRequest(`${BASE}?kind=gl&yymm=202701&division=SOLO&nik=A12345`))
+    expect(res.status).toBe(400)
+    expect(exportReport).not.toHaveBeenCalled()
+  })
+
   it("pph-annual: relays the workbook as xlsx without nik (T107)", async () => {
     exportReport.mockResolvedValue({ base: OK, fileContent: new Uint8Array([80, 75]), fileName: "pph_annual_SOLO_2027.xlsx", rowCount: 5, skippedCount: 0 })
     const res = await exportRoute(new NextRequest(`${BASE}?kind=pph-annual&yymm=202703&division=SOLO`))
@@ -400,6 +428,48 @@ describe("period export actions", () => {
     render(<PeriodsTable data={[period({ status: "DRAFT" })]} onAction={vi.fn()} />)
     expect((screen.getByRole("button", { name: /Unduh slip \(zip\)/ }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole("button", { name: /Unduh PPh tahunan/ }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it("gates gl by status and active run like payslip (T120)", () => {
+    expect(canExportReport("gl", period({ status: "DRAFT" }))).toBe(false)
+    expect(canExportReport("gl", period({ status: "APPROVED" }))).toBe(true)
+    expect(canExportReport("gl", period({ status: "CLOSED" }))).toBe(true)
+    expect(canExportReport("gl", period({ status: "CLOSED", activeRunId: 0 }))).toBe(false)
+    expect(reportExportPath({ kind: "gl", yymm: 202701, division: "SOLO", nik: "A1" })).not.toContain("nik")
+    expect(exportFallbackExt("gl", "A1")).toBe("xlsx")
+  })
+
+  it("gl action is hidden without payroll.gl.export.execute and forwards the click with it (T120)", () => {
+    const p = period({ status: "APPROVED" })
+    perms = ["payroll.report.data.view", "payroll.salary.amount.view"]
+    const { unmount } = render(<PeriodsTable data={[p]} onAction={vi.fn()} />)
+    expect(screen.queryByRole("button", { name: /Export GL journal/ })).toBeNull()
+    unmount()
+    perms = ["payroll.gl.export.execute"]
+    const { unmount: u2 } = render(<PeriodsTable data={[p]} onAction={vi.fn()} />)
+    expect(screen.queryByRole("button", { name: /Export GL journal/ })).toBeNull()
+    u2()
+    perms = ["payroll.report.data.view", "payroll.salary.amount.view", "payroll.gl.export.execute"]
+    const onAction = vi.fn()
+    render(<PeriodsTable data={[p]} onAction={onAction} />)
+    fireEvent.click(screen.getByRole("button", { name: /Export GL journal/ }))
+    expect(onAction).toHaveBeenCalledWith("export-gl", p)
+  })
+
+  it("gl action is disabled for a DRAFT period and while a download runs (T120)", () => {
+    perms = ["payroll.report.data.view", "payroll.salary.amount.view", "payroll.gl.export.execute"]
+    const { unmount } = render(<PeriodsTable data={[period({ status: "DRAFT" })]} onAction={vi.fn()} />)
+    expect((screen.getByRole("button", { name: /Export GL journal/ }) as HTMLButtonElement).disabled).toBe(true)
+    unmount()
+    const onAction = vi.fn()
+    const { unmount: u2 } = render(<PeriodsTable data={[period({ status: "APPROVED" })]} onAction={onAction} />)
+    expect((screen.getByRole("button", { name: /Export GL journal/ }) as HTMLButtonElement).disabled).toBe(false)
+    u2()
+    render(<PeriodsTable data={[period({ status: "APPROVED" })]} onAction={onAction} exportBusy />)
+    const busy = screen.getByRole("button", { name: /Export GL journal/ }) as HTMLButtonElement
+    expect(busy.disabled).toBe(true)
+    fireEvent.click(busy)
+    expect(onAction).not.toHaveBeenCalled()
   })
 
   it("hides the download actions without both permissions", () => {

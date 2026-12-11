@@ -219,11 +219,11 @@ export const useClosePeriod = () =>
 export const useReopenPeriod = () =>
   usePeriodMutation("reopen", (r) => ReopenPeriodResponse.fromJSON(r), "Period reopened")
 
-export type PayrollReportKind = "reco" | "bank" | "overtime" | "salary-recon" | "payslip" | "pph-annual" | "pph-monthly" | "pph-dec-settle"
+export type PayrollReportKind = "reco" | "bank" | "overtime" | "salary-recon" | "payslip" | "pph-annual" | "pph-monthly" | "pph-dec-settle" | "gl"
 
 /** Kinds whose `nik` is optional: set = one PDF (payslip, pph-monthly, pph-dec-settle, pph-annual PPHSLIP01), empty = zip or xlsx (T112, D-93 (4)). */
 export function exportAcceptsNik(kind: PayrollReportKind): boolean {
-  return kind !== "reco" && kind !== "bank" && kind !== "overtime" && kind !== "salary-recon"
+  return kind !== "reco" && kind !== "bank" && kind !== "overtime" && kind !== "salary-recon" && kind !== "gl"
 }
 
 /** Extension of the file when the server sends no file_name (T112). */

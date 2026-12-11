@@ -8,6 +8,7 @@ import { usePermission } from "@/lib/hooks/use-permission"
 import type { Period } from "@/types/generated/payroll/v1/run"
 
 import {
+  PERM_GL_EXPORT,
   PERM_PERIOD_APPROVE,
   PERM_PERIOD_CLOSE,
   PERM_PERIOD_REOPEN,
@@ -22,11 +23,14 @@ export type PeriodDialogAction = "approve" | "close" | "reopen"
 export type PeriodRowAction = PeriodDialogAction | "export-reco" | "export-bank" | "export-overtime" | "export-salary-recon"
   | "export-slip-zip" | "export-slip-nik" | "export-pph-annual"
   | "export-pph-monthly-zip" | "export-pph-monthly-nik" | "export-pph-dec-zip" | "export-pph-dec-nik" | "export-pph-annual-nik"
+  | "export-gl"
 
 interface PeriodsTableProps {
   data: Period[]
   isLoading?: boolean
   onAction: (action: PeriodRowAction, period: Period) => void
+  /** A report download is running: the GL action is disabled so a click cannot add a second PREVIEW export row (T120, D-95 (2)). */
+  exportBusy?: boolean
 }
 
 /** Which actions the status allows (mirrors the service: approve from DRAFT, close from APPROVED, reopen from APPROVED/CLOSED). */
@@ -45,14 +49,14 @@ export function allowedPeriodActions(status: string): PeriodDialogAction[] {
 
 export type ExportGateKind =
   | "reco" | "bank" | "overtime" | "salary-recon" | "payslip" | "pph-annual"
-  | "pph-monthly" | "pph-dec-settle" | "pph-dec-settle-nik"
+  | "pph-monthly" | "pph-dec-settle" | "pph-dec-settle-nik" | "gl"
 
 /**
  * Reco, overtime and salary-recon need an active run (read-only, any period status, D-87); bank and payslip only for
  * APPROVED/CLOSED periods (the service refuses otherwise); pph-annual is always offered (year of the period, D-92 (3)).
  * pph-monthly (ENGINE run, APPROVED/CLOSED) like payslip; pph-dec-settle (zip of the division) only for a December period,
  * while "pph-dec-settle-nik" (one NIK) is offered for any APPROVED/CLOSED period because a leaver's settlement falls in the
- * leaving month (D-93 (2)(4)).
+ * leaving month (D-93 (2)(4)). gl (ENGINE run, APPROVED/CLOSED) like payslip; the service also checks payroll.gl.export.execute (D-95).
  */
 export function canExportReport(
   kind: ExportGateKind,
@@ -63,13 +67,13 @@ export function canExportReport(
   if (period.activeRunId <= 0) return false
   // payslip: APPROVED/CLOSED only, like bank (D-92 (2)).
   if (kind === "pph-dec-settle" && period.yymm % 100 !== 12) return false
-  if (kind === "bank" || kind === "payslip" || kind === "pph-monthly" || kind === "pph-dec-settle" || kind === "pph-dec-settle-nik") {
+  if (kind === "bank" || kind === "payslip" || kind === "pph-monthly" || kind === "pph-dec-settle" || kind === "pph-dec-settle-nik" || kind === "gl") {
     return period.status === "APPROVED" || period.status === "CLOSED"
   }
   return true
 }
 
-export function PeriodsTable({ data, isLoading, onAction }: PeriodsTableProps) {
+export function PeriodsTable({ data, isLoading, onAction, exportBusy = false }: PeriodsTableProps) {
   const { hasPermission } = usePermission()
 
   const columns: ColumnDef<Period>[] = [
@@ -234,6 +238,16 @@ export function PeriodsTable({ data, isLoading, onAction }: PeriodsTableProps) {
         disabled: (row) => !canExportReport("pph-dec-settle-nik", row),
       }
     )
+    // The GL journal also needs its own permission (D-95 (4)); every download adds a PREVIEW pyr_gl_export row, so it is off while a download runs.
+    if (hasPermission(PERM_GL_EXPORT)) {
+      actions.push({
+        id: "export-gl",
+        label: "Export GL journal",
+        icon: <FileSpreadsheet className="h-4 w-4" />,
+        onClick: (row) => onAction("export-gl", row),
+        disabled: (row) => exportBusy || !canExportReport("gl", row),
+      })
+    }
   }
 
   return (

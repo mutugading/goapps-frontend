@@ -57,6 +57,13 @@ export enum ReportKind {
    * yymm (December, or the leaving month). Same delivery as PPH_MONTHLY.
    */
   REPORT_KIND_PPH_DEC_SETTLE = 8,
+  /**
+   * REPORT_KIND_GL - GL journal workbook (D-95): sheet upload + Check, the same journal as
+   * `cmd/report gl`. Only for an APPROVED or CLOSED period (ENGINE run). Always
+   * a PREVIEW export (never the FINAL Orion file, which stays CLI-only). Needs
+   * payroll.gl.export.execute on top of the permissions above. nik is ignored.
+   */
+  REPORT_KIND_GL = 9,
   UNRECOGNIZED = -1,
 }
 
@@ -89,6 +96,9 @@ export function reportKindFromJSON(object: any): ReportKind {
     case 8:
     case "REPORT_KIND_PPH_DEC_SETTLE":
       return ReportKind.REPORT_KIND_PPH_DEC_SETTLE;
+    case 9:
+    case "REPORT_KIND_GL":
+      return ReportKind.REPORT_KIND_GL;
     case -1:
     case "UNRECOGNIZED":
     default:
@@ -116,6 +126,8 @@ export function reportKindToJSON(object: ReportKind): string {
       return "REPORT_KIND_PPH_MONTHLY";
     case ReportKind.REPORT_KIND_PPH_DEC_SETTLE:
       return "REPORT_KIND_PPH_DEC_SETTLE";
+    case ReportKind.REPORT_KIND_GL:
+      return "REPORT_KIND_GL";
     case ReportKind.UNRECOGNIZED:
     default:
       return "UNRECOGNIZED";

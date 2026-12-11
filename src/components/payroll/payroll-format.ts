@@ -76,6 +76,7 @@ export const PERM_PERIOD_REOPEN = "payroll.period.salary.reopen"
 export const PERM_RUN_DRY = "payroll.run.dryrun.execute"
 export const PERM_REPORT_VIEW = "payroll.report.data.view"
 export const PERM_SALARY_AMOUNT = "payroll.salary.amount.view"
+export const PERM_GL_EXPORT = "payroll.gl.export.execute"
 
 /** Diff categories (07§4, T030c) shown in the Diff tab filter. */
 export const DIFF_CATEGORIES = [

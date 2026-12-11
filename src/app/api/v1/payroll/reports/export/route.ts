@@ -1,6 +1,7 @@
 // GET /api/v1/payroll/reports/export?kind=reco|bank|overtime|salary-recon&yymm=&division=&transferDate=YYYY-MM-DD
 //   &dept= (overtime, optional) &yymmBefore=YYYYMM (salary-recon, required, < yymm) (T030d2, T073)
 //   kind=payslip|pph-monthly|pph-dec-settle &nik= (optional, max 15 alphanumerics: one PDF; empty: zip of the division) (T107, T112, D-93)
+//   kind=gl (GL journal xlsx, always a PREVIEW export; nik is not accepted: 400) (T120, D-95)
 //   kind=pph-annual &nik= (optional: one PPHSLIP01 PDF; empty: the division workbook xlsx) (T107, T112, D-93 (4))
 // Relays the bytes of ExportReport (T030d) as a download; Content-Disposition and Content-Type come from file_name.
 // Permission checks (report.data.view + salary.amount.view) are enforced by the backend.
@@ -23,6 +24,7 @@ const KINDS: Record<string, ReportKind> = {
   "pph-annual": ReportKind.REPORT_KIND_PPH_ANNUAL,
   "pph-monthly": ReportKind.REPORT_KIND_PPH_MONTHLY,
   "pph-dec-settle": ReportKind.REPORT_KIND_PPH_DEC_SETTLE,
+  gl: ReportKind.REPORT_KIND_GL,
 }
 // Kinds that take an optional nik (D-92 (2), D-93 (4)); the others ignore it.
 const NIK_KINDS = new Set<ReportKind>([
@@ -44,7 +46,7 @@ export async function GET(request: NextRequest) {
   const sp = new URL(request.url).searchParams
   const kindStr = qStr(sp, "kind").toLowerCase()
   const kind = Object.hasOwn(KINDS, kindStr) ? KINDS[kindStr] : undefined
-  if (kind === undefined) return badRequest("kind must be reco, bank, overtime, salary-recon, payslip, pph-annual, pph-monthly or pph-dec-settle")
+  if (kind === undefined) return badRequest("kind must be reco, bank, overtime, salary-recon, payslip, pph-annual, pph-monthly, pph-dec-settle or gl")
   const yymm = qInt(sp, "yymm")
   const division = qStr(sp, "division")
   if (!yymm || !division) return badRequest("yymm and division are required")
@@ -63,6 +65,8 @@ export async function GET(request: NextRequest) {
   }
   // Empty = the whole division (zip, or the xlsx for pph-annual); set = one PDF. Checked here so a bad value never reaches gRPC (T107, T112).
   const nik = NIK_KINDS.has(kind) ? qStr(sp, "nik").trim() : ""
+  // The GL journal is per division, never per employee: a nik is refused instead of silently ignored (T120, D-95 (3)).
+  if (kind === ReportKind.REPORT_KIND_GL && qStr(sp, "nik").trim() !== "") return badRequest("nik is not accepted for gl")
   if (nik !== "" && !NIK_RE.test(nik)) return badRequest("nik must be at most 15 letters or digits")
 
   try {
