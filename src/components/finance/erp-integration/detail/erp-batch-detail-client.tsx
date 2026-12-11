@@ -17,6 +17,7 @@ import { statusTone } from "../erp-batches-table"
 import { ErpConfigBanner } from "../erp-config-banner"
 import { ErpJobProgress } from "./erp-job-progress"
 import { ErpStepActions } from "./erp-step-actions"
+import { AdjControlTab } from "./tabs/adj-control-tab"
 import { AdjValuationTab } from "./tabs/adj-valuation-tab"
 import { CoverageTab } from "./tabs/coverage-tab"
 import { OracleCallsTab } from "./tabs/oracle-calls-tab"
@@ -76,6 +77,7 @@ export function ErpBatchDetailClient({ batchId }: { batchId: number }) {
           <TabsTrigger value="coverage">Coverage</TabsTrigger>
           <TabsTrigger value="std-cost">Std cost</TabsTrigger>
           <TabsTrigger value="push">Push</TabsTrigger>
+          <TabsTrigger value="adj-control">Kontrol pra-valuate</TabsTrigger>
           <TabsTrigger value="adj">ADJ valuation</TabsTrigger>
           <TabsTrigger value="recon">Recon</TabsTrigger>
           <TabsTrigger value="calls">Oracle calls</TabsTrigger>
@@ -84,6 +86,7 @@ export function ErpBatchDetailClient({ batchId }: { batchId: number }) {
         <TabsContent value="coverage" className="mt-4"><CoverageTab batchId={batchId} period={batch.period} /></TabsContent>
         <TabsContent value="std-cost" className="mt-4"><StdCostTab batchId={batchId} period={batch.period} /></TabsContent>
         <TabsContent value="push" className="mt-4"><PushTab batch={batch} onJobStarted={setActiveJobId} /></TabsContent>
+        <TabsContent value="adj-control" className="mt-4"><AdjControlTab batchId={batchId} /></TabsContent>
         <TabsContent value="adj" className="mt-4"><AdjValuationTab batch={batch} onJobStarted={setActiveJobId} /></TabsContent>
         <TabsContent value="recon" className="mt-4"><ReconTab batch={batch} onJobStarted={setActiveJobId} /></TabsContent>
         <TabsContent value="calls" className="mt-4"><OracleCallsTab batchId={batchId} /></TabsContent>

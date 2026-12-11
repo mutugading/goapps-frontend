@@ -14,6 +14,7 @@ import {
   normalizeErpIntegrationConfig,
   normalizeErpSchedule,
   normalizeErpBacktestReport,
+  normalizeErpAdjControlReport,
   type ErpList,
   type ErpJobRef,
   type ErpBatch,
@@ -27,6 +28,7 @@ import {
   type ErpIntegrationConfig,
   type ErpSchedule,
   type ErpBacktestReport,
+  type ErpAdjControlReport,
 } from "@/types/finance/erp-integration"
 
 const BASE = "/api/v1/finance/erp-integration"
@@ -118,6 +120,14 @@ export async function exportManualSample(batchId: number): Promise<Blob> {
 }
 
 // ---- ADJ ----
+export async function getAdjControlReport(batchId: number, params?: Params): Promise<ErpAdjControlReport> {
+  return normalizeErpAdjControlReport(await call(`/batches/${batchId}/adj-control-report${qs(params)}`))
+}
+export async function exportAdjControlReport(batchId: number, params?: Params): Promise<Blob> {
+  const res = await fetch(`${BASE}/batches/${batchId}/adj-control-report/export${qs(params)}`, { credentials: "include" })
+  if (!res.ok) throw new Error(`Export failed: ${res.status}`)
+  return res.blob()
+}
 export async function previewAdjOperation(batchId: number, operation: string): Promise<ErpJobRef> {
   return normalizeErpJobRef(await call(`/batches/${batchId}/adj-preview`, "POST", { operation }))
 }

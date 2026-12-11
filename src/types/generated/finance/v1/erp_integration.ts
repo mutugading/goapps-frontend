@@ -906,6 +906,65 @@ export interface ListErpStdCostResponse {
   pagination: PaginationResponse | undefined;
 }
 
+/** ErpAdjControlRow is one pre-valuate control line (decimals as strings, 5 dp). */
+export interface ErpAdjControlRow {
+  txnCode: string;
+  itemCode: string;
+  itemName: string;
+  /** grade1 = grade_code, grade2 = shade_code. */
+  grade1: string;
+  grade2: string;
+  itemCount: number;
+  qtyKg: string;
+  oldMinRate: string;
+  oldMaxRate: string;
+  oldValue: string;
+  /** Derived std cost; empty when NOT_COVERED. */
+  newRate: string;
+  /** Round5(qty_kg * new_rate); empty when NOT_COVERED. */
+  newValue: string;
+  /** new_value - old_value (old_value NULL counts as 0); empty when NOT_COVERED. */
+  delta: string;
+  /** NOT_COVERED, RATE_GT_20, POSTED. */
+  flags: string[];
+}
+
+/** ErpAdjControlTotals sums the (filtered) control rows. */
+export interface ErpAdjControlTotals {
+  rowCount: number;
+  qtyKg: string;
+  oldValue: string;
+  newValue: string;
+  delta: string;
+  notCoveredCount: number;
+  rateGt20Count: number;
+  postedCount: number;
+}
+
+export interface ListErpAdjControlReportRequest {
+  batchId: number;
+  /** Only rows carrying this flag; empty = all rows. */
+  flag: string;
+}
+
+/** The response returns every row (no pagination). */
+export interface ListErpAdjControlReportResponse {
+  base: BaseResponse | undefined;
+  data: ErpAdjControlRow[];
+  totals: ErpAdjControlTotals | undefined;
+}
+
+export interface ExportErpAdjControlReportRequest {
+  batchId: number;
+  flag: string;
+}
+
+export interface ExportErpAdjControlReportResponse {
+  base: BaseResponse | undefined;
+  fileContent: Uint8Array;
+  fileName: string;
+}
+
 export interface PreviewErpPushRequest {
   batchId: number;
 }
@@ -7283,6 +7342,952 @@ export const ListErpStdCostResponse: MessageFns<ListErpStdCostResponse> = {
   },
 };
 
+function createBaseErpAdjControlRow(): ErpAdjControlRow {
+  return {
+    txnCode: "",
+    itemCode: "",
+    itemName: "",
+    grade1: "",
+    grade2: "",
+    itemCount: 0,
+    qtyKg: "",
+    oldMinRate: "",
+    oldMaxRate: "",
+    oldValue: "",
+    newRate: "",
+    newValue: "",
+    delta: "",
+    flags: [],
+  };
+}
+
+export const ErpAdjControlRow: MessageFns<ErpAdjControlRow> = {
+  encode(message: ErpAdjControlRow, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.txnCode !== "") {
+      writer.uint32(10).string(message.txnCode);
+    }
+    if (message.itemCode !== "") {
+      writer.uint32(18).string(message.itemCode);
+    }
+    if (message.itemName !== "") {
+      writer.uint32(26).string(message.itemName);
+    }
+    if (message.grade1 !== "") {
+      writer.uint32(34).string(message.grade1);
+    }
+    if (message.grade2 !== "") {
+      writer.uint32(42).string(message.grade2);
+    }
+    if (message.itemCount !== 0) {
+      writer.uint32(48).int32(message.itemCount);
+    }
+    if (message.qtyKg !== "") {
+      writer.uint32(58).string(message.qtyKg);
+    }
+    if (message.oldMinRate !== "") {
+      writer.uint32(66).string(message.oldMinRate);
+    }
+    if (message.oldMaxRate !== "") {
+      writer.uint32(74).string(message.oldMaxRate);
+    }
+    if (message.oldValue !== "") {
+      writer.uint32(82).string(message.oldValue);
+    }
+    if (message.newRate !== "") {
+      writer.uint32(90).string(message.newRate);
+    }
+    if (message.newValue !== "") {
+      writer.uint32(98).string(message.newValue);
+    }
+    if (message.delta !== "") {
+      writer.uint32(106).string(message.delta);
+    }
+    for (const v of message.flags) {
+      writer.uint32(114).string(v!);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ErpAdjControlRow {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseErpAdjControlRow();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.txnCode = reader.string();
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.itemCode = reader.string();
+            continue;
+          }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.itemName = reader.string();
+            continue;
+          }
+          case 4: {
+            if (tag !== 34) {
+              break;
+            }
+
+            message.grade1 = reader.string();
+            continue;
+          }
+          case 5: {
+            if (tag !== 42) {
+              break;
+            }
+
+            message.grade2 = reader.string();
+            continue;
+          }
+          case 6: {
+            if (tag !== 48) {
+              break;
+            }
+
+            message.itemCount = reader.int32();
+            continue;
+          }
+          case 7: {
+            if (tag !== 58) {
+              break;
+            }
+
+            message.qtyKg = reader.string();
+            continue;
+          }
+          case 8: {
+            if (tag !== 66) {
+              break;
+            }
+
+            message.oldMinRate = reader.string();
+            continue;
+          }
+          case 9: {
+            if (tag !== 74) {
+              break;
+            }
+
+            message.oldMaxRate = reader.string();
+            continue;
+          }
+          case 10: {
+            if (tag !== 82) {
+              break;
+            }
+
+            message.oldValue = reader.string();
+            continue;
+          }
+          case 11: {
+            if (tag !== 90) {
+              break;
+            }
+
+            message.newRate = reader.string();
+            continue;
+          }
+          case 12: {
+            if (tag !== 98) {
+              break;
+            }
+
+            message.newValue = reader.string();
+            continue;
+          }
+          case 13: {
+            if (tag !== 106) {
+              break;
+            }
+
+            message.delta = reader.string();
+            continue;
+          }
+          case 14: {
+            if (tag !== 114) {
+              break;
+            }
+
+            message.flags.push(reader.string());
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): ErpAdjControlRow {
+    return {
+      txnCode: isSet(object.txnCode)
+        ? globalThis.String(object.txnCode)
+        : isSet(object.txn_code)
+        ? globalThis.String(object.txn_code)
+        : "",
+      itemCode: isSet(object.itemCode)
+        ? globalThis.String(object.itemCode)
+        : isSet(object.item_code)
+        ? globalThis.String(object.item_code)
+        : "",
+      itemName: isSet(object.itemName)
+        ? globalThis.String(object.itemName)
+        : isSet(object.item_name)
+        ? globalThis.String(object.item_name)
+        : "",
+      grade1: isSet(object.grade1) ? globalThis.String(object.grade1) : "",
+      grade2: isSet(object.grade2) ? globalThis.String(object.grade2) : "",
+      itemCount: isSet(object.itemCount)
+        ? globalThis.Number(object.itemCount)
+        : isSet(object.item_count)
+        ? globalThis.Number(object.item_count)
+        : 0,
+      qtyKg: isSet(object.qtyKg)
+        ? globalThis.String(object.qtyKg)
+        : isSet(object.qty_kg)
+        ? globalThis.String(object.qty_kg)
+        : "",
+      oldMinRate: isSet(object.oldMinRate)
+        ? globalThis.String(object.oldMinRate)
+        : isSet(object.old_min_rate)
+        ? globalThis.String(object.old_min_rate)
+        : "",
+      oldMaxRate: isSet(object.oldMaxRate)
+        ? globalThis.String(object.oldMaxRate)
+        : isSet(object.old_max_rate)
+        ? globalThis.String(object.old_max_rate)
+        : "",
+      oldValue: isSet(object.oldValue)
+        ? globalThis.String(object.oldValue)
+        : isSet(object.old_value)
+        ? globalThis.String(object.old_value)
+        : "",
+      newRate: isSet(object.newRate)
+        ? globalThis.String(object.newRate)
+        : isSet(object.new_rate)
+        ? globalThis.String(object.new_rate)
+        : "",
+      newValue: isSet(object.newValue)
+        ? globalThis.String(object.newValue)
+        : isSet(object.new_value)
+        ? globalThis.String(object.new_value)
+        : "",
+      delta: isSet(object.delta) ? globalThis.String(object.delta) : "",
+      flags: globalThis.Array.isArray(object?.flags)
+        ? object.flags.map((e: any) => globalThis.String(e))
+        : [],
+    };
+  },
+
+  toJSON(message: ErpAdjControlRow): unknown {
+    const obj: any = {};
+    if (message.txnCode !== "") {
+      obj.txnCode = message.txnCode;
+    }
+    if (message.itemCode !== "") {
+      obj.itemCode = message.itemCode;
+    }
+    if (message.itemName !== "") {
+      obj.itemName = message.itemName;
+    }
+    if (message.grade1 !== "") {
+      obj.grade1 = message.grade1;
+    }
+    if (message.grade2 !== "") {
+      obj.grade2 = message.grade2;
+    }
+    if (message.itemCount !== 0) {
+      obj.itemCount = Math.round(message.itemCount);
+    }
+    if (message.qtyKg !== "") {
+      obj.qtyKg = message.qtyKg;
+    }
+    if (message.oldMinRate !== "") {
+      obj.oldMinRate = message.oldMinRate;
+    }
+    if (message.oldMaxRate !== "") {
+      obj.oldMaxRate = message.oldMaxRate;
+    }
+    if (message.oldValue !== "") {
+      obj.oldValue = message.oldValue;
+    }
+    if (message.newRate !== "") {
+      obj.newRate = message.newRate;
+    }
+    if (message.newValue !== "") {
+      obj.newValue = message.newValue;
+    }
+    if (message.delta !== "") {
+      obj.delta = message.delta;
+    }
+    if (message.flags?.length) {
+      obj.flags = message.flags;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ErpAdjControlRow>): ErpAdjControlRow {
+    return ErpAdjControlRow.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ErpAdjControlRow>): ErpAdjControlRow {
+    const message = createBaseErpAdjControlRow();
+    message.txnCode = object.txnCode ?? "";
+    message.itemCode = object.itemCode ?? "";
+    message.itemName = object.itemName ?? "";
+    message.grade1 = object.grade1 ?? "";
+    message.grade2 = object.grade2 ?? "";
+    message.itemCount = object.itemCount ?? 0;
+    message.qtyKg = object.qtyKg ?? "";
+    message.oldMinRate = object.oldMinRate ?? "";
+    message.oldMaxRate = object.oldMaxRate ?? "";
+    message.oldValue = object.oldValue ?? "";
+    message.newRate = object.newRate ?? "";
+    message.newValue = object.newValue ?? "";
+    message.delta = object.delta ?? "";
+    message.flags = object.flags?.map((e) => e) || [];
+    return message;
+  },
+};
+
+function createBaseErpAdjControlTotals(): ErpAdjControlTotals {
+  return {
+    rowCount: 0,
+    qtyKg: "",
+    oldValue: "",
+    newValue: "",
+    delta: "",
+    notCoveredCount: 0,
+    rateGt20Count: 0,
+    postedCount: 0,
+  };
+}
+
+export const ErpAdjControlTotals: MessageFns<ErpAdjControlTotals> = {
+  encode(message: ErpAdjControlTotals, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.rowCount !== 0) {
+      writer.uint32(8).int32(message.rowCount);
+    }
+    if (message.qtyKg !== "") {
+      writer.uint32(18).string(message.qtyKg);
+    }
+    if (message.oldValue !== "") {
+      writer.uint32(26).string(message.oldValue);
+    }
+    if (message.newValue !== "") {
+      writer.uint32(34).string(message.newValue);
+    }
+    if (message.delta !== "") {
+      writer.uint32(42).string(message.delta);
+    }
+    if (message.notCoveredCount !== 0) {
+      writer.uint32(48).int32(message.notCoveredCount);
+    }
+    if (message.rateGt20Count !== 0) {
+      writer.uint32(56).int32(message.rateGt20Count);
+    }
+    if (message.postedCount !== 0) {
+      writer.uint32(64).int32(message.postedCount);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ErpAdjControlTotals {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseErpAdjControlTotals();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 8) {
+              break;
+            }
+
+            message.rowCount = reader.int32();
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.qtyKg = reader.string();
+            continue;
+          }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.oldValue = reader.string();
+            continue;
+          }
+          case 4: {
+            if (tag !== 34) {
+              break;
+            }
+
+            message.newValue = reader.string();
+            continue;
+          }
+          case 5: {
+            if (tag !== 42) {
+              break;
+            }
+
+            message.delta = reader.string();
+            continue;
+          }
+          case 6: {
+            if (tag !== 48) {
+              break;
+            }
+
+            message.notCoveredCount = reader.int32();
+            continue;
+          }
+          case 7: {
+            if (tag !== 56) {
+              break;
+            }
+
+            message.rateGt20Count = reader.int32();
+            continue;
+          }
+          case 8: {
+            if (tag !== 64) {
+              break;
+            }
+
+            message.postedCount = reader.int32();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): ErpAdjControlTotals {
+    return {
+      rowCount: isSet(object.rowCount)
+        ? globalThis.Number(object.rowCount)
+        : isSet(object.row_count)
+        ? globalThis.Number(object.row_count)
+        : 0,
+      qtyKg: isSet(object.qtyKg)
+        ? globalThis.String(object.qtyKg)
+        : isSet(object.qty_kg)
+        ? globalThis.String(object.qty_kg)
+        : "",
+      oldValue: isSet(object.oldValue)
+        ? globalThis.String(object.oldValue)
+        : isSet(object.old_value)
+        ? globalThis.String(object.old_value)
+        : "",
+      newValue: isSet(object.newValue)
+        ? globalThis.String(object.newValue)
+        : isSet(object.new_value)
+        ? globalThis.String(object.new_value)
+        : "",
+      delta: isSet(object.delta) ? globalThis.String(object.delta) : "",
+      notCoveredCount: isSet(object.notCoveredCount)
+        ? globalThis.Number(object.notCoveredCount)
+        : isSet(object.not_covered_count)
+        ? globalThis.Number(object.not_covered_count)
+        : 0,
+      rateGt20Count: isSet(object.rateGt20Count)
+        ? globalThis.Number(object.rateGt20Count)
+        : isSet(object.rate_gt_20_count)
+        ? globalThis.Number(object.rate_gt_20_count)
+        : 0,
+      postedCount: isSet(object.postedCount)
+        ? globalThis.Number(object.postedCount)
+        : isSet(object.posted_count)
+        ? globalThis.Number(object.posted_count)
+        : 0,
+    };
+  },
+
+  toJSON(message: ErpAdjControlTotals): unknown {
+    const obj: any = {};
+    if (message.rowCount !== 0) {
+      obj.rowCount = Math.round(message.rowCount);
+    }
+    if (message.qtyKg !== "") {
+      obj.qtyKg = message.qtyKg;
+    }
+    if (message.oldValue !== "") {
+      obj.oldValue = message.oldValue;
+    }
+    if (message.newValue !== "") {
+      obj.newValue = message.newValue;
+    }
+    if (message.delta !== "") {
+      obj.delta = message.delta;
+    }
+    if (message.notCoveredCount !== 0) {
+      obj.notCoveredCount = Math.round(message.notCoveredCount);
+    }
+    if (message.rateGt20Count !== 0) {
+      obj.rateGt20Count = Math.round(message.rateGt20Count);
+    }
+    if (message.postedCount !== 0) {
+      obj.postedCount = Math.round(message.postedCount);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ErpAdjControlTotals>): ErpAdjControlTotals {
+    return ErpAdjControlTotals.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ErpAdjControlTotals>): ErpAdjControlTotals {
+    const message = createBaseErpAdjControlTotals();
+    message.rowCount = object.rowCount ?? 0;
+    message.qtyKg = object.qtyKg ?? "";
+    message.oldValue = object.oldValue ?? "";
+    message.newValue = object.newValue ?? "";
+    message.delta = object.delta ?? "";
+    message.notCoveredCount = object.notCoveredCount ?? 0;
+    message.rateGt20Count = object.rateGt20Count ?? 0;
+    message.postedCount = object.postedCount ?? 0;
+    return message;
+  },
+};
+
+function createBaseListErpAdjControlReportRequest(): ListErpAdjControlReportRequest {
+  return { batchId: 0, flag: "" };
+}
+
+export const ListErpAdjControlReportRequest: MessageFns<ListErpAdjControlReportRequest> = {
+  encode(message: ListErpAdjControlReportRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.batchId !== 0) {
+      writer.uint32(8).int64(message.batchId);
+    }
+    if (message.flag !== "") {
+      writer.uint32(18).string(message.flag);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ListErpAdjControlReportRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseListErpAdjControlReportRequest();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 8) {
+              break;
+            }
+
+            message.batchId = longToNumber(reader.int64());
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.flag = reader.string();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): ListErpAdjControlReportRequest {
+    return {
+      batchId: isSet(object.batchId)
+        ? globalThis.Number(object.batchId)
+        : isSet(object.batch_id)
+        ? globalThis.Number(object.batch_id)
+        : 0,
+      flag: isSet(object.flag) ? globalThis.String(object.flag) : "",
+    };
+  },
+
+  toJSON(message: ListErpAdjControlReportRequest): unknown {
+    const obj: any = {};
+    if (message.batchId !== 0) {
+      obj.batchId = Math.round(message.batchId);
+    }
+    if (message.flag !== "") {
+      obj.flag = message.flag;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ListErpAdjControlReportRequest>): ListErpAdjControlReportRequest {
+    return ListErpAdjControlReportRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ListErpAdjControlReportRequest>): ListErpAdjControlReportRequest {
+    const message = createBaseListErpAdjControlReportRequest();
+    message.batchId = object.batchId ?? 0;
+    message.flag = object.flag ?? "";
+    return message;
+  },
+};
+
+function createBaseListErpAdjControlReportResponse(): ListErpAdjControlReportResponse {
+  return { base: undefined, data: [], totals: undefined };
+}
+
+export const ListErpAdjControlReportResponse: MessageFns<ListErpAdjControlReportResponse> = {
+  encode(message: ListErpAdjControlReportResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    for (const v of message.data) {
+      ErpAdjControlRow.encode(v!, writer.uint32(18).fork()).join();
+    }
+    if (message.totals !== undefined) {
+      ErpAdjControlTotals.encode(message.totals, writer.uint32(26).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ListErpAdjControlReportResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseListErpAdjControlReportResponse();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.base = BaseResponse.decode(reader, reader.uint32());
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.data.push(ErpAdjControlRow.decode(reader, reader.uint32()));
+            continue;
+          }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.totals = ErpAdjControlTotals.decode(reader, reader.uint32());
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): ListErpAdjControlReportResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: globalThis.Array.isArray(object?.data) ? object.data.map((e: any) => ErpAdjControlRow.fromJSON(e)) : [],
+      totals: isSet(object.totals) ? ErpAdjControlTotals.fromJSON(object.totals) : undefined,
+    };
+  },
+
+  toJSON(message: ListErpAdjControlReportResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data?.length) {
+      obj.data = message.data.map((e) => ErpAdjControlRow.toJSON(e));
+    }
+    if (message.totals !== undefined) {
+      obj.totals = ErpAdjControlTotals.toJSON(message.totals);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ListErpAdjControlReportResponse>): ListErpAdjControlReportResponse {
+    return ListErpAdjControlReportResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ListErpAdjControlReportResponse>): ListErpAdjControlReportResponse {
+    const message = createBaseListErpAdjControlReportResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = object.data?.map((e) => ErpAdjControlRow.fromPartial(e)) || [];
+    message.totals = (object.totals !== undefined && object.totals !== null)
+      ? ErpAdjControlTotals.fromPartial(object.totals)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseExportErpAdjControlReportRequest(): ExportErpAdjControlReportRequest {
+  return { batchId: 0, flag: "" };
+}
+
+export const ExportErpAdjControlReportRequest: MessageFns<ExportErpAdjControlReportRequest> = {
+  encode(message: ExportErpAdjControlReportRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.batchId !== 0) {
+      writer.uint32(8).int64(message.batchId);
+    }
+    if (message.flag !== "") {
+      writer.uint32(18).string(message.flag);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ExportErpAdjControlReportRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseExportErpAdjControlReportRequest();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 8) {
+              break;
+            }
+
+            message.batchId = longToNumber(reader.int64());
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.flag = reader.string();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): ExportErpAdjControlReportRequest {
+    return {
+      batchId: isSet(object.batchId)
+        ? globalThis.Number(object.batchId)
+        : isSet(object.batch_id)
+        ? globalThis.Number(object.batch_id)
+        : 0,
+      flag: isSet(object.flag) ? globalThis.String(object.flag) : "",
+    };
+  },
+
+  toJSON(message: ExportErpAdjControlReportRequest): unknown {
+    const obj: any = {};
+    if (message.batchId !== 0) {
+      obj.batchId = Math.round(message.batchId);
+    }
+    if (message.flag !== "") {
+      obj.flag = message.flag;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ExportErpAdjControlReportRequest>): ExportErpAdjControlReportRequest {
+    return ExportErpAdjControlReportRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ExportErpAdjControlReportRequest>): ExportErpAdjControlReportRequest {
+    const message = createBaseExportErpAdjControlReportRequest();
+    message.batchId = object.batchId ?? 0;
+    message.flag = object.flag ?? "";
+    return message;
+  },
+};
+
+function createBaseExportErpAdjControlReportResponse(): ExportErpAdjControlReportResponse {
+  return { base: undefined, fileContent: new Uint8Array(0), fileName: "" };
+}
+
+export const ExportErpAdjControlReportResponse: MessageFns<ExportErpAdjControlReportResponse> = {
+  encode(message: ExportErpAdjControlReportResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    if (message.fileContent.length !== 0) {
+      writer.uint32(18).bytes(message.fileContent);
+    }
+    if (message.fileName !== "") {
+      writer.uint32(26).string(message.fileName);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ExportErpAdjControlReportResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseExportErpAdjControlReportResponse();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.base = BaseResponse.decode(reader, reader.uint32());
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.fileContent = reader.bytes();
+            continue;
+          }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.fileName = reader.string();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): ExportErpAdjControlReportResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      fileContent: isSet(object.fileContent)
+        ? bytesFromBase64(object.fileContent)
+        : isSet(object.file_content)
+        ? bytesFromBase64(object.file_content)
+        : new Uint8Array(0),
+      fileName: isSet(object.fileName)
+        ? globalThis.String(object.fileName)
+        : isSet(object.file_name)
+        ? globalThis.String(object.file_name)
+        : "",
+    };
+  },
+
+  toJSON(message: ExportErpAdjControlReportResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.fileContent.length !== 0) {
+      obj.fileContent = base64FromBytes(message.fileContent);
+    }
+    if (message.fileName !== "") {
+      obj.fileName = message.fileName;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ExportErpAdjControlReportResponse>): ExportErpAdjControlReportResponse {
+    return ExportErpAdjControlReportResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ExportErpAdjControlReportResponse>): ExportErpAdjControlReportResponse {
+    const message = createBaseExportErpAdjControlReportResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.fileContent = object.fileContent ?? new Uint8Array(0);
+    message.fileName = object.fileName ?? "";
+    return message;
+  },
+};
+
 function createBasePreviewErpPushRequest(): PreviewErpPushRequest {
   return { batchId: 0 };
 }
@@ -11553,6 +12558,31 @@ export const ErpIntegrationServiceDefinition = {
       requestType: ListErpStdCostRequest as typeof ListErpStdCostRequest,
       requestStream: false,
       responseType: ListErpStdCostResponse as typeof ListErpStdCostResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ListErpAdjControlReport is the read-only pre-valuate control report: ADJ demand
+     * vs derived std cost per txn/item/grade/shade (PG only, no Oracle I/O).
+     * Permission: finance.cost.erpintegration.view
+     */
+    listErpAdjControlReport: {
+      name: "ListErpAdjControlReport",
+      requestType: ListErpAdjControlReportRequest as typeof ListErpAdjControlReportRequest,
+      requestStream: false,
+      responseType: ListErpAdjControlReportResponse as typeof ListErpAdjControlReportResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ExportErpAdjControlReport exports the control report as xlsx.
+     * Permission: finance.cost.erpintegration.export
+     */
+    exportErpAdjControlReport: {
+      name: "ExportErpAdjControlReport",
+      requestType: ExportErpAdjControlReportRequest as typeof ExportErpAdjControlReportRequest,
+      requestStream: false,
+      responseType: ExportErpAdjControlReportResponse as typeof ExportErpAdjControlReportResponse,
       responseStream: false,
       options: {},
     },
