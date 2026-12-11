@@ -25,7 +25,9 @@ import {
   BankExportDialog,
   PeriodsTable,
   ReconExportDialog,
+  SlipExportDialog,
   canExportReport,
+  isValidSlipNik,
   isValidYymmBefore,
   previousYymm,
 } from "@/components/payroll"
@@ -57,7 +59,7 @@ describe("GET /payroll/reports/export", () => {
     const res = await exportRoute(new NextRequest(`${BASE}?kind=bank&yymm=202701&division=SOLO&transferDate=2027-01-26`))
     expect(res.status).toBe(200)
     expect(exportReport.mock.calls[0][0]).toEqual({
-      yymm: 202701, division: "SOLO", kind: ReportKind.REPORT_KIND_BANK, transferDate: "2027-01-26", yymmBefore: 0, dept: "",
+      yymm: 202701, division: "SOLO", kind: ReportKind.REPORT_KIND_BANK, transferDate: "2027-01-26", yymmBefore: 0, dept: "", nik: "",
     })
     expect(res.headers.get("Content-Disposition")).toBe('attachment; filename="bank_SOLO_202701.xlsx"')
     expect(res.headers.get("Content-Type")).toContain("spreadsheetml")
@@ -106,7 +108,7 @@ describe("GET /payroll/reports/export", () => {
     )
     expect(res.status).toBe(200)
     expect(exportReport.mock.calls[0][0]).toEqual({
-      yymm: 202701, division: "SOLO", kind: ReportKind.REPORT_KIND_OVERTIME, transferDate: "", yymmBefore: 0, dept: "PRD",
+      yymm: 202701, division: "SOLO", kind: ReportKind.REPORT_KIND_OVERTIME, transferDate: "", yymmBefore: 0, dept: "PRD", nik: "",
     })
     expect(res.headers.get("Content-Disposition")).toBe('attachment; filename="overtime_SOLO_202701.xlsx"')
     await exportRoute(new NextRequest(`${BASE}?kind=overtime&yymm=202701&division=SOLO`))
@@ -124,7 +126,7 @@ describe("GET /payroll/reports/export", () => {
     const res = await exportRoute(new NextRequest(`${BASE}?kind=salary-recon&yymm=202701&division=SOLO&yymm_before=202612&dept=PRD`))
     expect(res.status).toBe(200)
     expect(exportReport.mock.calls[0][0]).toEqual({
-      yymm: 202701, division: "SOLO", kind: ReportKind.REPORT_KIND_SALARY_RECON, transferDate: "", yymmBefore: 202612, dept: "",
+      yymm: 202701, division: "SOLO", kind: ReportKind.REPORT_KIND_SALARY_RECON, transferDate: "", yymmBefore: 202612, dept: "", nik: "",
     })
     expect(res.headers.get("Content-Disposition")).toBe('attachment; filename="salary_recon_SOLO_202701.xlsx"')
     await exportRoute(new NextRequest(`${BASE}?kind=salary-recon&yymm=202701&division=SOLO&yymmBefore=202512`))
@@ -154,6 +156,52 @@ describe("GET /payroll/reports/export", () => {
       exportReport.mockResolvedValue({ base, fileContent: new Uint8Array(), fileName: "", rowCount: 0, skippedCount: 0 })
       const res = await exportRoute(new NextRequest(`${BASE}?kind=${kind}&yymm=202701&division=SOLO${extra}`))
       expect(res.status).toBe(Number(code))
+    }
+  })
+
+  it("payslip: nik forwards one PDF with application/pdf; no nik is a zip with application/zip (T107)", async () => {
+    exportReport.mockResolvedValue({ base: OK, fileContent: new Uint8Array([37, 80]), fileName: "2701G12345.pdf", rowCount: 1, skippedCount: 0 })
+    const one = await exportRoute(new NextRequest(`${BASE}?kind=payslip&yymm=202701&division=SOLO&nik=%20A12345%20&dept=PRD`))
+    expect(one.status).toBe(200)
+    expect(exportReport.mock.calls[0][0]).toEqual({
+      yymm: 202701, division: "SOLO", kind: ReportKind.REPORT_KIND_PAYSLIP, transferDate: "", yymmBefore: 0, dept: "", nik: "A12345",
+    })
+    expect(one.headers.get("Content-Type")).toBe("application/pdf")
+    expect(one.headers.get("Content-Disposition")).toBe('attachment; filename="2701G12345.pdf"')
+    exportReport.mockResolvedValue({ base: OK, fileContent: new Uint8Array([80, 75]), fileName: "slip_SOLO_2701.zip", rowCount: 40, skippedCount: 2 })
+    const zip = await exportRoute(new NextRequest(`${BASE}?kind=payslip&yymm=202701&division=SOLO`))
+    expect(exportReport.mock.calls[1][0]).toMatchObject({ kind: ReportKind.REPORT_KIND_PAYSLIP, nik: "" })
+    expect(zip.headers.get("Content-Type")).toBe("application/zip")
+    expect(zip.headers.get("X-Skipped-Count")).toBe("2")
+  })
+
+  it("payslip: rejects a nik that is too long or not alphanumeric without calling gRPC (T107)", async () => {
+    for (const nik of ["1234567890123456", "12%2034", "A-1", "A%3B1"]) {
+      const res = await exportRoute(new NextRequest(`${BASE}?kind=payslip&yymm=202701&division=SOLO&nik=${nik}`))
+      expect(res.status).toBe(400)
+    }
+    expect(exportReport).not.toHaveBeenCalled()
+  })
+
+  it("nik is ignored outside payslip (T107)", async () => {
+    exportReport.mockResolvedValue({ base: OK, fileContent: new Uint8Array([1]), fileName: "reco.xlsx", rowCount: 1, skippedCount: 0 })
+    expect((await exportRoute(new NextRequest(`${BASE}?kind=reco&yymm=202701&division=SOLO&nik=bad nik!`))).status).toBe(200)
+    expect(exportReport.mock.calls[0][0]).toMatchObject({ nik: "" })
+  })
+
+  it("pph-annual: relays the workbook as xlsx (T107)", async () => {
+    exportReport.mockResolvedValue({ base: OK, fileContent: new Uint8Array([80, 75]), fileName: "pph_annual_SOLO_2027.xlsx", rowCount: 5, skippedCount: 0 })
+    const res = await exportRoute(new NextRequest(`${BASE}?kind=pph-annual&yymm=202703&division=SOLO&nik=X1`))
+    expect(res.status).toBe(200)
+    expect(exportReport.mock.calls[0][0]).toMatchObject({ kind: ReportKind.REPORT_KIND_PPH_ANNUAL, yymm: 202703, nik: "" })
+    expect(res.headers.get("Content-Type")).toContain("spreadsheetml")
+  })
+
+  it("payslip: relays 412 and 429 from the backend (T107)", async () => {
+    for (const code of ["412", "429"]) {
+      const base = { isSuccess: false, statusCode: code, message: "x", validationErrors: [] }
+      exportReport.mockResolvedValue({ base, fileContent: new Uint8Array(), fileName: "", rowCount: 0, skippedCount: 0 })
+      expect((await exportRoute(new NextRequest(`${BASE}?kind=payslip&yymm=202701&division=SOLO`))).status).toBe(Number(code))
     }
   })
 
@@ -189,6 +237,20 @@ describe("client helpers (T073)", () => {
     expect(exportSuccessMessage("reco", 3, 0)).toContain("without GL setup")
   })
 
+  it("builds the payslip path with nik only for payslip (T107)", () => {
+    const one = reportExportPath({ kind: "payslip", yymm: 202701, division: "SOLO", nik: "A1" })
+    expect(one).toContain("kind=payslip")
+    expect(one).toContain("nik=A1")
+    expect(reportExportPath({ kind: "payslip", yymm: 202701, division: "SOLO" })).not.toContain("nik")
+    expect(reportExportPath({ kind: "pph-annual", yymm: 202701, division: "SOLO", nik: "A1" })).not.toContain("nik")
+  })
+
+  it("maps 412/429/413 to friendly messages (T107)", () => {
+    expect(exportErrorMessage(412)).toMatch(/APPROVED atau CLOSED/)
+    expect(exportErrorMessage(429)).toMatch(/90 MB/)
+    expect(exportErrorMessage(413)).toMatch(/90 MB/)
+  })
+
   it("derives and validates the comparison period", () => {
     expect(previousYymm(202701)).toBe(202612)
     expect(previousYymm(202703)).toBe(202702)
@@ -210,6 +272,39 @@ describe("period export actions", () => {
       expect(canExportReport(k, period({ status: "DRAFT" }))).toBe(true)
       expect(canExportReport(k, period({ activeRunId: 0 }))).toBe(false)
     }
+  })
+
+  it("gates slip by status and pph-annual always (T107)", () => {
+    expect(canExportReport("payslip", period({ status: "DRAFT" }))).toBe(false)
+    expect(canExportReport("payslip", period({ status: "APPROVED" }))).toBe(true)
+    expect(canExportReport("payslip", period({ status: "CLOSED" }))).toBe(true)
+    expect(canExportReport("payslip", period({ status: "CLOSED", activeRunId: 0 }))).toBe(false)
+    expect(canExportReport("pph-annual", period({ status: "DRAFT" }))).toBe(true)
+  })
+
+  it("slip and pph-annual actions need both permissions and forward the click (T107)", () => {
+    const p = period({ status: "APPROVED" })
+    perms = ["payroll.report.data.view"]
+    const { unmount } = render(<PeriodsTable data={[p]} onAction={vi.fn()} />)
+    expect(screen.queryByRole("button", { name: /Unduh slip/ })).toBeNull()
+    expect(screen.queryByRole("button", { name: /PPh tahunan/ })).toBeNull()
+    unmount()
+    perms = ["payroll.report.data.view", "payroll.salary.amount.view"]
+    const onAction = vi.fn()
+    render(<PeriodsTable data={[p]} onAction={onAction} />)
+    fireEvent.click(screen.getByRole("button", { name: /Unduh slip \(zip\)/ }))
+    fireEvent.click(screen.getByRole("button", { name: /Unduh slip satu NIK/ }))
+    fireEvent.click(screen.getByRole("button", { name: /Unduh PPh tahunan/ }))
+    expect(onAction).toHaveBeenNthCalledWith(1, "export-slip-zip", p)
+    expect(onAction).toHaveBeenNthCalledWith(2, "export-slip-nik", p)
+    expect(onAction).toHaveBeenNthCalledWith(3, "export-pph-annual", p)
+  })
+
+  it("disables the slip actions for a DRAFT period (T107)", () => {
+    perms = ["payroll.report.data.view", "payroll.salary.amount.view"]
+    render(<PeriodsTable data={[period({ status: "DRAFT" })]} onAction={vi.fn()} />)
+    expect((screen.getByRole("button", { name: /Unduh slip \(zip\)/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole("button", { name: /Unduh PPh tahunan/ }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it("hides the download actions without both permissions", () => {
@@ -282,5 +377,30 @@ describe("ReconExportDialog (T073)", () => {
       expect(download).toHaveBeenCalledWith({ kind: "salary-recon", yymm: 202701, division: "SOLO", yymmBefore: 202611 })
     )
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+  })
+})
+
+describe("SlipExportDialog (T107)", () => {
+  it("states the password rule, requires a valid NIK, then downloads one payslip", async () => {
+    download.mockResolvedValue(true)
+    const onOpenChange = vi.fn()
+    render(<SlipExportDialog period={period({ status: "APPROVED" })} onOpenChange={onOpenChange} />)
+    expect(screen.getByText(/PDF ber-password tanggal lahir DDMMYYYY/)).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Download" }))
+    expect(download).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText("NIK"), { target: { value: " 12-345 " } })
+    expect((screen.getByLabelText("NIK") as HTMLInputElement).value).toBe("12345")
+    fireEvent.click(screen.getByRole("button", { name: "Download" }))
+    await waitFor(() =>
+      expect(download).toHaveBeenCalledWith({ kind: "payslip", yymm: 202701, division: "SOLO", nik: "12345" })
+    )
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+  })
+
+  it("validates the NIK like the proto", () => {
+    expect(isValidSlipNik("A12345")).toBe(true)
+    expect(isValidSlipNik("")).toBe(false)
+    expect(isValidSlipNik("1234567890123456")).toBe(false)
+    expect(isValidSlipNik("12 34")).toBe(false)
   })
 })

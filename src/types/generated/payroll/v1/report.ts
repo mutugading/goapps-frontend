@@ -35,6 +35,17 @@ export enum ReportKind {
    * that is not yet APPROVED.
    */
   REPORT_KIND_SALARY_RECON = 4,
+  /**
+   * REPORT_KIND_PAYSLIP - Payslip PDFs (F-3, D-92). Only for an APPROVED or CLOSED period (ENGINE run).
+   * With nik: one PDF; without: a zip of the division. Every PDF is encrypted
+   * with the employee's date of birth (DDMMYYYY) as password.
+   */
+  REPORT_KIND_PAYSLIP = 5,
+  /**
+   * REPORT_KIND_PPH_ANNUAL - Annual PPh workbook per division (PPHSLIP01, D-92): months of the year of
+   * yymm, CLOSED periods only.
+   */
+  REPORT_KIND_PPH_ANNUAL = 6,
   UNRECOGNIZED = -1,
 }
 
@@ -55,6 +66,12 @@ export function reportKindFromJSON(object: any): ReportKind {
     case 4:
     case "REPORT_KIND_SALARY_RECON":
       return ReportKind.REPORT_KIND_SALARY_RECON;
+    case 5:
+    case "REPORT_KIND_PAYSLIP":
+      return ReportKind.REPORT_KIND_PAYSLIP;
+    case 6:
+    case "REPORT_KIND_PPH_ANNUAL":
+      return ReportKind.REPORT_KIND_PPH_ANNUAL;
     case -1:
     case "UNRECOGNIZED":
     default:
@@ -74,6 +91,10 @@ export function reportKindToJSON(object: ReportKind): string {
       return "REPORT_KIND_OVERTIME";
     case ReportKind.REPORT_KIND_SALARY_RECON:
       return "REPORT_KIND_SALARY_RECON";
+    case ReportKind.REPORT_KIND_PAYSLIP:
+      return "REPORT_KIND_PAYSLIP";
+    case ReportKind.REPORT_KIND_PPH_ANNUAL:
+      return "REPORT_KIND_PPH_ANNUAL";
     case ReportKind.UNRECOGNIZED:
     default:
       return "UNRECOGNIZED";
@@ -100,14 +121,19 @@ export interface ExportReportRequest {
    * ignored otherwise.
    */
   dept: string;
+  /**
+   * Employee number (D-92). Empty = whole division. Used by PAYSLIP only (one
+   * PDF), ignored otherwise.
+   */
+  nik: string;
 }
 
-/** ExportReportResponse contains the xlsx file. */
+/** ExportReportResponse contains the exported file (xlsx, pdf, or zip; see file_name). */
 export interface ExportReportResponse {
   base:
     | BaseResponse
     | undefined;
-  /** Excel file content as bytes. */
+  /** File content as bytes. */
   fileContent: Uint8Array;
   /** Suggested filename, e.g. bank_SOLO_202701.xlsx. */
   fileName: string;
@@ -126,7 +152,7 @@ export interface ExportReportResponse {
 }
 
 function createBaseExportReportRequest(): ExportReportRequest {
-  return { yymm: 0, division: "", kind: 0, transferDate: "", yymmBefore: 0, dept: "" };
+  return { yymm: 0, division: "", kind: 0, transferDate: "", yymmBefore: 0, dept: "", nik: "" };
 }
 
 export const ExportReportRequest: MessageFns<ExportReportRequest> = {
@@ -148,6 +174,9 @@ export const ExportReportRequest: MessageFns<ExportReportRequest> = {
     }
     if (message.dept !== "") {
       writer.uint32(50).string(message.dept);
+    }
+    if (message.nik !== "") {
+      writer.uint32(58).string(message.nik);
     }
     return writer;
   },
@@ -207,6 +236,14 @@ export const ExportReportRequest: MessageFns<ExportReportRequest> = {
           message.dept = reader.string();
           continue;
         }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.nik = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -232,6 +269,7 @@ export const ExportReportRequest: MessageFns<ExportReportRequest> = {
         ? globalThis.Number(object.yymm_before)
         : 0,
       dept: isSet(object.dept) ? globalThis.String(object.dept) : "",
+      nik: isSet(object.nik) ? globalThis.String(object.nik) : "",
     };
   },
 
@@ -255,6 +293,9 @@ export const ExportReportRequest: MessageFns<ExportReportRequest> = {
     if (message.dept !== "") {
       obj.dept = message.dept;
     }
+    if (message.nik !== "") {
+      obj.nik = message.nik;
+    }
     return obj;
   },
 
@@ -269,6 +310,7 @@ export const ExportReportRequest: MessageFns<ExportReportRequest> = {
     message.transferDate = object.transferDate ?? "";
     message.yymmBefore = object.yymmBefore ?? 0;
     message.dept = object.dept ?? "";
+    message.nik = object.nik ?? "";
     return message;
   },
 };

@@ -1,6 +1,6 @@
 "use client"
 
-import { CheckCircle2, Clock, FileSpreadsheet, GitCompareArrows, Landmark, Lock, Unlock } from "lucide-react"
+import { CheckCircle2, Clock, FileArchive, FileSpreadsheet, FileText, GitCompareArrows, Landmark, Lock, Sigma, Unlock } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { DataTable, type ColumnDef, type RowAction } from "@/components/shared"
@@ -20,6 +20,7 @@ import {
 export type PeriodDialogAction = "approve" | "close" | "reopen"
 /** Row actions: the dialog actions plus the report downloads (T030d2). */
 export type PeriodRowAction = PeriodDialogAction | "export-reco" | "export-bank" | "export-overtime" | "export-salary-recon"
+  | "export-slip-zip" | "export-slip-nik" | "export-pph-annual"
 
 interface PeriodsTableProps {
   data: Period[]
@@ -42,12 +43,19 @@ export function allowedPeriodActions(status: string): PeriodDialogAction[] {
 }
 
 /**
- * Reco, overtime and salary-recon need an active run (read-only, any period status, D-87); bank only for
- * APPROVED/CLOSED periods (the service refuses otherwise).
+ * Reco, overtime and salary-recon need an active run (read-only, any period status, D-87); bank and payslip only for
+ * APPROVED/CLOSED periods (the service refuses otherwise); pph-annual is always offered (year of the period, D-92 (3)).
  */
-export function canExportReport(kind: "reco" | "bank" | "overtime" | "salary-recon", period: Pick<Period, "status" | "activeRunId">): boolean {
+export function canExportReport(
+  kind: "reco" | "bank" | "overtime" | "salary-recon" | "payslip" | "pph-annual",
+  period: Pick<Period, "status" | "activeRunId">,
+): boolean {
+  // pph-annual reads the CLOSED months of the period's year, not this period's run (D-92 (3)): always offered, 404 when none.
+  if (kind === "pph-annual") return true
   if (period.activeRunId <= 0) return false
-  return kind !== "bank" || period.status === "APPROVED" || period.status === "CLOSED"
+  // payslip: APPROVED/CLOSED only, like bank (D-92 (2)).
+  if (kind === "bank" || kind === "payslip") return period.status === "APPROVED" || period.status === "CLOSED"
+  return true
 }
 
 export function PeriodsTable({ data, isLoading, onAction }: PeriodsTableProps) {
@@ -157,6 +165,27 @@ export function PeriodsTable({ data, isLoading, onAction }: PeriodsTableProps) {
         icon: <GitCompareArrows className="h-4 w-4" />,
         onClick: (row) => onAction("export-salary-recon", row),
         disabled: (row) => !canExportReport("salary-recon", row),
+      },
+      {
+        id: "export-slip-zip",
+        label: "Unduh slip (zip)",
+        icon: <FileArchive className="h-4 w-4" />,
+        onClick: (row) => onAction("export-slip-zip", row),
+        disabled: (row) => !canExportReport("payslip", row),
+      },
+      {
+        id: "export-slip-nik",
+        label: "Unduh slip satu NIK",
+        icon: <FileText className="h-4 w-4" />,
+        onClick: (row) => onAction("export-slip-nik", row),
+        disabled: (row) => !canExportReport("payslip", row),
+      },
+      {
+        id: "export-pph-annual",
+        label: "Unduh PPh tahunan",
+        icon: <Sigma className="h-4 w-4" />,
+        onClick: (row) => onAction("export-pph-annual", row),
+        disabled: (row) => !canExportReport("pph-annual", row),
       }
     )
   }

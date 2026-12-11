@@ -10,6 +10,7 @@ import {
   PeriodsTable,
   ReconExportDialog,
   RunsFilters,
+  SlipExportDialog,
   parseYymm,
   type PeriodDialogAction,
   type PeriodRowAction,
@@ -27,6 +28,7 @@ function PeriodsPageContent() {
   const [selected, setSelected] = useState<Period | null>(null)
   const [bankPeriod, setBankPeriod] = useState<Period | null>(null)
   const [reconPeriod, setReconPeriod] = useState<Period | null>(null)
+  const [slipPeriod, setSlipPeriod] = useState<Period | null>(null)
   const exportReport = useExportPayrollReport()
 
   const handleAction = (a: PeriodRowAction, p: Period) => {
@@ -36,6 +38,12 @@ function PeriodsPageContent() {
       void exportReport.download({ kind: "overtime", yymm: p.yymm, division: p.division })
     } else if (a === "export-salary-recon") {
       setReconPeriod(p)
+    } else if (a === "export-slip-zip") {
+      void exportReport.download({ kind: "payslip", yymm: p.yymm, division: p.division })
+    } else if (a === "export-slip-nik") {
+      setSlipPeriod(p)
+    } else if (a === "export-pph-annual") {
+      void exportReport.download({ kind: "pph-annual", yymm: p.yymm, division: p.division })
     } else if (a === "export-bank") {
       setBankPeriod(p)
     } else {
@@ -83,6 +91,12 @@ function PeriodsPageContent() {
         period={reconPeriod}
         onOpenChange={(open) => {
           if (!open) setReconPeriod(null)
+        }}
+      />
+      <SlipExportDialog
+        period={slipPeriod}
+        onOpenChange={(open) => {
+          if (!open) setSlipPeriod(null)
         }}
       />
       <PeriodActionDialog

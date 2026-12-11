@@ -219,7 +219,7 @@ export const useClosePeriod = () =>
 export const useReopenPeriod = () =>
   usePeriodMutation("reopen", (r) => ReopenPeriodResponse.fromJSON(r), "Period reopened")
 
-export type PayrollReportKind = "reco" | "bank" | "overtime" | "salary-recon"
+export type PayrollReportKind = "reco" | "bank" | "overtime" | "salary-recon" | "payslip" | "pph-annual"
 
 export interface ExportReportVars {
   kind: PayrollReportKind
@@ -231,9 +231,11 @@ export interface ExportReportVars {
   yymmBefore?: number
   /** Department filter; overtime only (T073). */
   dept?: string
+  /** Employee number; payslip only (T107). Empty = the whole division as a zip. */
+  nik?: string
 }
 
-export function reportExportPath({ kind, yymm, division, transferDate, yymmBefore, dept }: ExportReportVars): string {
+export function reportExportPath({ kind, yymm, division, transferDate, yymmBefore, dept, nik }: ExportReportVars): string {
   return `/api/v1/payroll/reports/export${buildQueryString({
     kind,
     yymm,
@@ -241,6 +243,7 @@ export function reportExportPath({ kind, yymm, division, transferDate, yymmBefor
     transferDate: kind === "bank" ? transferDate : undefined,
     yymmBefore: kind === "salary-recon" ? yymmBefore : undefined,
     dept: kind === "overtime" ? dept : undefined,
+    nik: kind === "payslip" ? nik || undefined : undefined,
   })}`
 }
 
@@ -262,10 +265,13 @@ export function exportErrorMessage(status: number): string {
   if (status === 404) return "Tidak ada data untuk laporan ini (periode belum punya run aktif atau tanpa data)"
   if (status === 400) return "Parameter laporan tidak valid"
   if (status === 403) return "Anda tidak berhak mengunduh laporan ini"
+  if (status === 412) return "Periode belum memenuhi syarat untuk laporan ini (slip hanya untuk periode APPROVED atau CLOSED)"
+  if (status === 429) return "Terlalu banyak permintaan unduh atau berkas terlalu besar (lebih dari 90 MB); coba lagi nanti, unduh per NIK, atau gunakan CLI"
+  if (status === 413) return "Berkas terlalu besar (lebih dari 90 MB); unduh per NIK atau gunakan CLI"
   return "Failed to export report"
 }
 
-/** Downloads the reco / bank / overtime / salary-recon xlsx of a period (T030d2, T073). Own pending state; resolves true on success. */
+/** Downloads the reco / bank / overtime / salary-recon / pph-annual xlsx or the payslip pdf/zip of a period (T030d2, T073). Own pending state; resolves true on success. */
 export function useExportPayrollReport() {
   const [isDownloading, setIsDownloading] = useState(false)
 
@@ -285,7 +291,8 @@ export function useExportPayrollReport() {
       }
       const blob = await res.blob()
       const match = /filename="?([^"]+)"?/.exec(res.headers.get("Content-Disposition") ?? "")
-      const fileName = match?.[1] ?? `${vars.kind.replace("-", "_")}_${vars.division}_${vars.yymm}.xlsx`
+      const fallbackExt = vars.kind === "payslip" ? (vars.nik ? "pdf" : "zip") : "xlsx"
+      const fileName = match?.[1] ?? `${vars.kind.replace("-", "_")}_${vars.division}_${vars.yymm}.${fallbackExt}`
       const url = URL.createObjectURL(blob)
       const link = document.createElement("a")
       link.href = url
