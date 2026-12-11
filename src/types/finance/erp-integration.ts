@@ -477,3 +477,80 @@ export function normalizeErpBacktestReport(r: Loose): ErpBacktestReport {
     failed: bool(r.failed),
   }
 }
+
+// ============================================================================
+// ADJ pre-valuate control report (no pagination; decimals are 5-dp strings, "" = not covered)
+// ============================================================================
+
+export interface ErpAdjControlRow {
+  txnCode: string
+  itemCode: string
+  itemName: string
+  grade1: string
+  grade2: string
+  itemCount: number
+  qtyKg: string
+  oldMinRate: string
+  oldMaxRate: string
+  oldValue: string
+  newRate: string
+  newValue: string
+  delta: string
+  flags: string[]
+}
+
+export interface ErpAdjControlTotals {
+  rowCount: number
+  qtyKg: string
+  oldValue: string
+  newValue: string
+  delta: string
+  notCoveredCount: number
+  rateGt20Count: number
+  postedCount: number
+}
+
+export interface ErpAdjControlReport {
+  rows: ErpAdjControlRow[]
+  totals: ErpAdjControlTotals
+}
+
+export function normalizeErpAdjControlRow(r: Loose): ErpAdjControlRow {
+  return {
+    txnCode: str(pick(r, "txnCode", "txn_code")),
+    itemCode: str(pick(r, "itemCode", "item_code")),
+    itemName: str(pick(r, "itemName", "item_name")),
+    grade1: str(r.grade1),
+    grade2: str(r.grade2),
+    itemCount: num(pick(r, "itemCount", "item_count")),
+    qtyKg: str(pick(r, "qtyKg", "qty_kg")),
+    oldMinRate: str(pick(r, "oldMinRate", "old_min_rate")),
+    oldMaxRate: str(pick(r, "oldMaxRate", "old_max_rate")),
+    oldValue: str(pick(r, "oldValue", "old_value")),
+    newRate: str(pick(r, "newRate", "new_rate")),
+    newValue: str(pick(r, "newValue", "new_value")),
+    delta: str(r.delta),
+    flags: strList(r.flags),
+  }
+}
+
+export function normalizeErpAdjControlTotals(r: Loose | null | undefined): ErpAdjControlTotals {
+  const t = r ?? {}
+  return {
+    rowCount: num(pick(t, "rowCount", "row_count")),
+    qtyKg: str(pick(t, "qtyKg", "qty_kg")),
+    oldValue: str(pick(t, "oldValue", "old_value")),
+    newValue: str(pick(t, "newValue", "new_value")),
+    delta: str(t.delta),
+    notCoveredCount: num(pick(t, "notCoveredCount", "not_covered_count")),
+    rateGt20Count: num(pick(t, "rateGt20Count", "rate_gt20_count")),
+    postedCount: num(pick(t, "postedCount", "posted_count")),
+  }
+}
+
+export function normalizeErpAdjControlReport(raw: Loose | null | undefined): ErpAdjControlReport {
+  return {
+    rows: objList(raw?.data).map(normalizeErpAdjControlRow),
+    totals: normalizeErpAdjControlTotals(raw?.totals as Loose | undefined),
+  }
+}
