@@ -9,9 +9,10 @@ import { ArrowLeft, Pencil } from "lucide-react"
 
 import { EmptyState } from "@/components/common/empty-state"
 import { PageHeader } from "@/components/common/page-header"
-import { TaxHistoryTable, TaxStatusCorrectionDialog } from "@/components/payroll"
+import { EmployeeComponentsTable, TaxHistoryTable, TaxStatusCorrectionDialog } from "@/components/payroll"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { PERMISSION_TAX_STATUS_UPDATE, usePayrollEmployee } from "@/hooks/payroll"
 import { usePermissionContext } from "@/providers/permission-provider"
 
@@ -70,30 +71,48 @@ export default function EmployeeDetailClient({ nik }: { nik: string }) {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0">
-              <CardTitle className="text-sm font-semibold">Tax status</CardTitle>
-              {canCorrectTax && (
-                <Button variant="outline" size="sm" onClick={() => setCorrectOpen(true)}>
-                  <Pencil className="mr-2 h-3.5 w-3.5" />
-                  Correct tax status
-                </Button>
-              )}
-            </CardHeader>
-            <CardContent>
-              <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                <Field label="Current status (EMPTAX)">{e.taxId}</Field>
-                <Field label="Last updated">{e.audit?.updatedAt}</Field>
-                <Field label="Updated by">{e.audit?.updatedBy}</Field>
-              </dl>
-              <h3 className="mb-2 mt-5 text-xs font-semibold text-muted-foreground">History</h3>
-              <TaxHistoryTable employeeId={e.id} />
-              <p className="mt-3 text-xs text-muted-foreground">
-                Each correction is recorded in the tax-status history and the audit log
-                (<span className="font-mono">TAX_STATUS_CORRECT</span>).
-              </p>
-            </CardContent>
-          </Card>
+          <Tabs defaultValue="tax">
+            <TabsList>
+              <TabsTrigger value="tax">Tax history</TabsTrigger>
+              <TabsTrigger value="components">Components</TabsTrigger>
+            </TabsList>
+            <TabsContent value="tax">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="text-sm font-semibold">Tax status</CardTitle>
+                {canCorrectTax && (
+                  <Button variant="outline" size="sm" onClick={() => setCorrectOpen(true)}>
+                    <Pencil className="mr-2 h-3.5 w-3.5" />
+                    Correct tax status
+                  </Button>
+                )}
+              </CardHeader>
+              <CardContent>
+                <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                  <Field label="Current status (EMPTAX)">{e.taxId}</Field>
+                  <Field label="Last updated">{e.audit?.updatedAt}</Field>
+                  <Field label="Updated by">{e.audit?.updatedBy}</Field>
+                </dl>
+                <h3 className="mb-2 mt-5 text-xs font-semibold text-muted-foreground">History</h3>
+                <TaxHistoryTable employeeId={e.id} />
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Each correction is recorded in the tax-status history and the audit log
+                  (<span className="font-mono">TAX_STATUS_CORRECT</span>).
+                </p>
+              </CardContent>
+            </Card>
+            </TabsContent>
+            <TabsContent value="components">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-sm font-semibold">Attached components</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <EmployeeComponentsTable nik={e.nik} division={e.division} />
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
 
           {canCorrectTax && correctOpen && <TaxStatusCorrectionDialog employee={e} onOpenChange={setCorrectOpen} />}
         </>

@@ -26,3 +26,4 @@ export {
   type EmployeesFilterValues,
 } from "./employees-filters"
 export { EmployeesTable } from "./employees-table"
+export { EmployeeComponentsTable, filterEmployeeComponents, formatValidity } from "./employee-components-table"
