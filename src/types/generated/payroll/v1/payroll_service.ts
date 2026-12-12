@@ -32,6 +32,18 @@ import {
   PutEmployeeComponentsResponse,
 } from "./employee_component";
 import {
+  ListFxRatesRequest,
+  ListFxRatesResponse,
+  ListGLExportsRequest,
+  ListGLExportsResponse,
+  ListGLGroupMapsRequest,
+  ListGLGroupMapsResponse,
+  ListGLSetupsRequest,
+  ListGLSetupsResponse,
+  PreviewGLJournalRequest,
+  PreviewGLJournalResponse,
+} from "./gl";
+import {
   CorrectEmployeeTaxStatusRequest,
   CorrectEmployeeTaxStatusResponse,
   CreateCompanyRequest,
@@ -412,6 +424,52 @@ export const PayrollServiceDefinition = {
       requestType: ExportReportRequest,
       requestStream: false,
       responseType: ExportReportResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ---------------------------------------------------------------------------
+     * GL read (D-97, T124)
+     * ---------------------------------------------------------------------------
+     * PreviewGLJournal returns the GL journal of a period as JSON (rows, totals, problems), audited, nothing stored.
+     */
+    previewGLJournal: {
+      name: "PreviewGLJournal",
+      requestType: PreviewGLJournalRequest,
+      requestStream: false,
+      responseType: PreviewGLJournalResponse,
+      responseStream: false,
+      options: {},
+    },
+    listGLSetups: {
+      name: "ListGLSetups",
+      requestType: ListGLSetupsRequest,
+      requestStream: false,
+      responseType: ListGLSetupsResponse,
+      responseStream: false,
+      options: {},
+    },
+    listGLGroupMaps: {
+      name: "ListGLGroupMaps",
+      requestType: ListGLGroupMapsRequest,
+      requestStream: false,
+      responseType: ListGLGroupMapsResponse,
+      responseStream: false,
+      options: {},
+    },
+    listFxRates: {
+      name: "ListFxRates",
+      requestType: ListFxRatesRequest,
+      requestStream: false,
+      responseType: ListFxRatesResponse,
+      responseStream: false,
+      options: {},
+    },
+    listGLExports: {
+      name: "ListGLExports",
+      requestType: ListGLExportsRequest,
+      requestStream: false,
+      responseType: ListGLExportsResponse,
       responseStream: false,
       options: {},
     },
