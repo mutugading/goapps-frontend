@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Building2, CalendarDays, Layers, ListChecks, Play, Users } from "lucide-react"
+import { BookOpen, Building2, CalendarDays, Layers, ListChecks, Play, Users } from "lucide-react"
 
 import { PageHeader } from "@/components/common/page-header"
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -15,6 +15,7 @@ const LINKS = [
   { href: "/hr/payroll/components", title: "Components", description: "Earning and deduction components", icon: ListChecks },
   { href: "/hr/payroll/templates", title: "Templates", description: "Component template per level", icon: Layers },
   { href: "/hr/payroll/companies", title: "Companies", description: "Companies and their divisions", icon: Building2 },
+  { href: "/hr/payroll/gl", title: "GL", description: "GL setup, group map, FX rates and export history", icon: BookOpen },
 ] as const
 
 export default function PayrollHubPage() {
