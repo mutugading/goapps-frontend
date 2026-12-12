@@ -387,6 +387,24 @@ describe("MBSpinDuplicateDialog — FG is not pre-filled from the source (P7-R1)
   })
 })
 
+describe("MBSpinDuplicateDialog — replace hint", () => {
+  it("shows the Replace hint on a live-spin conflict, and the raw message otherwise", async () => {
+    const user = userEvent.setup()
+    for (const [msg, expected] of [
+      ["a live spin already exists for this shade", /use Replace with/i],
+      ["fg_product_id: must be greater than 0", null],
+    ] as const) {
+      duplicateMutateAsync.mockRejectedValueOnce(new Error(msg))
+      const { unmount } = render(<MBSpinDuplicateDialog open onOpenChange={() => {}} mbSpin={spin} />)
+      await user.type(screen.getByTestId("fg-input"), "42")
+      await user.click(screen.getByRole("button", { name: /^duplicate$/i }))
+      if (expected) expect(await screen.findByTestId("duplicate-submit-error")).toHaveTextContent(expected)
+      else await waitFor(() => expect(screen.queryByTestId("duplicate-submit-error")).toBeNull())
+      unmount()
+    }
+  })
+})
+
 describe("MBSpinDuplicateDialog — cross section", () => {
   const csSpin = { ...spin, mbsCrossSection: "RND", mbsLdrCalculatedPct: 10 } as MBSpin
 

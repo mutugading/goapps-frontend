@@ -23,8 +23,9 @@ vi.mock("@/hooks/finance/use-mb-spin", () => ({
     isLoading: false,
     data: {
       data: [
-        { mbsId: "self", mbsMgtName: "Self", mbsShadeCode: "S", mbsIsActive: true },
-        { mbsId: "n", mbsMgtName: "Target Spin", mbsShadeCode: "S", mbsIsActive: true },
+        { mbsId: "self", mbsMbhId: "h1", mbsMgtName: "Self", mbsShadeCode: "S", mbsIsActive: true },
+        { mbsId: "n", mbsMbhId: "h2", mbsMgtName: "Target Spin", mbsShadeCode: " s ", mbsIsActive: true },
+        { mbsId: "sh", mbsMbhId: "h1", mbsMgtName: "Same Head", mbsShadeCode: "S", mbsIsActive: true },
         { mbsId: "x", mbsMgtName: "Other Shade", mbsShadeCode: "Z", mbsIsActive: true },
       ],
     },
@@ -35,7 +36,7 @@ vi.mock("@/hooks/finance/use-mb-spin", () => ({
 
 import { MBSpinReplaceDialog } from "@/components/finance/mb-spin/mb-spin-replace-dialog"
 
-const SPIN = { mbsId: "self", mbsMgtName: "Self", mbsShadeCode: "S", mbsIsActive: true } as never
+const SPIN = { mbsId: "self", mbsMbhId: "h1", mbsMgtName: "Self", mbsShadeCode: "S", mbsIsActive: true } as never
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn()
@@ -45,6 +46,7 @@ async function pickTarget() {
   const user = userEvent.setup()
   await user.click(screen.getByRole("combobox"))
   expect(screen.queryByText("Other Shade")).toBeNull() // shade filter
+  expect(screen.queryByText("Same Head")).toBeNull() // same head rejected by backend
   await user.click(await screen.findByText("Target Spin"))
   return user
 }

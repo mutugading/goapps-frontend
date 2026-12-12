@@ -328,6 +328,24 @@ describe("MbSpinDetailClient", () => {
   })
 
   describe("manual FG edit (P8)", () => {
+    it("shows Replace only for a live spin with update permission", async () => {
+      mbSpinState.value = { ...BASE_SPIN }
+      const { unmount } = render(<MbSpinDetailClient id={SPIN_ID} />)
+      await userEvent.setup().click(screen.getByRole("button", { name: /Replace with/ }))
+      expect(screen.getByText("replace-dialog-open")).toBeInTheDocument()
+      unmount()
+      for (const v of [{ mbsIsActive: false }, { supersededBySpinId: "x" }]) {
+        mbSpinState.value = { ...BASE_SPIN, ...v }
+        const r = render(<MbSpinDetailClient id={SPIN_ID} />)
+        expect(screen.queryByRole("button", { name: /Replace with/ })).toBeNull()
+        r.unmount()
+      }
+      mbSpinState.value = { ...BASE_SPIN }
+      permissionState.hasPermission = (c) => c !== "finance.yarnmaster.mbspin.update"
+      render(<MbSpinDetailClient id={SPIN_ID} />)
+      expect(screen.queryByRole("button", { name: /Replace with/ })).toBeNull()
+    })
+
     it("shows Edit FG for a live legacy spin with update permission and opens the dialog", async () => {
       mbSpinState.value = { ...BASE_SPIN, mbsIsActive: true, fgLinkSource: "MANUAL" }
       render(<MbSpinDetailClient id={SPIN_ID} />)

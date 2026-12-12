@@ -19,6 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { usePreviewReplaceMBSpin, useReplaceMBSpin, useMBSpins } from "@/hooks/finance/use-mb-spin"
 import { cn } from "@/lib/utils"
+import { ActiveFilter } from "@/types/finance/mb-head"
 import type { MBSpin } from "@/types/finance/mb-spin"
 
 interface MBSpinReplaceDialogProps {
@@ -27,6 +28,9 @@ interface MBSpinReplaceDialogProps {
   mbSpin: MBSpin | null
   onSuccess?: () => void
 }
+
+// Mirrors backend mbactivesync.NormShadeLoose: UPPER(TRIM), without "-" and spaces.
+const normShade = (s?: string) => (s ?? "").trim().toUpperCase().replace(/[-\s]/g, "")
 
 const spinLabel = (s: MBSpin) =>
   [s.mbsMgtName || s.mbsMbCosting || s.mbsId, s.mbsOrionItemCode].filter(Boolean).join(" - ")
@@ -39,17 +43,23 @@ export function MBSpinReplaceDialog({ open, onOpenChange, mbSpin, onSuccess }: M
   const [target, setTarget] = useState<MBSpin | null>(null)
 
   const shade = mbSpin?.mbsShadeCode ?? ""
-  const { data: list, isLoading: listLoading } = useMBSpins({ search: search || shade, pageSize: 50 })
+  const { data: list, isLoading: listLoading } = useMBSpins({
+    search: search || shade,
+    pageSize: 50,
+    activeFilter: ActiveFilter.ACTIVE_FILTER_ACTIVE,
+    includeSuperseded: false,
+  })
   const options = useMemo(
     () =>
       (list?.data ?? []).filter(
         (s) =>
           s.mbsId !== mbSpin?.mbsId &&
-          s.mbsShadeCode === shade &&
+          normShade(s.mbsShadeCode) === normShade(shade) &&
+          (!mbSpin?.mbsMbhId || s.mbsMbhId !== mbSpin.mbsMbhId) && // backend rejects same head
           s.mbsIsActive !== false &&
           !s.supersededBySpinId
       ),
-    [list, mbSpin?.mbsId, shade]
+    [list, mbSpin?.mbsId, mbSpin?.mbsMbhId, shade]
   )
 
   const preview = usePreviewReplaceMBSpin(mbSpin?.mbsId, target?.mbsId, open)
@@ -99,7 +109,7 @@ export function MBSpinReplaceDialog({ open, onOpenChange, mbSpin, onSuccess }: M
             <p className="text-sm font-medium">Replace with (shade {shade || "—"})</p>
             <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
               <PopoverTrigger asChild>
-                <Button type="button" variant="outline" role="combobox" aria-expanded={pickerOpen} className="w-full justify-between font-normal">
+                <Button type="button" variant="outline" role="combobox" aria-expanded={pickerOpen} aria-label="Replace with MB spin" className="w-full justify-between font-normal">
                   {target ? (
                     <span className="truncate">{spinLabel(target)}</span>
                   ) : (
