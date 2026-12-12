@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { PageHeader } from "@/components/common/page-header"
 import {
   BankExportDialog,
+  GLPreviewDialog,
   PeriodActionDialog,
   PeriodsTable,
   ReconExportDialog,
@@ -29,6 +30,7 @@ function PeriodsPageContent() {
   const [selected, setSelected] = useState<Period | null>(null)
   const [bankPeriod, setBankPeriod] = useState<Period | null>(null)
   const [reconPeriod, setReconPeriod] = useState<Period | null>(null)
+  const [glPreviewPeriod, setGlPreviewPeriod] = useState<Period | null>(null)
   const [slipPeriod, setSlipPeriod] = useState<Period | null>(null)
   const [slipKind, setSlipKind] = useState<NikExportKind>("payslip")
   const exportReport = useExportPayrollReport()
@@ -65,6 +67,8 @@ function PeriodsPageContent() {
       if (!exportReport.isDownloading) void exportReport.download({ kind: "gl", yymm: p.yymm, division: p.division })
     } else if (a === "export-gl-csv") {
       if (!exportReport.isDownloading) void exportReport.download({ kind: "gl-csv", yymm: p.yymm, division: p.division })
+    } else if (a === "preview-gl") {
+      setGlPreviewPeriod(p)
     } else if (a === "export-bank") {
       setBankPeriod(p)
     } else {
@@ -113,6 +117,12 @@ function PeriodsPageContent() {
         period={reconPeriod}
         onOpenChange={(open) => {
           if (!open) setReconPeriod(null)
+        }}
+      />
+      <GLPreviewDialog
+        period={glPreviewPeriod}
+        onOpenChange={(open) => {
+          if (!open) setGlPreviewPeriod(null)
         }}
       />
       <SlipExportDialog

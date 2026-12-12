@@ -1,6 +1,6 @@
 "use client"
 
-import { CheckCircle2, Clock, FileArchive, FileSpreadsheet, FileText, GitCompareArrows, Landmark, Lock, Receipt, Sigma, Unlock } from "lucide-react"
+import { CheckCircle2, Clock, FileArchive, FileSpreadsheet, FileText, Eye, GitCompareArrows, Landmark, Lock, Receipt, Sigma, Unlock } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { DataTable, type ColumnDef, type RowAction } from "@/components/shared"
@@ -23,7 +23,7 @@ export type PeriodDialogAction = "approve" | "close" | "reopen"
 export type PeriodRowAction = PeriodDialogAction | "export-reco" | "export-bank" | "export-overtime" | "export-salary-recon"
   | "export-slip-zip" | "export-slip-nik" | "export-pph-annual"
   | "export-pph-monthly-zip" | "export-pph-monthly-nik" | "export-pph-dec-zip" | "export-pph-dec-nik" | "export-pph-annual-nik"
-  | "export-gl" | "export-gl-csv"
+  | "export-gl" | "export-gl-csv" | "preview-gl"
 
 interface PeriodsTableProps {
   data: Period[]
@@ -246,6 +246,13 @@ export function PeriodsTable({ data, isLoading, onAction, exportBusy = false }: 
         icon: <FileSpreadsheet className="h-4 w-4" />,
         onClick: (row) => onAction("export-gl", row),
         disabled: (row) => exportBusy || !canExportReport("gl", row),
+      })
+      actions.push({
+        id: "preview-gl",
+        label: "Preview GL journal",
+        icon: <Eye className="h-4 w-4" />,
+        onClick: (row) => onAction("preview-gl", row),
+        disabled: (row) => !canExportReport("gl", row),
       })
       actions.push({
         id: "export-gl-csv",

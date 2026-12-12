@@ -9,6 +9,7 @@ export {
   type PeriodDialogAction,
   type PeriodRowAction,
 } from "./periods-table"
+export { GLPreviewDialog, decimalDiff } from "./gl-preview-dialog"
 export { BankExportDialog } from "./bank-export-dialog"
 export { ReconExportDialog, previousYymm, isValidYymmBefore } from "./recon-export-dialog"
 export { SlipExportDialog, isValidSlipNik, type NikExportKind } from "./slip-export-dialog"
