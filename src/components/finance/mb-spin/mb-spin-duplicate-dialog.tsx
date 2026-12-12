@@ -62,6 +62,11 @@ type FormValues = z.infer<typeof formSchema>
 // LDR field accepts max 4 decimals; trim float noise like 1.7618408933082843.
 const fmtLdr = (v: number) => Number(v.toFixed(4))
 
+const REPLACE_HINT = "If this is a cost-saving recipe for the same shade, use Replace with… on the old spin."
+
+// Shade + FG conflict (409): backend says a live spin already exists for this shade/FG.
+const isLiveSpinConflict = (msg: string) => /exist|already|conflict/i.test(msg)
+
 interface MBSpinDuplicateDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -76,6 +81,7 @@ interface MBSpinDuplicateDialogProps {
 // Actual" duplicate mechanism is undecided and out of scope for this button.
 export function MBSpinDuplicateDialog({ open, onOpenChange, mbSpin, onSuccess }: MBSpinDuplicateDialogProps) {
   const duplicateMutation = useDuplicateMBSpin()
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   // ⭐ DIPERBARUI 2026-08-31 (P7-T6) — the duplicate RPC also returns a
   // recalc-impact PREVIEW (which children were skipped, which products would
@@ -185,11 +191,17 @@ export function MBSpinDuplicateDialog({ open, onOpenChange, mbSpin, onSuccess }:
         fgProductId: 0, // must be picked on purpose: same shade + source FG is a guaranteed 409
       })
       setImpactSummary(null)
+      setSubmitError(null)
     }
   }, [open, mbSpin, form])
 
   async function onSubmit(values: FormValues) {
     if (!mbSpin) return
+    setSubmitError(null)
+    if (!mbSpin.mbsMbhId) {
+      setSubmitError("This spin has no parent MB recipe (head), so it cannot be duplicated.")
+      return
+    }
     try {
       const result = await duplicateMutation.mutateAsync({
         mbhId: mbSpin.mbsMbhId,
@@ -217,7 +229,12 @@ export function MBSpinDuplicateDialog({ open, onOpenChange, mbSpin, onSuccess }:
     } catch (err) {
       // toast handled in hook; also surface FG conflicts inline
       const msg = err instanceof Error ? err.message : ""
-      if (/fg|shade|exist/i.test(msg)) form.setError("fgProductId", { message: msg })
+      if (/fg|shade|exist/i.test(msg)) {
+        form.setError("fgProductId", { message: msg })
+        if (isLiveSpinConflict(msg)) setSubmitError(REPLACE_HINT)
+      } else if (msg) {
+        setSubmitError(msg)
+      }
     }
   }
 
@@ -396,6 +413,11 @@ export function MBSpinDuplicateDialog({ open, onOpenChange, mbSpin, onSuccess }:
                     Preview only, based on the source spin&apos;s LDR. To save the cross section value, use &quot;Use as LDR&quot;.
                   </p>
                 </div>
+              )}
+              {submitError && (
+                <Alert variant="destructive" data-testid="duplicate-submit-error">
+                  <AlertDescription>{submitError}</AlertDescription>
+                </Alert>
               )}
             </form>
           </Form>

@@ -4549,6 +4549,108 @@ export interface UnsupersedeMBSpinResponse {
   skipped: MBUnsupersedeSkippedParam[];
 }
 
+/** PreviewReplaceMBSpinRequest requests a replace preview. */
+export interface PreviewReplaceMBSpinRequest {
+  /** Spin to be replaced (path parameter). */
+  mbsId: string;
+  /** Replacement spin (query parameter). */
+  newMbsId: string;
+}
+
+/** MBReplaceSpinInfo summarizes one side of a replace. */
+export interface MBReplaceSpinInfo {
+  /** Spin UUID. */
+  spinId: string;
+  /** Spin code. */
+  spinCode: string;
+  /** Shade code. */
+  shadeCode: string;
+  /** Head UUID. */
+  headId: string;
+  /** Head code. */
+  headCode: string;
+}
+
+/** MBReplaceAffectedProduct is a product whose params would be repointed. */
+export interface MBReplaceAffectedProduct {
+  /** cost_product_master id. */
+  productSysId: number;
+  /** Product code. */
+  productCode: string;
+  /** Product name. */
+  productName: string;
+  /** Param rows that would be repointed for this product. */
+  paramRows: number;
+  /** True when the product is locked and will be skipped. */
+  locked: boolean;
+}
+
+/** MBReplacePreview is the replace preview payload. */
+export interface MBReplacePreview {
+  /** Spin being replaced. */
+  oldSpin:
+    | MBReplaceSpinInfo
+    | undefined;
+  /** Replacement spin. */
+  newSpin:
+    | MBReplaceSpinInfo
+    | undefined;
+  /** Products affected. */
+  affectedProducts: MBReplaceAffectedProduct[];
+  /** Total param rows that would be repointed. */
+  totalParamRows: number;
+  /** True if the old head would be deactivated. */
+  willDeactivateHead: boolean;
+  /** True if the old MB product would be deactivated. */
+  willDeactivateProduct: boolean;
+  /** Warnings. */
+  warnings: string[];
+}
+
+/** PreviewReplaceMBSpinResponse is the response for PreviewReplaceMBSpin. */
+export interface PreviewReplaceMBSpinResponse {
+  /** Standard response metadata. */
+  base:
+    | BaseResponse
+    | undefined;
+  /** Preview data. */
+  data: MBReplacePreview | undefined;
+}
+
+/** ReplaceMBSpinRequest executes a replace. */
+export interface ReplaceMBSpinRequest {
+  /** Spin to be replaced (path parameter). */
+  mbsId: string;
+  /** Replacement spin. */
+  newMbsId: string;
+}
+
+/** MBReplaceResult is the replace result payload. */
+export interface MBReplaceResult {
+  /** Batch id for audit/undo. */
+  batchId: string;
+  /** Param rows repointed. */
+  repointedRows: number;
+  /** Product sys ids affected. */
+  affectedProductIds: number[];
+  /** Heads deactivated. */
+  deactivatedHeadIds: string[];
+  /** Product sys ids deactivated. */
+  deactivatedProductIds: number[];
+  /** Warnings (e.g. locked products skipped). */
+  warnings: string[];
+}
+
+/** ReplaceMBSpinResponse is the response for ReplaceMBSpin. */
+export interface ReplaceMBSpinResponse {
+  /** Standard response metadata. */
+  base:
+    | BaseResponse
+    | undefined;
+  /** Result data. */
+  data: MBReplaceResult | undefined;
+}
+
 function createBaseMachine(): Machine {
   return {
     machineId: "",
@@ -42699,6 +42801,1079 @@ export const UnsupersedeMBSpinResponse: MessageFns<UnsupersedeMBSpinResponse> = 
   },
 };
 
+function createBasePreviewReplaceMBSpinRequest(): PreviewReplaceMBSpinRequest {
+  return { mbsId: "", newMbsId: "" };
+}
+
+export const PreviewReplaceMBSpinRequest: MessageFns<PreviewReplaceMBSpinRequest> = {
+  encode(message: PreviewReplaceMBSpinRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.mbsId !== "") {
+      writer.uint32(10).string(message.mbsId);
+    }
+    if (message.newMbsId !== "") {
+      writer.uint32(18).string(message.newMbsId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): PreviewReplaceMBSpinRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBasePreviewReplaceMBSpinRequest();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.mbsId = reader.string();
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.newMbsId = reader.string();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): PreviewReplaceMBSpinRequest {
+    return {
+      mbsId: isSet(object.mbsId)
+        ? globalThis.String(object.mbsId)
+        : isSet(object.mbs_id)
+        ? globalThis.String(object.mbs_id)
+        : "",
+      newMbsId: isSet(object.newMbsId)
+        ? globalThis.String(object.newMbsId)
+        : isSet(object.new_mbs_id)
+        ? globalThis.String(object.new_mbs_id)
+        : "",
+    };
+  },
+
+  toJSON(message: PreviewReplaceMBSpinRequest): unknown {
+    const obj: any = {};
+    if (message.mbsId !== "") {
+      obj.mbsId = message.mbsId;
+    }
+    if (message.newMbsId !== "") {
+      obj.newMbsId = message.newMbsId;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<PreviewReplaceMBSpinRequest>): PreviewReplaceMBSpinRequest {
+    return PreviewReplaceMBSpinRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<PreviewReplaceMBSpinRequest>): PreviewReplaceMBSpinRequest {
+    const message = createBasePreviewReplaceMBSpinRequest();
+    message.mbsId = object.mbsId ?? "";
+    message.newMbsId = object.newMbsId ?? "";
+    return message;
+  },
+};
+
+function createBaseMBReplaceSpinInfo(): MBReplaceSpinInfo {
+  return { spinId: "", spinCode: "", shadeCode: "", headId: "", headCode: "" };
+}
+
+export const MBReplaceSpinInfo: MessageFns<MBReplaceSpinInfo> = {
+  encode(message: MBReplaceSpinInfo, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.spinId !== "") {
+      writer.uint32(10).string(message.spinId);
+    }
+    if (message.spinCode !== "") {
+      writer.uint32(18).string(message.spinCode);
+    }
+    if (message.shadeCode !== "") {
+      writer.uint32(26).string(message.shadeCode);
+    }
+    if (message.headId !== "") {
+      writer.uint32(34).string(message.headId);
+    }
+    if (message.headCode !== "") {
+      writer.uint32(42).string(message.headCode);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MBReplaceSpinInfo {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseMBReplaceSpinInfo();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.spinId = reader.string();
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.spinCode = reader.string();
+            continue;
+          }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.shadeCode = reader.string();
+            continue;
+          }
+          case 4: {
+            if (tag !== 34) {
+              break;
+            }
+
+            message.headId = reader.string();
+            continue;
+          }
+          case 5: {
+            if (tag !== 42) {
+              break;
+            }
+
+            message.headCode = reader.string();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): MBReplaceSpinInfo {
+    return {
+      spinId: isSet(object.spinId)
+        ? globalThis.String(object.spinId)
+        : isSet(object.spin_id)
+        ? globalThis.String(object.spin_id)
+        : "",
+      spinCode: isSet(object.spinCode)
+        ? globalThis.String(object.spinCode)
+        : isSet(object.spin_code)
+        ? globalThis.String(object.spin_code)
+        : "",
+      shadeCode: isSet(object.shadeCode)
+        ? globalThis.String(object.shadeCode)
+        : isSet(object.shade_code)
+        ? globalThis.String(object.shade_code)
+        : "",
+      headId: isSet(object.headId)
+        ? globalThis.String(object.headId)
+        : isSet(object.head_id)
+        ? globalThis.String(object.head_id)
+        : "",
+      headCode: isSet(object.headCode)
+        ? globalThis.String(object.headCode)
+        : isSet(object.head_code)
+        ? globalThis.String(object.head_code)
+        : "",
+    };
+  },
+
+  toJSON(message: MBReplaceSpinInfo): unknown {
+    const obj: any = {};
+    if (message.spinId !== "") {
+      obj.spinId = message.spinId;
+    }
+    if (message.spinCode !== "") {
+      obj.spinCode = message.spinCode;
+    }
+    if (message.shadeCode !== "") {
+      obj.shadeCode = message.shadeCode;
+    }
+    if (message.headId !== "") {
+      obj.headId = message.headId;
+    }
+    if (message.headCode !== "") {
+      obj.headCode = message.headCode;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<MBReplaceSpinInfo>): MBReplaceSpinInfo {
+    return MBReplaceSpinInfo.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<MBReplaceSpinInfo>): MBReplaceSpinInfo {
+    const message = createBaseMBReplaceSpinInfo();
+    message.spinId = object.spinId ?? "";
+    message.spinCode = object.spinCode ?? "";
+    message.shadeCode = object.shadeCode ?? "";
+    message.headId = object.headId ?? "";
+    message.headCode = object.headCode ?? "";
+    return message;
+  },
+};
+
+function createBaseMBReplaceAffectedProduct(): MBReplaceAffectedProduct {
+  return { productSysId: 0, productCode: "", productName: "", paramRows: 0, locked: false };
+}
+
+export const MBReplaceAffectedProduct: MessageFns<MBReplaceAffectedProduct> = {
+  encode(message: MBReplaceAffectedProduct, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.productSysId !== 0) {
+      writer.uint32(8).int64(message.productSysId);
+    }
+    if (message.productCode !== "") {
+      writer.uint32(18).string(message.productCode);
+    }
+    if (message.productName !== "") {
+      writer.uint32(26).string(message.productName);
+    }
+    if (message.paramRows !== 0) {
+      writer.uint32(32).int32(message.paramRows);
+    }
+    if (message.locked !== false) {
+      writer.uint32(40).bool(message.locked);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MBReplaceAffectedProduct {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseMBReplaceAffectedProduct();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 8) {
+              break;
+            }
+
+            message.productSysId = longToNumber(reader.int64());
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.productCode = reader.string();
+            continue;
+          }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.productName = reader.string();
+            continue;
+          }
+          case 4: {
+            if (tag !== 32) {
+              break;
+            }
+
+            message.paramRows = reader.int32();
+            continue;
+          }
+          case 5: {
+            if (tag !== 40) {
+              break;
+            }
+
+            message.locked = reader.bool();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): MBReplaceAffectedProduct {
+    return {
+      productSysId: isSet(object.productSysId)
+        ? globalThis.Number(object.productSysId)
+        : isSet(object.product_sys_id)
+        ? globalThis.Number(object.product_sys_id)
+        : 0,
+      productCode: isSet(object.productCode)
+        ? globalThis.String(object.productCode)
+        : isSet(object.product_code)
+        ? globalThis.String(object.product_code)
+        : "",
+      productName: isSet(object.productName)
+        ? globalThis.String(object.productName)
+        : isSet(object.product_name)
+        ? globalThis.String(object.product_name)
+        : "",
+      paramRows: isSet(object.paramRows)
+        ? globalThis.Number(object.paramRows)
+        : isSet(object.param_rows)
+        ? globalThis.Number(object.param_rows)
+        : 0,
+      locked: isSet(object.locked) ? globalThis.Boolean(object.locked) : false,
+    };
+  },
+
+  toJSON(message: MBReplaceAffectedProduct): unknown {
+    const obj: any = {};
+    if (message.productSysId !== 0) {
+      obj.productSysId = Math.round(message.productSysId);
+    }
+    if (message.productCode !== "") {
+      obj.productCode = message.productCode;
+    }
+    if (message.productName !== "") {
+      obj.productName = message.productName;
+    }
+    if (message.paramRows !== 0) {
+      obj.paramRows = Math.round(message.paramRows);
+    }
+    if (message.locked !== false) {
+      obj.locked = message.locked;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<MBReplaceAffectedProduct>): MBReplaceAffectedProduct {
+    return MBReplaceAffectedProduct.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<MBReplaceAffectedProduct>): MBReplaceAffectedProduct {
+    const message = createBaseMBReplaceAffectedProduct();
+    message.productSysId = object.productSysId ?? 0;
+    message.productCode = object.productCode ?? "";
+    message.productName = object.productName ?? "";
+    message.paramRows = object.paramRows ?? 0;
+    message.locked = object.locked ?? false;
+    return message;
+  },
+};
+
+function createBaseMBReplacePreview(): MBReplacePreview {
+  return {
+    oldSpin: undefined,
+    newSpin: undefined,
+    affectedProducts: [],
+    totalParamRows: 0,
+    willDeactivateHead: false,
+    willDeactivateProduct: false,
+    warnings: [],
+  };
+}
+
+export const MBReplacePreview: MessageFns<MBReplacePreview> = {
+  encode(message: MBReplacePreview, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.oldSpin !== undefined) {
+      MBReplaceSpinInfo.encode(message.oldSpin, writer.uint32(10).fork()).join();
+    }
+    if (message.newSpin !== undefined) {
+      MBReplaceSpinInfo.encode(message.newSpin, writer.uint32(18).fork()).join();
+    }
+    for (const v of message.affectedProducts) {
+      MBReplaceAffectedProduct.encode(v!, writer.uint32(26).fork()).join();
+    }
+    if (message.totalParamRows !== 0) {
+      writer.uint32(32).int32(message.totalParamRows);
+    }
+    if (message.willDeactivateHead !== false) {
+      writer.uint32(40).bool(message.willDeactivateHead);
+    }
+    if (message.willDeactivateProduct !== false) {
+      writer.uint32(48).bool(message.willDeactivateProduct);
+    }
+    for (const v of message.warnings) {
+      writer.uint32(58).string(v!);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MBReplacePreview {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseMBReplacePreview();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.oldSpin = MBReplaceSpinInfo.decode(reader, reader.uint32());
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.newSpin = MBReplaceSpinInfo.decode(reader, reader.uint32());
+            continue;
+          }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.affectedProducts.push(MBReplaceAffectedProduct.decode(reader, reader.uint32()));
+            continue;
+          }
+          case 4: {
+            if (tag !== 32) {
+              break;
+            }
+
+            message.totalParamRows = reader.int32();
+            continue;
+          }
+          case 5: {
+            if (tag !== 40) {
+              break;
+            }
+
+            message.willDeactivateHead = reader.bool();
+            continue;
+          }
+          case 6: {
+            if (tag !== 48) {
+              break;
+            }
+
+            message.willDeactivateProduct = reader.bool();
+            continue;
+          }
+          case 7: {
+            if (tag !== 58) {
+              break;
+            }
+
+            message.warnings.push(reader.string());
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): MBReplacePreview {
+    return {
+      oldSpin: isSet(object.oldSpin)
+        ? MBReplaceSpinInfo.fromJSON(object.oldSpin)
+        : isSet(object.old_spin)
+        ? MBReplaceSpinInfo.fromJSON(object.old_spin)
+        : undefined,
+      newSpin: isSet(object.newSpin)
+        ? MBReplaceSpinInfo.fromJSON(object.newSpin)
+        : isSet(object.new_spin)
+        ? MBReplaceSpinInfo.fromJSON(object.new_spin)
+        : undefined,
+      affectedProducts: globalThis.Array.isArray(object?.affectedProducts)
+        ? object.affectedProducts.map((e: any) => MBReplaceAffectedProduct.fromJSON(e))
+        : globalThis.Array.isArray(object?.affected_products)
+        ? object.affected_products.map((e: any) => MBReplaceAffectedProduct.fromJSON(e))
+        : [],
+      totalParamRows: isSet(object.totalParamRows)
+        ? globalThis.Number(object.totalParamRows)
+        : isSet(object.total_param_rows)
+        ? globalThis.Number(object.total_param_rows)
+        : 0,
+      willDeactivateHead: isSet(object.willDeactivateHead)
+        ? globalThis.Boolean(object.willDeactivateHead)
+        : isSet(object.will_deactivate_head)
+        ? globalThis.Boolean(object.will_deactivate_head)
+        : false,
+      willDeactivateProduct: isSet(object.willDeactivateProduct)
+        ? globalThis.Boolean(object.willDeactivateProduct)
+        : isSet(object.will_deactivate_product)
+        ? globalThis.Boolean(object.will_deactivate_product)
+        : false,
+      warnings: globalThis.Array.isArray(object?.warnings)
+        ? object.warnings.map((e: any) => globalThis.String(e))
+        : [],
+    };
+  },
+
+  toJSON(message: MBReplacePreview): unknown {
+    const obj: any = {};
+    if (message.oldSpin !== undefined) {
+      obj.oldSpin = MBReplaceSpinInfo.toJSON(message.oldSpin);
+    }
+    if (message.newSpin !== undefined) {
+      obj.newSpin = MBReplaceSpinInfo.toJSON(message.newSpin);
+    }
+    if (message.affectedProducts?.length) {
+      obj.affectedProducts = message.affectedProducts.map((e) => MBReplaceAffectedProduct.toJSON(e));
+    }
+    if (message.totalParamRows !== 0) {
+      obj.totalParamRows = Math.round(message.totalParamRows);
+    }
+    if (message.willDeactivateHead !== false) {
+      obj.willDeactivateHead = message.willDeactivateHead;
+    }
+    if (message.willDeactivateProduct !== false) {
+      obj.willDeactivateProduct = message.willDeactivateProduct;
+    }
+    if (message.warnings?.length) {
+      obj.warnings = message.warnings;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<MBReplacePreview>): MBReplacePreview {
+    return MBReplacePreview.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<MBReplacePreview>): MBReplacePreview {
+    const message = createBaseMBReplacePreview();
+    message.oldSpin = (object.oldSpin !== undefined && object.oldSpin !== null)
+      ? MBReplaceSpinInfo.fromPartial(object.oldSpin)
+      : undefined;
+    message.newSpin = (object.newSpin !== undefined && object.newSpin !== null)
+      ? MBReplaceSpinInfo.fromPartial(object.newSpin)
+      : undefined;
+    message.affectedProducts = object.affectedProducts?.map((e) => MBReplaceAffectedProduct.fromPartial(e)) || [];
+    message.totalParamRows = object.totalParamRows ?? 0;
+    message.willDeactivateHead = object.willDeactivateHead ?? false;
+    message.willDeactivateProduct = object.willDeactivateProduct ?? false;
+    message.warnings = object.warnings?.map((e) => e) || [];
+    return message;
+  },
+};
+
+function createBasePreviewReplaceMBSpinResponse(): PreviewReplaceMBSpinResponse {
+  return { base: undefined, data: undefined };
+}
+
+export const PreviewReplaceMBSpinResponse: MessageFns<PreviewReplaceMBSpinResponse> = {
+  encode(message: PreviewReplaceMBSpinResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    if (message.data !== undefined) {
+      MBReplacePreview.encode(message.data, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): PreviewReplaceMBSpinResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBasePreviewReplaceMBSpinResponse();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.base = BaseResponse.decode(reader, reader.uint32());
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.data = MBReplacePreview.decode(reader, reader.uint32());
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): PreviewReplaceMBSpinResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: isSet(object.data) ? MBReplacePreview.fromJSON(object.data) : undefined,
+    };
+  },
+
+  toJSON(message: PreviewReplaceMBSpinResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data !== undefined) {
+      obj.data = MBReplacePreview.toJSON(message.data);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<PreviewReplaceMBSpinResponse>): PreviewReplaceMBSpinResponse {
+    return PreviewReplaceMBSpinResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<PreviewReplaceMBSpinResponse>): PreviewReplaceMBSpinResponse {
+    const message = createBasePreviewReplaceMBSpinResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = (object.data !== undefined && object.data !== null)
+      ? MBReplacePreview.fromPartial(object.data)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseReplaceMBSpinRequest(): ReplaceMBSpinRequest {
+  return { mbsId: "", newMbsId: "" };
+}
+
+export const ReplaceMBSpinRequest: MessageFns<ReplaceMBSpinRequest> = {
+  encode(message: ReplaceMBSpinRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.mbsId !== "") {
+      writer.uint32(10).string(message.mbsId);
+    }
+    if (message.newMbsId !== "") {
+      writer.uint32(18).string(message.newMbsId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ReplaceMBSpinRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseReplaceMBSpinRequest();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.mbsId = reader.string();
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.newMbsId = reader.string();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): ReplaceMBSpinRequest {
+    return {
+      mbsId: isSet(object.mbsId)
+        ? globalThis.String(object.mbsId)
+        : isSet(object.mbs_id)
+        ? globalThis.String(object.mbs_id)
+        : "",
+      newMbsId: isSet(object.newMbsId)
+        ? globalThis.String(object.newMbsId)
+        : isSet(object.new_mbs_id)
+        ? globalThis.String(object.new_mbs_id)
+        : "",
+    };
+  },
+
+  toJSON(message: ReplaceMBSpinRequest): unknown {
+    const obj: any = {};
+    if (message.mbsId !== "") {
+      obj.mbsId = message.mbsId;
+    }
+    if (message.newMbsId !== "") {
+      obj.newMbsId = message.newMbsId;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ReplaceMBSpinRequest>): ReplaceMBSpinRequest {
+    return ReplaceMBSpinRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ReplaceMBSpinRequest>): ReplaceMBSpinRequest {
+    const message = createBaseReplaceMBSpinRequest();
+    message.mbsId = object.mbsId ?? "";
+    message.newMbsId = object.newMbsId ?? "";
+    return message;
+  },
+};
+
+function createBaseMBReplaceResult(): MBReplaceResult {
+  return {
+    batchId: "",
+    repointedRows: 0,
+    affectedProductIds: [],
+    deactivatedHeadIds: [],
+    deactivatedProductIds: [],
+    warnings: [],
+  };
+}
+
+export const MBReplaceResult: MessageFns<MBReplaceResult> = {
+  encode(message: MBReplaceResult, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.batchId !== "") {
+      writer.uint32(10).string(message.batchId);
+    }
+    if (message.repointedRows !== 0) {
+      writer.uint32(16).int32(message.repointedRows);
+    }
+    if (message.affectedProductIds.length !== 0) {
+      writer.uint32(26).fork();
+      for (const v of message.affectedProductIds) {
+        writer.int64(v);
+      }
+      writer.join();
+    }
+    for (const v of message.deactivatedHeadIds) {
+      writer.uint32(34).string(v!);
+    }
+    if (message.deactivatedProductIds.length !== 0) {
+      writer.uint32(42).fork();
+      for (const v of message.deactivatedProductIds) {
+        writer.int64(v);
+      }
+      writer.join();
+    }
+    for (const v of message.warnings) {
+      writer.uint32(50).string(v!);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MBReplaceResult {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseMBReplaceResult();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.batchId = reader.string();
+            continue;
+          }
+          case 2: {
+            if (tag !== 16) {
+              break;
+            }
+
+            message.repointedRows = reader.int32();
+            continue;
+          }
+          case 3: {
+            if (tag === 24) {
+              message.affectedProductIds.push(longToNumber(reader.int64()));
+
+              continue;
+            }
+
+            if (tag === 26) {
+              const end2 = reader.uint32() + reader.pos;
+              while (reader.pos < end2) {
+                message.affectedProductIds.push(longToNumber(reader.int64()));
+              }
+
+              continue;
+            }
+
+            break;
+          }
+          case 4: {
+            if (tag !== 34) {
+              break;
+            }
+
+            message.deactivatedHeadIds.push(reader.string());
+            continue;
+          }
+          case 5: {
+            if (tag === 40) {
+              message.deactivatedProductIds.push(longToNumber(reader.int64()));
+
+              continue;
+            }
+
+            if (tag === 42) {
+              const end2 = reader.uint32() + reader.pos;
+              while (reader.pos < end2) {
+                message.deactivatedProductIds.push(longToNumber(reader.int64()));
+              }
+
+              continue;
+            }
+
+            break;
+          }
+          case 6: {
+            if (tag !== 50) {
+              break;
+            }
+
+            message.warnings.push(reader.string());
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): MBReplaceResult {
+    return {
+      batchId: isSet(object.batchId)
+        ? globalThis.String(object.batchId)
+        : isSet(object.batch_id)
+        ? globalThis.String(object.batch_id)
+        : "",
+      repointedRows: isSet(object.repointedRows)
+        ? globalThis.Number(object.repointedRows)
+        : isSet(object.repointed_rows)
+        ? globalThis.Number(object.repointed_rows)
+        : 0,
+      affectedProductIds: globalThis.Array.isArray(object?.affectedProductIds)
+        ? object.affectedProductIds.map((e: any) => globalThis.Number(e))
+        : globalThis.Array.isArray(object?.affected_product_ids)
+        ? object.affected_product_ids.map((e: any) => globalThis.Number(e))
+        : [],
+      deactivatedHeadIds: globalThis.Array.isArray(object?.deactivatedHeadIds)
+        ? object.deactivatedHeadIds.map((e: any) => globalThis.String(e))
+        : globalThis.Array.isArray(object?.deactivated_head_ids)
+        ? object.deactivated_head_ids.map((e: any) => globalThis.String(e))
+        : [],
+      deactivatedProductIds: globalThis.Array.isArray(object?.deactivatedProductIds)
+        ? object.deactivatedProductIds.map((e: any) => globalThis.Number(e))
+        : globalThis.Array.isArray(object?.deactivated_product_ids)
+        ? object.deactivated_product_ids.map((e: any) => globalThis.Number(e))
+        : [],
+      warnings: globalThis.Array.isArray(object?.warnings) ? object.warnings.map((e: any) => globalThis.String(e)) : [],
+    };
+  },
+
+  toJSON(message: MBReplaceResult): unknown {
+    const obj: any = {};
+    if (message.batchId !== "") {
+      obj.batchId = message.batchId;
+    }
+    if (message.repointedRows !== 0) {
+      obj.repointedRows = Math.round(message.repointedRows);
+    }
+    if (message.affectedProductIds?.length) {
+      obj.affectedProductIds = message.affectedProductIds.map((e) => Math.round(e));
+    }
+    if (message.deactivatedHeadIds?.length) {
+      obj.deactivatedHeadIds = message.deactivatedHeadIds;
+    }
+    if (message.deactivatedProductIds?.length) {
+      obj.deactivatedProductIds = message.deactivatedProductIds.map((e) => Math.round(e));
+    }
+    if (message.warnings?.length) {
+      obj.warnings = message.warnings;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<MBReplaceResult>): MBReplaceResult {
+    return MBReplaceResult.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<MBReplaceResult>): MBReplaceResult {
+    const message = createBaseMBReplaceResult();
+    message.batchId = object.batchId ?? "";
+    message.repointedRows = object.repointedRows ?? 0;
+    message.affectedProductIds = object.affectedProductIds?.map((e) => e) || [];
+    message.deactivatedHeadIds = object.deactivatedHeadIds?.map((e) => e) || [];
+    message.deactivatedProductIds = object.deactivatedProductIds?.map((e) => e) || [];
+    message.warnings = object.warnings?.map((e) => e) || [];
+    return message;
+  },
+};
+
+function createBaseReplaceMBSpinResponse(): ReplaceMBSpinResponse {
+  return { base: undefined, data: undefined };
+}
+
+export const ReplaceMBSpinResponse: MessageFns<ReplaceMBSpinResponse> = {
+  encode(message: ReplaceMBSpinResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    if (message.data !== undefined) {
+      MBReplaceResult.encode(message.data, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ReplaceMBSpinResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseReplaceMBSpinResponse();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.base = BaseResponse.decode(reader, reader.uint32());
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.data = MBReplaceResult.decode(reader, reader.uint32());
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): ReplaceMBSpinResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: isSet(object.data) ? MBReplaceResult.fromJSON(object.data) : undefined,
+    };
+  },
+
+  toJSON(message: ReplaceMBSpinResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data !== undefined) {
+      obj.data = MBReplaceResult.toJSON(message.data);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ReplaceMBSpinResponse>): ReplaceMBSpinResponse {
+    return ReplaceMBSpinResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ReplaceMBSpinResponse>): ReplaceMBSpinResponse {
+    const message = createBaseReplaceMBSpinResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = (object.data !== undefined && object.data !== null)
+      ? MBReplaceResult.fromPartial(object.data)
+      : undefined;
+    return message;
+  },
+};
+
 /** MachineService manages yarn machine master data. */
 export type MachineServiceDefinition = typeof MachineServiceDefinition;
 export const MachineServiceDefinition = {
@@ -43434,6 +44609,24 @@ export const MBSpinServiceDefinition = {
       requestType: UnsupersedeMBSpinRequest as typeof UnsupersedeMBSpinRequest,
       requestStream: false,
       responseType: UnsupersedeMBSpinResponse as typeof UnsupersedeMBSpinResponse,
+      responseStream: false,
+      options: {},
+    },
+    /** PreviewReplaceMBSpin previews replacing spin mbs_id with new_mbs_id (read-only). */
+    previewReplaceMBSpin: {
+      name: "PreviewReplaceMBSpin",
+      requestType: PreviewReplaceMBSpinRequest as typeof PreviewReplaceMBSpinRequest,
+      requestStream: false,
+      responseType: PreviewReplaceMBSpinResponse as typeof PreviewReplaceMBSpinResponse,
+      responseStream: false,
+      options: {},
+    },
+    /** ReplaceMBSpin repoints MB_SP_CODE params from mbs_id to new_mbs_id (no new spin row). */
+    replaceMBSpin: {
+      name: "ReplaceMBSpin",
+      requestType: ReplaceMBSpinRequest as typeof ReplaceMBSpinRequest,
+      requestStream: false,
+      responseType: ReplaceMBSpinResponse as typeof ReplaceMBSpinResponse,
       responseStream: false,
       options: {},
     },

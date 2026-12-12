@@ -3,7 +3,7 @@
 import { ReactNode, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, Copy, GitBranch, Layers, Pencil, Trash2, Undo2 } from "lucide-react"
+import { ArrowLeft, Copy, GitBranch, Layers, Pencil, Replace, Trash2, Undo2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { ldrFinal, normalizeFgFollowsRecipe, type NormalizedUnsupersedeResult } from "@/types/finance/mb-spin"
 import { useMBSpinDetail, useMBSpinSiblings, useUnsupersedeMBSpin } from "@/hooks/finance/use-mb-spin"
-import { MBSpinDeleteDialog, MBSpinDuplicateDialog, MBSpinFormDialog, MBSpinFgEditDialog } from "@/components/finance/mb-spin"
+import { MBSpinDeleteDialog, MBSpinDuplicateDialog, MBSpinFormDialog, MBSpinReplaceDialog, MBSpinFgEditDialog } from "@/components/finance/mb-spin"
 
 interface Props {
   id: string
@@ -41,6 +41,7 @@ export default function MbSpinDetailClient({ id }: Props) {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [duplicateOpen, setDuplicateOpen] = useState(false)
   const [fgEditOpen, setFgEditOpen] = useState(false)
+  const [replaceOpen, setReplaceOpen] = useState(false)
   const [unsupersedeOpen, setUnsupersedeOpen] = useState(false)
   const [unsupersedeResult, setUnsupersedeResult] = useState<NormalizedUnsupersedeResult | null>(null)
   const unsupersedeM = useUnsupersedeMBSpin()
@@ -119,6 +120,12 @@ export default function MbSpinDetailClient({ id }: Props) {
             <Button size="sm" variant="outline" onClick={() => setDuplicateOpen(true)}>
               <Copy className="h-4 w-4 mr-1" />
               Duplicate
+            </Button>
+          )}
+          {canUpdate && isLive && (
+            <Button size="sm" variant="outline" onClick={() => setReplaceOpen(true)}>
+              <Replace className="h-4 w-4 mr-1" />
+              Replace with…
             </Button>
           )}
           {canRestore && mbSpin.supersededBySpinId && (
@@ -317,6 +324,7 @@ export default function MbSpinDetailClient({ id }: Props) {
         onSuccess={() => router.push("/finance/yarn-master/mb-spins")}
       />
       <MBSpinDuplicateDialog open={duplicateOpen} onOpenChange={setDuplicateOpen} mbSpin={mbSpin} />
+      {canUpdate && isLive && <MBSpinReplaceDialog open={replaceOpen} onOpenChange={setReplaceOpen} mbSpin={mbSpin} />}
 
       <AlertDialog open={unsupersedeOpen} onOpenChange={setUnsupersedeOpen}>
         <AlertDialogContent>

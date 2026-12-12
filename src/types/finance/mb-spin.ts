@@ -237,7 +237,7 @@ export type {
   MBUnsupersedeSkippedParam,
 } from "@/types/generated/finance/v1/yarn_master"
 
-import { rawRecords, toNumber, toStringValue, type RawRecord } from "@/types/finance/raw-coerce"
+import { rawNumbers, rawRecords, rawStrings, toBoolean, toNumber, toStringValue, type RawRecord } from "@/types/finance/raw-coerce"
 
 export interface NormalizedUnsupersedeSkippedParam {
   cppValueId: number
@@ -268,6 +268,108 @@ export function normalizeUnsupersedeResult(raw: RawRecord | undefined | null): N
       reason: toStringValue(s.reason),
     })),
   }
+}
+
+// ============================================================================
+// Replace spin (RPC PreviewReplaceMBSpin / ReplaceMBSpin)
+// ============================================================================
+
+export interface NormalizedReplaceSpinInfo {
+  spinId: string
+  spinCode: string
+  shadeCode: string
+  headId: string
+  headCode: string
+}
+
+export interface NormalizedReplaceAffectedProduct {
+  productSysId: number
+  productCode: string
+  productName: string
+  paramRows: number
+  locked: boolean
+}
+
+export interface NormalizedReplacePreview {
+  oldSpin: NormalizedReplaceSpinInfo
+  newSpin: NormalizedReplaceSpinInfo
+  affectedProducts: NormalizedReplaceAffectedProduct[]
+  totalParamRows: number
+  willDeactivateHead: boolean
+  willDeactivateProduct: boolean
+  warnings: string[]
+}
+
+export interface NormalizedReplaceResult {
+  batchId: string
+  repointedRows: number
+  affectedProductIds: number[]
+  deactivatedHeadIds: string[]
+  deactivatedProductIds: number[]
+  warnings: string[]
+}
+
+function normalizeReplaceSpinInfo(raw: unknown): NormalizedReplaceSpinInfo {
+  const r = (raw ?? {}) as RawRecord
+  return {
+    spinId: toStringValue(r.spinId ?? r.spin_id),
+    spinCode: toStringValue(r.spinCode ?? r.spin_code),
+    shadeCode: toStringValue(r.shadeCode ?? r.shade_code),
+    headId: toStringValue(r.headId ?? r.head_id),
+    headCode: toStringValue(r.headCode ?? r.head_code),
+  }
+}
+
+/** Normalizes MBReplacePreview (camelCase or snake_case). */
+export function normalizeReplacePreview(raw: RawRecord | undefined | null): NormalizedReplacePreview {
+  const r = (raw ?? {}) as RawRecord
+  return {
+    oldSpin: normalizeReplaceSpinInfo(r.oldSpin ?? r.old_spin),
+    newSpin: normalizeReplaceSpinInfo(r.newSpin ?? r.new_spin),
+    affectedProducts: rawRecords(r.affectedProducts ?? r.affected_products).map((p) => ({
+      productSysId: toNumber(p.productSysId ?? p.product_sys_id),
+      productCode: toStringValue(p.productCode ?? p.product_code),
+      productName: toStringValue(p.productName ?? p.product_name),
+      paramRows: toNumber(p.paramRows ?? p.param_rows),
+      locked: toBoolean(p.locked),
+    })),
+    totalParamRows: toNumber(r.totalParamRows ?? r.total_param_rows),
+    willDeactivateHead: toBoolean(r.willDeactivateHead ?? r.will_deactivate_head),
+    willDeactivateProduct: toBoolean(r.willDeactivateProduct ?? r.will_deactivate_product),
+    warnings: rawStrings(r.warnings),
+  }
+}
+
+/** Normalizes MBReplaceResult. */
+export function normalizeReplaceResult(raw: RawRecord | undefined | null): NormalizedReplaceResult {
+  const r = (raw ?? {}) as RawRecord
+  return {
+    batchId: toStringValue(r.batchId ?? r.batch_id),
+    repointedRows: toNumber(r.repointedRows ?? r.repointed_rows),
+    affectedProductIds: rawNumbers(r.affectedProductIds ?? r.affected_product_ids),
+    deactivatedHeadIds: rawStrings(r.deactivatedHeadIds ?? r.deactivated_head_ids),
+    deactivatedProductIds: rawNumbers(r.deactivatedProductIds ?? r.deactivated_product_ids),
+    warnings: rawStrings(r.warnings),
+  }
+}
+
+/**
+ * Builds the error message for a failed BFF envelope: validationErrors
+ * ("field: message", joined by "; ") win over base.message, then the fallback.
+ */
+export function buildBaseErrorMessage(
+  base: { message?: string; validationErrors?: unknown } | undefined | null,
+  fallback: string
+): string {
+  const parts = rawRecords(base?.validationErrors)
+    .map((v) => {
+      const field = toStringValue(v.field)
+      const msg = toStringValue(v.message)
+      return field && msg ? `${field}: ${msg}` : msg || field
+    })
+    .filter(Boolean)
+  if (parts.length > 0) return parts.join("; ")
+  return base?.message || fallback
 }
 
 /**
