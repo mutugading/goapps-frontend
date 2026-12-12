@@ -96,6 +96,7 @@ vi.mock("@/components/finance/mb-spin", () => ({
     ) : null,
   MBSpinDuplicateDialog: ({ open }: { open: boolean }) => (open ? <div>duplicate-dialog-open</div> : null),
   MBSpinFgEditDialog: ({ open }: { open: boolean }) => (open ? <div>fg-edit-dialog-open</div> : null),
+  MBSpinReplaceDialog: ({ open }: { open: boolean }) => (open ? <div>replace-dialog-open</div> : null),
 }))
 
 import MbSpinDetailClient from "@/app/(dashboard)/finance/yarn-master/mb-spins/[id]/detail-client"
