@@ -64,6 +64,12 @@ export enum ReportKind {
    * payroll.gl.export.execute on top of the permissions above. nik is ignored.
    */
   REPORT_KIND_GL = 9,
+  /**
+   * REPORT_KIND_GL_CSV - GL journal as the Orion import CSV (11§4.4, D-96): 13 columns of SALARY001,
+   * one header row, the same journal and rows as GL. Always a PREVIEW export.
+   * Needs payroll.gl.export.execute. nik is ignored.
+   */
+  REPORT_KIND_GL_CSV = 10,
   UNRECOGNIZED = -1,
 }
 
@@ -99,6 +105,9 @@ export function reportKindFromJSON(object: any): ReportKind {
     case 9:
     case "REPORT_KIND_GL":
       return ReportKind.REPORT_KIND_GL;
+    case 10:
+    case "REPORT_KIND_GL_CSV":
+      return ReportKind.REPORT_KIND_GL_CSV;
     case -1:
     case "UNRECOGNIZED":
     default:
@@ -128,6 +137,8 @@ export function reportKindToJSON(object: ReportKind): string {
       return "REPORT_KIND_PPH_DEC_SETTLE";
     case ReportKind.REPORT_KIND_GL:
       return "REPORT_KIND_GL";
+    case ReportKind.REPORT_KIND_GL_CSV:
+      return "REPORT_KIND_GL_CSV";
     case ReportKind.UNRECOGNIZED:
     default:
       return "UNRECOGNIZED";

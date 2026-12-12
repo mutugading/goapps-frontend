@@ -219,17 +219,18 @@ export const useClosePeriod = () =>
 export const useReopenPeriod = () =>
   usePeriodMutation("reopen", (r) => ReopenPeriodResponse.fromJSON(r), "Period reopened")
 
-export type PayrollReportKind = "reco" | "bank" | "overtime" | "salary-recon" | "payslip" | "pph-annual" | "pph-monthly" | "pph-dec-settle" | "gl"
+export type PayrollReportKind = "reco" | "bank" | "overtime" | "salary-recon" | "payslip" | "pph-annual" | "pph-monthly" | "pph-dec-settle" | "gl" | "gl-csv"
 
 /** Kinds whose `nik` is optional: set = one PDF (payslip, pph-monthly, pph-dec-settle, pph-annual PPHSLIP01), empty = zip or xlsx (T112, D-93 (4)). */
 export function exportAcceptsNik(kind: PayrollReportKind): boolean {
-  return kind !== "reco" && kind !== "bank" && kind !== "overtime" && kind !== "salary-recon" && kind !== "gl"
+  return kind !== "reco" && kind !== "bank" && kind !== "overtime" && kind !== "salary-recon" && kind !== "gl" && kind !== "gl-csv"
 }
 
 /** Extension of the file when the server sends no file_name (T112). */
-export function exportFallbackExt(kind: PayrollReportKind, nik?: string): "pdf" | "zip" | "xlsx" {
+export function exportFallbackExt(kind: PayrollReportKind, nik?: string): "pdf" | "zip" | "xlsx" | "csv" {
   if (kind === "payslip" || kind === "pph-monthly" || kind === "pph-dec-settle") return nik ? "pdf" : "zip"
   if (kind === "pph-annual" && nik) return "pdf"
+  if (kind === "gl-csv") return "csv"
   return "xlsx"
 }
 

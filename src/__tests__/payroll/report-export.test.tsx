@@ -217,6 +217,23 @@ describe("GET /payroll/reports/export", () => {
     expect(exportReport).not.toHaveBeenCalled()
   })
 
+  it("gl-csv: relays the Orion CSV with text/csv and sends no nik (T123)", async () => {
+    exportReport.mockResolvedValue({ base: OK, fileContent: new Uint8Array([83, 111]), fileName: "gl_SOLO_2701.csv", rowCount: 12, skippedCount: 0 })
+    const res = await exportRoute(new NextRequest(`${BASE}?kind=gl-csv&yymm=202701&division=SOLO&transferDate=2027-01-26&dept=PRD`))
+    expect(res.status).toBe(200)
+    expect(exportReport.mock.calls[0][0]).toEqual({
+      yymm: 202701, division: "SOLO", kind: ReportKind.REPORT_KIND_GL_CSV, transferDate: "", yymmBefore: 0, dept: "", nik: "",
+    })
+    expect(res.headers.get("Content-Disposition")).toBe('attachment; filename="gl_SOLO_2701.csv"')
+    expect(res.headers.get("Content-Type")).toBe("text/csv; charset=utf-8")
+  })
+
+  it("gl-csv: rejects a nik with 400 and never calls gRPC (T123)", async () => {
+    const res = await exportRoute(new NextRequest(`${BASE}?kind=gl-csv&yymm=202701&division=SOLO&nik=A12345`))
+    expect(res.status).toBe(400)
+    expect(exportReport).not.toHaveBeenCalled()
+  })
+
   it("pph-annual: relays the workbook as xlsx without nik (T107)", async () => {
     exportReport.mockResolvedValue({ base: OK, fileContent: new Uint8Array([80, 75]), fileName: "pph_annual_SOLO_2027.xlsx", rowCount: 5, skippedCount: 0 })
     const res = await exportRoute(new NextRequest(`${BASE}?kind=pph-annual&yymm=202703&division=SOLO`))
@@ -437,6 +454,42 @@ describe("period export actions", () => {
     expect(canExportReport("gl", period({ status: "CLOSED", activeRunId: 0 }))).toBe(false)
     expect(reportExportPath({ kind: "gl", yymm: 202701, division: "SOLO", nik: "A1" })).not.toContain("nik")
     expect(exportFallbackExt("gl", "A1")).toBe("xlsx")
+  })
+
+  it("gates gl-csv like gl and falls back to csv without a server file name (T123)", () => {
+    expect(canExportReport("gl-csv", period({ status: "DRAFT" }))).toBe(false)
+    expect(canExportReport("gl-csv", period({ status: "APPROVED" }))).toBe(true)
+    expect(canExportReport("gl-csv", period({ status: "CLOSED" }))).toBe(true)
+    expect(canExportReport("gl-csv", period({ status: "CLOSED", activeRunId: 0 }))).toBe(false)
+    expect(reportExportPath({ kind: "gl-csv", yymm: 202701, division: "SOLO", nik: "A1" })).not.toContain("nik")
+    expect(exportFallbackExt("gl-csv", "A1")).toBe("csv")
+  })
+
+  it("gl-csv action shows only with all three permissions, forwards the click and follows exportBusy (T123)", () => {
+    const p = period({ status: "APPROVED" })
+    perms = ["payroll.report.data.view", "payroll.salary.amount.view"]
+    const { unmount } = render(<PeriodsTable data={[p]} onAction={vi.fn()} />)
+    expect(screen.queryByRole("button", { name: /Export GL CSV/ })).toBeNull()
+    unmount()
+    perms = ["payroll.gl.export.execute"]
+    const { unmount: u2 } = render(<PeriodsTable data={[p]} onAction={vi.fn()} />)
+    expect(screen.queryByRole("button", { name: /Export GL CSV/ })).toBeNull()
+    u2()
+    perms = ["payroll.report.data.view", "payroll.salary.amount.view", "payroll.gl.export.execute"]
+    const onAction = vi.fn()
+    const { unmount: u3 } = render(<PeriodsTable data={[p]} onAction={onAction} />)
+    fireEvent.click(screen.getByRole("button", { name: /Export GL CSV/ }))
+    expect(onAction).toHaveBeenCalledWith("export-gl-csv", p)
+    u3()
+    const { unmount: u4 } = render(<PeriodsTable data={[period({ status: "DRAFT" })]} onAction={onAction} />)
+    expect((screen.getByRole("button", { name: /Export GL CSV/ }) as HTMLButtonElement).disabled).toBe(true)
+    u4()
+    onAction.mockClear()
+    render(<PeriodsTable data={[p]} onAction={onAction} exportBusy />)
+    const busy = screen.getByRole("button", { name: /Export GL CSV/ }) as HTMLButtonElement
+    expect(busy.disabled).toBe(true)
+    fireEvent.click(busy)
+    expect(onAction).not.toHaveBeenCalled()
   })
 
   it("gl action is hidden without payroll.gl.export.execute and forwards the click with it (T120)", () => {

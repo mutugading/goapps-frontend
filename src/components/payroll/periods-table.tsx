@@ -23,7 +23,7 @@ export type PeriodDialogAction = "approve" | "close" | "reopen"
 export type PeriodRowAction = PeriodDialogAction | "export-reco" | "export-bank" | "export-overtime" | "export-salary-recon"
   | "export-slip-zip" | "export-slip-nik" | "export-pph-annual"
   | "export-pph-monthly-zip" | "export-pph-monthly-nik" | "export-pph-dec-zip" | "export-pph-dec-nik" | "export-pph-annual-nik"
-  | "export-gl"
+  | "export-gl" | "export-gl-csv"
 
 interface PeriodsTableProps {
   data: Period[]
@@ -49,7 +49,7 @@ export function allowedPeriodActions(status: string): PeriodDialogAction[] {
 
 export type ExportGateKind =
   | "reco" | "bank" | "overtime" | "salary-recon" | "payslip" | "pph-annual"
-  | "pph-monthly" | "pph-dec-settle" | "pph-dec-settle-nik" | "gl"
+  | "pph-monthly" | "pph-dec-settle" | "pph-dec-settle-nik" | "gl" | "gl-csv"
 
 /**
  * Reco, overtime and salary-recon need an active run (read-only, any period status, D-87); bank and payslip only for
@@ -67,7 +67,7 @@ export function canExportReport(
   if (period.activeRunId <= 0) return false
   // payslip: APPROVED/CLOSED only, like bank (D-92 (2)).
   if (kind === "pph-dec-settle" && period.yymm % 100 !== 12) return false
-  if (kind === "bank" || kind === "payslip" || kind === "pph-monthly" || kind === "pph-dec-settle" || kind === "pph-dec-settle-nik" || kind === "gl") {
+  if (kind === "bank" || kind === "payslip" || kind === "pph-monthly" || kind === "pph-dec-settle" || kind === "pph-dec-settle-nik" || kind === "gl" || kind === "gl-csv") {
     return period.status === "APPROVED" || period.status === "CLOSED"
   }
   return true
@@ -246,6 +246,13 @@ export function PeriodsTable({ data, isLoading, onAction, exportBusy = false }: 
         icon: <FileSpreadsheet className="h-4 w-4" />,
         onClick: (row) => onAction("export-gl", row),
         disabled: (row) => exportBusy || !canExportReport("gl", row),
+      })
+      actions.push({
+        id: "export-gl-csv",
+        label: "Export GL CSV (Orion)",
+        icon: <FileText className="h-4 w-4" />,
+        onClick: (row) => onAction("export-gl-csv", row),
+        disabled: (row) => exportBusy || !canExportReport("gl-csv", row),
       })
     }
   }
