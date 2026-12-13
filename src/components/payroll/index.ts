@@ -61,3 +61,4 @@ export {
   formatDistributionTime,
 } from "./distribution-batches-table"
 export { DistributionItemsTable, DISTRIBUTION_ITEM_STATUSES, distributionItemStatusVariant } from "./distribution-items-table"
+export { DistributionPrecheckDialog, type DistributionPrecheckDefaults } from "./distribution-precheck-dialog"

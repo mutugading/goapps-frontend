@@ -1,7 +1,7 @@
 "use client"
 
 // Payroll slip distribution (T142, D-99 (5)(6)): read-only batch list, batch detail (progress + item counts per
-// status) and its items. Filters, the open batch and the item status live in the URL; cursor pagination ("Load more"
+// status) and its items, plus the read-only "Pre-check" dialog (T143). Filters, the open batch and the item status live in the URL; cursor pagination ("Load more"
 // appends the next page). Create/send/resend/cancel stay in the CLI `mailer`: no write buttons here. Emails come
 // already masked from the backend and are shown as sent.
 
@@ -15,6 +15,7 @@ import {
   DISTRIBUTION_ITEM_STATUSES,
   DistributionBatchesTable,
   DistributionItemsTable,
+  DistributionPrecheckDialog,
   PAYROLL_DIVISIONS,
   distributionBatchStatusVariant,
   formatDistributionTime,
@@ -366,14 +367,26 @@ function DistributionPageContent() {
   const companies = usePayrollCompanies()
   const onChange = (patch: Partial<DistributionFilterValues>) => setFilters({ ...filters, ...patch })
   const batchId = Number(filters.batch)
+  const [precheckOpen, setPrecheckOpen] = useState(false)
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Slip Distribution" subtitle="Payslip email batches, their progress and items (read-only)" />
+      <PageHeader title="Slip Distribution" subtitle="Payslip email batches, their progress and items (read-only)">
+        <Button variant="outline" onClick={() => setPrecheckOpen(true)}>
+          Pre-check
+        </Button>
+      </PageHeader>
       <BatchesCard filters={filters} onChange={onChange} companies={companies.data} />
       {Number.isInteger(batchId) && batchId > 0 && (
         <BatchDetailCard batchId={batchId} itemStatus={filters.itemStatus} onChange={onChange} />
       )}
+      <DistributionPrecheckDialog
+        open={precheckOpen}
+        onOpenChange={setPrecheckOpen}
+        companies={companies.data}
+        defaults={{ company: filters.company, division: filters.division, yymm: filters.yymm }}
+        onOpenBatch={(id) => onChange({ batch: String(id), itemStatus: "" })}
+      />
     </div>
   )
 }

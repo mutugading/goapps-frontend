@@ -6,9 +6,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { useState } from "react"
 
 const apiGet = vi.fn()
+const apiPost = vi.fn()
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>()
-  return { ...actual, apiClient: { get: (...a: unknown[]) => apiGet(...a) } }
+  return { ...actual, apiClient: { get: (...a: unknown[]) => apiGet(...a), post: (...a: unknown[]) => apiPost(...a) } }
 })
 
 // URL state replaced by plain React state; `urlState.initial` stands for the query string the page is opened with.
@@ -235,5 +236,24 @@ describe("DistributionPageClient", () => {
     const { unmount } = wrap(<DistributionPageClient />)
     await waitFor(() => expect(screen.getAllByRole("alert").some((a) => a.textContent?.includes("do not have access"))).toBe(true))
     unmount()
+  })
+
+  it("opens the pre-check dialog prefilled from the filters and jumps to the existing batch it reports (T143)", async () => {
+    urlState.initial = { company: "1", division: "SOLO", yymm: "2026-11" }
+    mockApi({ batches: () => ({ base: OK, data: [], nextCursor: "" }), detail: () => ({ base: OK, data: batch(42), statusCounts: {} }) })
+    apiPost.mockResolvedValue({
+      base: OK, total: 3, queued: 2, noEmail: 1, noBirthDate: 0, duplicateEmail: 0,
+      noEmailNiks: ["N9"], noBirthDateNiks: [], duplicateEmailNiks: [], existingBatchId: 42,
+    })
+    const user = userEvent.setup()
+    wrap(<DistributionPageClient />)
+    await user.click(await screen.findByRole("button", { name: "Pre-check" }))
+    expect(apiPost).not.toHaveBeenCalled()
+    await user.click(screen.getByRole("button", { name: "Run pre-check" }))
+    await screen.findByText("Ready to send")
+    expect(apiPost.mock.calls[0][1]).toEqual({ companyId: 1, division: "SOLO", yymm: 202611, allowDuplicateEmail: false })
+    await user.click(screen.getByRole("button", { name: "Open batch #42" }))
+    expect(await screen.findByText("Batch #42")).toBeTruthy()
+    expect(screen.queryByText("Slip distribution pre-check")).toBeNull()
   })
 })
