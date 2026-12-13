@@ -14,6 +14,7 @@ import {
   GL_TABS,
   GLExportsTable,
   GLFilters,
+  GLFxRateFormDialog,
   GLFxRatesTable,
   GLGroupMapFormDialog,
   GLGroupMapsTable,
@@ -23,6 +24,7 @@ import {
   glTabFilterKey,
   parseYymm,
   type GLFilterValues,
+  type GLFxRateDialogMode,
   type GLGroupMapDialogMode,
   type GLSetupDialogMode,
   type GLTab,
@@ -261,6 +263,9 @@ function GroupMapTab({ filters, onFiltersChange, companies }: TabProps) {
 const CCY = /^[A-Za-z]{3}$/
 
 function FxTab({ filters, onFiltersChange, companies }: TabProps) {
+  const { hasPermission } = usePermission()
+  const canWrite = hasPermission(PERM_GL_SETUP_UPDATE)
+  const [dialog, setDialog] = useState<GLFxRateDialogMode | null>(null)
   const pager = useCursorPager<FxRate>(glTabFilterKey(filters))
   const from = filters.fromCcy.trim()
   const to = filters.toCcy.trim()
@@ -283,8 +288,23 @@ function FxTab({ filters, onFiltersChange, companies }: TabProps) {
       loadedCount={v.loadedCount}
       nextCursor={v.nextCursor}
       onLoadMore={v.loadMore}
-      filters={<GLFilters filters={filters} onFiltersChange={onFiltersChange} companies={companies} />}
-      table={(loading) => <GLFxRatesTable data={v.rows} isLoading={loading} />}
+      filters={
+        <>
+          <GLFilters filters={filters} onFiltersChange={onFiltersChange} companies={companies} />
+          <GLFxRateFormDialog mode={dialog} onOpenChange={(open) => !open && setDialog(null)} />
+        </>
+      }
+      headerAction={
+        canWrite ? (
+          <Button size="sm" onClick={() => setDialog({ kind: "create" })}>
+            <Plus className="mr-1 h-4 w-4" />
+            Add rate
+          </Button>
+        ) : undefined
+      }
+      table={(loading) => (
+        <GLFxRatesTable data={v.rows} isLoading={loading} onEdit={canWrite ? (row) => setDialog({ kind: "edit", row }) : undefined} />
+      )}
     />
   )
 }
