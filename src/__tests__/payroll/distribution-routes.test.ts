@@ -7,19 +7,21 @@ const listDistributionBatches = vi.fn()
 const getDistributionBatch = vi.fn()
 const listDistributionItems = vi.fn()
 const precheckDistribution = vi.fn()
+const exportDistributionReport = vi.fn()
 
 vi.mock("@/lib/grpc", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/grpc")>()
   return {
     ...actual,
     createMetadataFromRequest: () => ({ metadata: true }),
-    getPayrollClient: () => ({ listDistributionBatches, getDistributionBatch, listDistributionItems, precheckDistribution }),
+    getPayrollClient: () => ({ listDistributionBatches, getDistributionBatch, listDistributionItems, precheckDistribution, exportDistributionReport }),
   }
 })
 
 import { GET as listRoute } from "@/app/api/v1/payroll/distributions/route"
 import { GET as detailRoute } from "@/app/api/v1/payroll/distributions/[id]/route"
 import { GET as itemsRoute } from "@/app/api/v1/payroll/distributions/[id]/items/route"
+import { GET as reportRoute } from "@/app/api/v1/payroll/distributions/[id]/report/route"
 import { POST as precheckRoute } from "@/app/api/v1/payroll/distributions/precheck/route"
 
 const BASE = "http://localhost:3000/api/v1/payroll/distributions"
@@ -177,5 +179,48 @@ describe("POST distributions/precheck", () => {
     })
     expect((await precheckRoute(post({ companyId: 1, division: "SOLO", yymm: 202611 }))).status).toBe(422)
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("T0001")
+  })
+})
+
+describe("GET distributions/{id}/report (T146, D-102)", () => {
+  const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+  it("relays the xlsx bytes with Content-Disposition from file_name", async () => {
+    exportDistributionReport.mockResolvedValue({
+      base: OK, fileContent: new Uint8Array([80, 75, 3, 4]), fileName: "distribusi_SOLO_2611_batch12.xlsx", rowCount: 7,
+    })
+    const res = await reportRoute(get("/12/report"), ctx("12"))
+    expect(res.status).toBe(200)
+    expect(exportDistributionReport.mock.calls[0][0]).toEqual({ id: 12 })
+    expect(res.headers.get("Content-Type")).toBe(XLSX)
+    expect(res.headers.get("Content-Disposition")).toBe('attachment; filename="distribusi_SOLO_2611_batch12.xlsx"')
+    expect(res.headers.get("X-Row-Count")).toBe("7")
+    expect(Array.from(new Uint8Array(await res.arrayBuffer()))).toEqual([80, 75, 3, 4])
+  })
+
+  it("sanitises the file name and falls back when it is empty", async () => {
+    exportDistributionReport.mockResolvedValueOnce({ base: OK, fileContent: new Uint8Array([1]), fileName: 'a"b\\c.xlsx', rowCount: 0 })
+    expect((await reportRoute(get("/3/report"), ctx("3"))).headers.get("Content-Disposition")).toBe('attachment; filename="a_b_c.xlsx"')
+    exportDistributionReport.mockResolvedValueOnce({ base: OK, fileContent: new Uint8Array([1]), fileName: "", rowCount: 0 })
+    expect((await reportRoute(get("/3/report"), ctx("3"))).headers.get("Content-Disposition")).toBe('attachment; filename="distribusi_batch3.xlsx"')
+  })
+
+  it.each(["0", "-1", "abc", "1.5", ""])("rejects id %j with 400 and no gRPC", async (id) => {
+    expect((await reportRoute(get(`/${id}/report`), ctx(id))).status).toBe(400)
+    expect(exportDistributionReport).not.toHaveBeenCalled()
+  })
+
+  it("maps gRPC errors, relays a business error in base, and never logs the content", async () => {
+    exportDistributionReport.mockRejectedValueOnce(grpcError(grpc.status.PERMISSION_DENIED, "no access"))
+    expect((await reportRoute(get("/5/report"), ctx("5"))).status).toBe(403)
+    exportDistributionReport.mockRejectedValueOnce(grpcError(grpc.status.NOT_FOUND, "batch not found"))
+    expect((await reportRoute(get("/5/report"), ctx("5"))).status).toBe(404)
+    exportDistributionReport.mockResolvedValueOnce({
+      base: { isSuccess: false, statusCode: "404", message: "batch not found", validationErrors: [] },
+      fileContent: new Uint8Array(), fileName: "", rowCount: 0,
+    })
+    expect((await reportRoute(get("/5/report"), ctx("5"))).status).toBe(404)
+    exportDistributionReport.mockRejectedValueOnce(new Error("boom"))
+    expect((await reportRoute(get("/5/report"), ctx("5"))).status).toBe(500)
   })
 })

@@ -1,11 +1,11 @@
 "use client"
 
-// Payroll slip distribution (T142, D-99 (5)(6)): read-only batch list, batch detail (progress + item counts per
+// Payroll slip distribution (T142, D-99 (5)(6)): read-only batch list (+ "Unduh laporan" xlsx, T146), batch detail (progress + item counts per
 // status) and its items, plus the read-only "Pre-check" dialog (T143). Filters, the open batch and the item status live in the URL; cursor pagination ("Load more"
 // appends the next page). Create/send/resend/cancel stay in the CLI `mailer`: no write buttons here. Emails come
 // already masked from the backend and are shown as sent.
 
-import { X } from "lucide-react"
+import { Download, X } from "lucide-react"
 import { Suspense, useState, type ReactNode } from "react"
 
 import { PageHeader } from "@/components/common/page-header"
@@ -28,6 +28,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
+  useDownloadDistributionReport,
   usePayrollCompanies,
   usePayrollDistributionBatch,
   usePayrollDistributionBatches,
@@ -260,6 +261,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 
 function BatchDetailCard({ batchId, itemStatus, onChange }: { batchId: number; itemStatus: string; onChange: (patch: Partial<DistributionFilterValues>) => void }) {
   const detail = usePayrollDistributionBatch(batchId)
+  const report = useDownloadDistributionReport()
   const pager = useCursorPager<DistributionItem>(JSON.stringify([batchId, itemStatus]))
   const items = usePayrollDistributionItems({ id: batchId, status: itemStatus || undefined, limit: PAGE_SIZE, cursor: pager.cursor || undefined })
   const v = pager.view(items.data)
@@ -337,6 +339,10 @@ function BatchDetailCard({ batchId, itemStatus, onChange }: { batchId: number; i
         )}
         <div className="flex flex-wrap items-center gap-2">
           <FilterSelect label="Item status" all="All Item Statuses" value={itemStatus} options={DISTRIBUTION_ITEM_STATUSES} width="w-[200px]" onChange={(s) => onChange({ itemStatus: s })} />
+          <Button variant="outline" size="sm" disabled={report.isDownloading} onClick={() => void report.download(batchId)}>
+            <Download className="mr-1 h-4 w-4" />
+            Unduh laporan
+          </Button>
           <Button variant="ghost" size="sm" onClick={() => onChange({ batch: "", itemStatus: "" })}>
             <X className="mr-1 h-4 w-4" />
             Close detail

@@ -19,6 +19,9 @@ vi.mock("@/lib/hooks", () => ({
     useState<T>({ ...defaultValues, ...urlState.initial }),
 }))
 
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+
+import { toast } from "sonner"
 import { ApiError } from "@/lib/api"
 import DistributionPageClient from "@/app/(dashboard)/hr/payroll/distribution/distribution-page-client"
 
@@ -255,5 +258,44 @@ describe("DistributionPageClient", () => {
     await user.click(screen.getByRole("button", { name: "Open batch #42" }))
     expect(await screen.findByText("Batch #42")).toBeTruthy()
     expect(screen.queryByText("Slip distribution pre-check")).toBeNull()
+  })
+
+  describe("Unduh laporan (T146)", () => {
+    const openBatch = async () => {
+      urlState.initial = { company: "1", batch: "7" }
+      mockApi({ batches: () => ({ base: OK, data: [batch(7)], nextCursor: "" }) })
+      wrap(<DistributionPageClient />)
+      return screen.findByRole("button", { name: /Unduh laporan/ })
+    }
+
+    it("fetches the report URL of the open batch and saves the file, disabled while downloading", async () => {
+      let release: (r: Response) => void = () => {}
+      const fetchMock = vi.fn(() => new Promise<Response>((r) => (release = r)))
+      vi.stubGlobal("fetch", fetchMock)
+      URL.createObjectURL = vi.fn(() => "blob:x")
+      URL.revokeObjectURL = vi.fn()
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {})
+      const user = userEvent.setup()
+      const btn = await openBatch()
+      await user.click(btn)
+      expect(fetchMock).toHaveBeenCalledWith("/api/v1/payroll/distributions/7/report")
+      await waitFor(() => expect((btn as HTMLButtonElement).disabled).toBe(true))
+      release(new Response(new Blob(["x"]), { status: 200, headers: { "Content-Disposition": 'attachment; filename="distribusi_SOLO_2611_batch7.xlsx"' } }))
+      await waitFor(() => expect(toast.success).toHaveBeenCalled())
+      expect((btn as HTMLButtonElement).disabled).toBe(false)
+      expect(click).toHaveBeenCalledTimes(1)
+      click.mockRestore()
+    })
+
+    it("shows the backend message as is, and a fixed access message on 403", async () => {
+      const user = userEvent.setup()
+      const btn = await openBatch()
+      vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ base: { message: "batch not found" } }), { status: 404 }))))
+      await user.click(btn)
+      await waitFor(() => expect(toast.error).toHaveBeenLastCalledWith("batch not found"))
+      vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ base: { message: "denied" } }), { status: 403 }))))
+      await user.click(btn)
+      await waitFor(() => expect(vi.mocked(toast.error).mock.calls.at(-1)?.[0]).toMatch(/tidak punya akses/))
+    })
   })
 })

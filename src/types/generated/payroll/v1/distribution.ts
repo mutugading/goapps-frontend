@@ -149,6 +149,27 @@ export interface PrecheckDistributionResponse {
   existingBatchId: number;
 }
 
+/** ExportDistributionReportRequest: one batch by id. */
+export interface ExportDistributionReportRequest {
+  id: number;
+}
+
+/**
+ * ExportDistributionReportResponse carries the xlsx report. A batch outside the
+ * caller's scope is NOT_FOUND.
+ */
+export interface ExportDistributionReportResponse {
+  base:
+    | BaseResponse
+    | undefined;
+  /** xlsx content as bytes. */
+  fileContent: Uint8Array;
+  /** Suggested filename, e.g. distribusi_SOLO_2701_batch12.xlsx. */
+  fileName: string;
+  /** Item rows written (the figure recorded in the audit row). */
+  rowCount: number;
+}
+
 function createBaseDistributionBatch(): DistributionBatch {
   return {
     id: 0,
@@ -1834,6 +1855,211 @@ export const PrecheckDistributionResponse: MessageFns<PrecheckDistributionRespon
     return message;
   },
 };
+
+function createBaseExportDistributionReportRequest(): ExportDistributionReportRequest {
+  return { id: 0 };
+}
+
+export const ExportDistributionReportRequest: MessageFns<ExportDistributionReportRequest> = {
+  encode(message: ExportDistributionReportRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.id !== 0) {
+      writer.uint32(8).int64(message.id);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ExportDistributionReportRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseExportDistributionReportRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.id = longToNumber(reader.int64());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): ExportDistributionReportRequest {
+    return { id: isSet(object.id) ? globalThis.Number(object.id) : 0 };
+  },
+
+  toJSON(message: ExportDistributionReportRequest): unknown {
+    const obj: any = {};
+    if (message.id !== 0) {
+      obj.id = Math.round(message.id);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ExportDistributionReportRequest>): ExportDistributionReportRequest {
+    return ExportDistributionReportRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ExportDistributionReportRequest>): ExportDistributionReportRequest {
+    const message = createBaseExportDistributionReportRequest();
+    message.id = object.id ?? 0;
+    return message;
+  },
+};
+
+function createBaseExportDistributionReportResponse(): ExportDistributionReportResponse {
+  return { base: undefined, fileContent: new Uint8Array(0), fileName: "", rowCount: 0 };
+}
+
+export const ExportDistributionReportResponse: MessageFns<ExportDistributionReportResponse> = {
+  encode(message: ExportDistributionReportResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    if (message.fileContent.length !== 0) {
+      writer.uint32(18).bytes(message.fileContent);
+    }
+    if (message.fileName !== "") {
+      writer.uint32(26).string(message.fileName);
+    }
+    if (message.rowCount !== 0) {
+      writer.uint32(32).int32(message.rowCount);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ExportDistributionReportResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseExportDistributionReportResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.base = BaseResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.fileContent = reader.bytes();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.fileName = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.rowCount = reader.int32();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): ExportDistributionReportResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      fileContent: isSet(object.fileContent)
+        ? bytesFromBase64(object.fileContent)
+        : isSet(object.file_content)
+        ? bytesFromBase64(object.file_content)
+        : new Uint8Array(0),
+      fileName: isSet(object.fileName)
+        ? globalThis.String(object.fileName)
+        : isSet(object.file_name)
+        ? globalThis.String(object.file_name)
+        : "",
+      rowCount: isSet(object.rowCount)
+        ? globalThis.Number(object.rowCount)
+        : isSet(object.row_count)
+        ? globalThis.Number(object.row_count)
+        : 0,
+    };
+  },
+
+  toJSON(message: ExportDistributionReportResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.fileContent.length !== 0) {
+      obj.fileContent = base64FromBytes(message.fileContent);
+    }
+    if (message.fileName !== "") {
+      obj.fileName = message.fileName;
+    }
+    if (message.rowCount !== 0) {
+      obj.rowCount = Math.round(message.rowCount);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ExportDistributionReportResponse>): ExportDistributionReportResponse {
+    return ExportDistributionReportResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ExportDistributionReportResponse>): ExportDistributionReportResponse {
+    const message = createBaseExportDistributionReportResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.fileContent = object.fileContent ?? new Uint8Array(0);
+    message.fileName = object.fileName ?? "";
+    message.rowCount = object.rowCount ?? 0;
+    return message;
+  },
+};
+
+function bytesFromBase64(b64: string): Uint8Array {
+  if ((globalThis as any).Buffer) {
+    return Uint8Array.from(globalThis.Buffer.from(b64, "base64"));
+  } else {
+    const bin = globalThis.atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; ++i) {
+      arr[i] = bin.charCodeAt(i);
+    }
+    return arr;
+  }
+}
+
+function base64FromBytes(arr: Uint8Array): string {
+  if ((globalThis as any).Buffer) {
+    return globalThis.Buffer.from(arr).toString("base64");
+  } else {
+    const bin: string[] = [];
+    arr.forEach((byte) => {
+      bin.push(globalThis.String.fromCharCode(byte));
+    });
+    return globalThis.btoa(bin.join(""));
+  }
+}
 
 type Builtin = Date | Function | Uint8Array | string | number | boolean | undefined;
 

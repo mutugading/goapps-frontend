@@ -22,6 +22,8 @@ import {
   UpdateComponentResponse,
 } from "./component";
 import {
+  ExportDistributionReportRequest,
+  ExportDistributionReportResponse,
   GetDistributionBatchRequest,
   GetDistributionBatchResponse,
   ListDistributionBatchesRequest,
@@ -584,6 +586,15 @@ export const PayrollServiceDefinition = {
       requestType: PrecheckDistributionRequest,
       requestStream: false,
       responseType: PrecheckDistributionResponse,
+      responseStream: false,
+      options: {},
+    },
+    /** ExportDistributionReport returns the batch report as xlsx bytes, read only (D-102). */
+    exportDistributionReport: {
+      name: "ExportDistributionReport",
+      requestType: ExportDistributionReportRequest,
+      requestStream: false,
+      responseType: ExportDistributionReportResponse,
       responseStream: false,
       options: {},
     },
