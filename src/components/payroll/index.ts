@@ -53,3 +53,11 @@ export { GLGroupMapFormDialog, type GLGroupMapDialogMode } from "./gl-group-map-
 export { GLFxRateFormDialog, type GLFxRateDialogMode } from "./gl-fx-rate-form-dialog"
 export { GLFxRatesTable } from "./gl-fx-rates-table"
 export { GLExportsTable, glExportStatusVariant } from "./gl-exports-table"
+export {
+  DistributionBatchesTable,
+  DISTRIBUTION_DOC_TYPES,
+  DISTRIBUTION_BATCH_STATUSES,
+  distributionBatchStatusVariant,
+  formatDistributionTime,
+} from "./distribution-batches-table"
+export { DistributionItemsTable, DISTRIBUTION_ITEM_STATUSES, distributionItemStatusVariant } from "./distribution-items-table"

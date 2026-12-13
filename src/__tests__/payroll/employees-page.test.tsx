@@ -110,6 +110,7 @@ describe("PayrollHubPage", () => {
       "/hr/payroll/templates",
       "/hr/payroll/companies",
       "/hr/payroll/gl",
+      "/hr/payroll/distribution",
     ])
     expect(apiGet).not.toHaveBeenCalled()
   })
