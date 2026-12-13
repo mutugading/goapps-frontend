@@ -77,6 +77,8 @@ export const PERM_RUN_DRY = "payroll.run.dryrun.execute"
 export const PERM_REPORT_VIEW = "payroll.report.data.view"
 export const PERM_SALARY_AMOUNT = "payroll.salary.amount.view"
 export const PERM_GL_EXPORT = "payroll.gl.export.execute"
+/** Add/edit/close GL setup and put/delete group map (T136, D-98 (2)). */
+export const PERM_GL_SETUP_UPDATE = "payroll.gl.setup.update"
 
 /** Diff categories (07§4, T030c) shown in the Diff tab filter. */
 export const DIFF_CATEGORIES = [

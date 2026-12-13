@@ -48,5 +48,7 @@ export {
 } from "./gl-filters"
 export { GLSetupsTable, formatGLValidity } from "./gl-setups-table"
 export { GLGroupMapsTable } from "./gl-group-maps-table"
+export { GLSetupFormDialog, type GLSetupDialogMode } from "./gl-setup-form-dialog"
+export { GLGroupMapFormDialog, type GLGroupMapDialogMode } from "./gl-group-map-form-dialog"
 export { GLFxRatesTable } from "./gl-fx-rates-table"
 export { GLExportsTable, glExportStatusVariant } from "./gl-exports-table"

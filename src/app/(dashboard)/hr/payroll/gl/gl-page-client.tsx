@@ -1,8 +1,11 @@
 "use client"
 
-// Payroll GL (T129, D-97 (6)): Setup / Group map / FX rates / Export history. Read-only; tab and filters live in the
-// URL; cursor pagination ("Load more" appends the next page). Numbers are shown as the backend sends them.
+// Payroll GL (T129, D-97 (6)): Setup / Group map / FX rates / Export history. Tab and filters live in the URL; cursor
+// pagination ("Load more" appends the next page). Numbers are shown as the backend sends them. Add/Edit/Close of setup
+// rows and Add/Edit/Delete of group map rows (T136, D-98 (7)) appear only with payroll.gl.setup.update; the tables
+// reload through the hooks' query invalidation. FX rates stay read-only here (the rate form is T137).
 
+import { Plus } from "lucide-react"
 import { Suspense, useState, type ReactNode } from "react"
 
 import { PageHeader } from "@/components/common/page-header"
@@ -12,15 +15,20 @@ import {
   GLExportsTable,
   GLFilters,
   GLFxRatesTable,
+  GLGroupMapFormDialog,
   GLGroupMapsTable,
+  GLSetupFormDialog,
   GLSetupsTable,
+  PERM_GL_SETUP_UPDATE,
   glTabFilterKey,
   parseYymm,
   type GLFilterValues,
+  type GLGroupMapDialogMode,
+  type GLSetupDialogMode,
   type GLTab,
 } from "@/components/payroll"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   usePayrollCompanies,
@@ -31,6 +39,7 @@ import {
 } from "@/hooks/payroll"
 import { ApiError } from "@/lib/api"
 import { useUrlState } from "@/lib/hooks"
+import { usePermission } from "@/lib/hooks/use-permission"
 import type { FxRate, GLExport, GLGroupMap, GLSetup } from "@/types/generated/payroll/v1/gl"
 import type { Company } from "@/types/generated/payroll/v1/master"
 
@@ -82,10 +91,12 @@ interface TabCardProps {
   nextCursor: string
   onLoadMore: () => void
   filters: ReactNode
+  /** Shown top right of the card header, e.g. the Add button. */
+  headerAction?: ReactNode
   table: (isLoading: boolean) => ReactNode
 }
 
-function TabCard({ title, noun, hint, query, rows, loadedCount, nextCursor, onLoadMore, filters, table }: TabCardProps) {
+function TabCard({ title, noun, hint, query, rows, loadedCount, nextCursor, onLoadMore, filters, headerAction, table }: TabCardProps) {
   const { isLoading, isFetching, isError, error } = query
   const forbidden = error instanceof ApiError && error.statusCode === 403
   const accessMsg = `You do not have access to ${noun} (payroll.report.data.view).`
@@ -102,6 +113,7 @@ function TabCard({ title, noun, hint, query, rows, loadedCount, nextCursor, onLo
               ? "Loading..."
               : `${rows} row(s) loaded${nextCursor ? " - more available" : ""}`}
         </CardDescription>
+        {headerAction && <CardAction>{headerAction}</CardAction>}
       </CardHeader>
       <CardContent className="space-y-4">
         {filters}
@@ -139,7 +151,15 @@ interface TabProps {
 
 const NEED_COMPANY = "Select a company to list its rows."
 
+function companyName(companies: Company[] | undefined, id: number): string {
+  const c = companies?.find((x) => x.companyId === id)
+  return c ? c.name || c.code : `#${id}`
+}
+
 function SetupTab({ filters, onFiltersChange, companies }: TabProps) {
+  const { hasPermission } = usePermission()
+  const canWrite = hasPermission(PERM_GL_SETUP_UPDATE)
+  const [dialog, setDialog] = useState<GLSetupDialogMode | null>(null)
   const pager = useCursorPager<GLSetup>(glTabFilterKey(filters))
   const companyId = Number(filters.company)
   const query = usePayrollGLSetups({
@@ -163,13 +183,36 @@ function SetupTab({ filters, onFiltersChange, companies }: TabProps) {
       loadedCount={v.loadedCount}
       nextCursor={v.nextCursor}
       onLoadMore={v.loadMore}
-      filters={<GLFilters filters={filters} onFiltersChange={onFiltersChange} companies={companies} />}
-      table={(loading) => <GLSetupsTable data={v.rows} isLoading={loading} />}
+      filters={
+        <>
+          <GLFilters filters={filters} onFiltersChange={onFiltersChange} companies={companies} />
+          <GLSetupFormDialog mode={dialog} onOpenChange={(open) => !open && setDialog(null)} />
+        </>
+      }
+      headerAction={
+        canWrite && companyId > 0 ? (
+          <Button size="sm" onClick={() => setDialog({ kind: "create", companyId, companyName: companyName(companies, companyId) })}>
+            <Plus className="mr-1 h-4 w-4" />
+            Add setup
+          </Button>
+        ) : undefined
+      }
+      table={(loading) => (
+        <GLSetupsTable
+          data={v.rows}
+          isLoading={loading}
+          onEdit={canWrite ? (row) => setDialog({ kind: "edit", row }) : undefined}
+          onClose={canWrite ? (row) => setDialog({ kind: "close", row }) : undefined}
+        />
+      )}
     />
   )
 }
 
 function GroupMapTab({ filters, onFiltersChange, companies }: TabProps) {
+  const { hasPermission } = usePermission()
+  const canWrite = hasPermission(PERM_GL_SETUP_UPDATE)
+  const [dialog, setDialog] = useState<GLGroupMapDialogMode | null>(null)
   const pager = useCursorPager<GLGroupMap>(glTabFilterKey(filters))
   const companyId = Number(filters.company)
   const query = usePayrollGLGroupMaps({
@@ -189,8 +232,28 @@ function GroupMapTab({ filters, onFiltersChange, companies }: TabProps) {
       loadedCount={v.loadedCount}
       nextCursor={v.nextCursor}
       onLoadMore={v.loadMore}
-      filters={<GLFilters filters={filters} onFiltersChange={onFiltersChange} companies={companies} />}
-      table={(loading) => <GLGroupMapsTable data={v.rows} isLoading={loading} />}
+      filters={
+        <>
+          <GLFilters filters={filters} onFiltersChange={onFiltersChange} companies={companies} />
+          <GLGroupMapFormDialog mode={dialog} onOpenChange={(open) => !open && setDialog(null)} />
+        </>
+      }
+      headerAction={
+        canWrite && companyId > 0 ? (
+          <Button size="sm" onClick={() => setDialog({ kind: "create", companyId, companyName: companyName(companies, companyId) })}>
+            <Plus className="mr-1 h-4 w-4" />
+            Add mapping
+          </Button>
+        ) : undefined
+      }
+      table={(loading) => (
+        <GLGroupMapsTable
+          data={v.rows}
+          isLoading={loading}
+          onEdit={canWrite ? (row) => setDialog({ kind: "edit", row }) : undefined}
+          onDelete={canWrite ? (row) => setDialog({ kind: "delete", row }) : undefined}
+        />
+      )}
     />
   )
 }
@@ -261,7 +324,7 @@ function GLPageContent() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Payroll GL" subtitle="GL setup, group map, FX rates and export history (read-only)" />
+      <PageHeader title="Payroll GL" subtitle="GL setup, group map, FX rates and export history" />
       <Tabs value={tab} onValueChange={(v) => setFilters({ ...filters, tab: v as GLTab })}>
         <TabsList>
           {GL_TABS.map((t) => (

@@ -18,6 +18,9 @@ vi.mock("@/lib/hooks", () => ({
     useState<T>({ ...defaultValues, ...urlState.initial }),
 }))
 
+// T136: the page reads the write permission; this file covers the read-only view (no permission).
+vi.mock("@/lib/hooks/use-permission", () => ({ usePermission: () => ({ hasPermission: () => false }) }))
+
 import { ApiError } from "@/lib/api"
 import GLPageClient from "@/app/(dashboard)/hr/payroll/gl/gl-page-client"
 
