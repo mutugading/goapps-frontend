@@ -231,6 +231,132 @@ export interface ListGLExportsResponse {
   nextCursor: string;
 }
 
+/**
+ * CreateGLSetupRequest inserts a pyr_gl_setup row. The key (company, division,
+ * journal_type, gl_group, cost_group, component_sysid, line_kind, valid_from)
+ * is immutable afterwards (D-98 butir 3); changing it = Close + Create.
+ */
+export interface CreateGLSetupRequest {
+  companyId: number;
+  division: string;
+  journalType: string;
+  glGroup: string;
+  /** Empty = all. */
+  costGroup: string;
+  /** 0 = none. */
+  componentSysid: number;
+  lineKind: string;
+  accountMain: string;
+  /** Empty = none. */
+  accountSub: string;
+  subFromEmployee: boolean;
+  drcr: string;
+  description: string;
+  /** YYYYMM. */
+  validFrom: number;
+  /** YYYYMM, 0 = open-ended; must be >= valid_from. */
+  validTo: number;
+}
+
+export interface CreateGLSetupResponse {
+  base: BaseResponse | undefined;
+  data: GLSetup | undefined;
+}
+
+/**
+ * UpdateGLSetupRequest changes only the mutable fields (D-98 butir 3). Every
+ * field is sent in full (PUT semantics); the key and validity are not here.
+ */
+export interface UpdateGLSetupRequest {
+  id: number;
+  accountMain: string;
+  /** Empty = none. */
+  accountSub: string;
+  subFromEmployee: boolean;
+  drcr: string;
+  description: string;
+}
+
+export interface UpdateGLSetupResponse {
+  base: BaseResponse | undefined;
+  data: GLSetup | undefined;
+}
+
+/**
+ * CloseGLSetupRequest sets (or shortens) valid_to; it must be >= valid_from.
+ * There is no physical delete.
+ */
+export interface CloseGLSetupRequest {
+  id: number;
+  /** YYYYMM. */
+  validTo: number;
+}
+
+export interface CloseGLSetupResponse {
+  base: BaseResponse | undefined;
+  data: GLSetup | undefined;
+}
+
+/**
+ * PutGLGroupMapRequest upserts on the key (company_id, division, level,
+ * dept_code; empty dept_code = the all-departments row).
+ */
+export interface PutGLGroupMapRequest {
+  companyId: number;
+  division: string;
+  level: string;
+  glGroup: string;
+  /** Empty = all departments. */
+  deptCode: string;
+}
+
+export interface PutGLGroupMapResponse {
+  base: BaseResponse | undefined;
+  data: GLGroupMap | undefined;
+}
+
+/**
+ * DeleteGLGroupMapRequest physically deletes exactly one row, addressed by
+ * (company_id, division, level, dept_code) (effect shows up as GL_UNMAPPED in
+ * the next preview/export).
+ */
+export interface DeleteGLGroupMapRequest {
+  companyId: number;
+  division: string;
+  level: string;
+  /**
+   * Empty = the all-departments row (dept_code IS NULL); same semantics as
+   * PutGLGroupMapRequest.dept_code. Does not touch rows of other departments.
+   */
+  deptCode: string;
+}
+
+/** DeleteGLGroupMapResponse returns the deleted row. */
+export interface DeleteGLGroupMapResponse {
+  base: BaseResponse | undefined;
+  data: GLGroupMap | undefined;
+}
+
+/**
+ * UpsertFxRateRequest inserts or replaces one pyr_fx_rate row. rate is a
+ * decimal string > 0 (checked by the backend), at most 12 integer and 12
+ * fraction digits (numeric(24,12)), stored in full without rounding.
+ */
+export interface UpsertFxRateRequest {
+  /** YYYY-MM-DD. */
+  rateDate: string;
+  fromCcy: string;
+  toCcy: string;
+  rateType: string;
+  rate: string;
+  source: string;
+}
+
+export interface UpsertFxRateResponse {
+  base: BaseResponse | undefined;
+  data: FxRate | undefined;
+}
+
 function createBaseGLJournalRow(): GLJournalRow {
   return { dept: "", status: "", group: "", costGroup: "", main: "", sub: "", drcr: "", desc: "", fc: "", lc: "" };
 }
@@ -2953,6 +3079,1445 @@ export const ListGLExportsResponse: MessageFns<ListGLExportsResponse> = {
       : undefined;
     message.data = object.data?.map((e) => GLExport.fromPartial(e)) || [];
     message.nextCursor = object.nextCursor ?? "";
+    return message;
+  },
+};
+
+function createBaseCreateGLSetupRequest(): CreateGLSetupRequest {
+  return {
+    companyId: 0,
+    division: "",
+    journalType: "",
+    glGroup: "",
+    costGroup: "",
+    componentSysid: 0,
+    lineKind: "",
+    accountMain: "",
+    accountSub: "",
+    subFromEmployee: false,
+    drcr: "",
+    description: "",
+    validFrom: 0,
+    validTo: 0,
+  };
+}
+
+export const CreateGLSetupRequest: MessageFns<CreateGLSetupRequest> = {
+  encode(message: CreateGLSetupRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.companyId !== 0) {
+      writer.uint32(8).int32(message.companyId);
+    }
+    if (message.division !== "") {
+      writer.uint32(18).string(message.division);
+    }
+    if (message.journalType !== "") {
+      writer.uint32(26).string(message.journalType);
+    }
+    if (message.glGroup !== "") {
+      writer.uint32(34).string(message.glGroup);
+    }
+    if (message.costGroup !== "") {
+      writer.uint32(42).string(message.costGroup);
+    }
+    if (message.componentSysid !== 0) {
+      writer.uint32(48).int64(message.componentSysid);
+    }
+    if (message.lineKind !== "") {
+      writer.uint32(58).string(message.lineKind);
+    }
+    if (message.accountMain !== "") {
+      writer.uint32(66).string(message.accountMain);
+    }
+    if (message.accountSub !== "") {
+      writer.uint32(74).string(message.accountSub);
+    }
+    if (message.subFromEmployee !== false) {
+      writer.uint32(80).bool(message.subFromEmployee);
+    }
+    if (message.drcr !== "") {
+      writer.uint32(90).string(message.drcr);
+    }
+    if (message.description !== "") {
+      writer.uint32(98).string(message.description);
+    }
+    if (message.validFrom !== 0) {
+      writer.uint32(104).int32(message.validFrom);
+    }
+    if (message.validTo !== 0) {
+      writer.uint32(112).int32(message.validTo);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): CreateGLSetupRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseCreateGLSetupRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.companyId = reader.int32();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.division = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.journalType = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.glGroup = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.costGroup = reader.string();
+          continue;
+        }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.componentSysid = longToNumber(reader.int64());
+          continue;
+        }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.lineKind = reader.string();
+          continue;
+        }
+        case 8: {
+          if (tag !== 66) {
+            break;
+          }
+
+          message.accountMain = reader.string();
+          continue;
+        }
+        case 9: {
+          if (tag !== 74) {
+            break;
+          }
+
+          message.accountSub = reader.string();
+          continue;
+        }
+        case 10: {
+          if (tag !== 80) {
+            break;
+          }
+
+          message.subFromEmployee = reader.bool();
+          continue;
+        }
+        case 11: {
+          if (tag !== 90) {
+            break;
+          }
+
+          message.drcr = reader.string();
+          continue;
+        }
+        case 12: {
+          if (tag !== 98) {
+            break;
+          }
+
+          message.description = reader.string();
+          continue;
+        }
+        case 13: {
+          if (tag !== 104) {
+            break;
+          }
+
+          message.validFrom = reader.int32();
+          continue;
+        }
+        case 14: {
+          if (tag !== 112) {
+            break;
+          }
+
+          message.validTo = reader.int32();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): CreateGLSetupRequest {
+    return {
+      companyId: isSet(object.companyId)
+        ? globalThis.Number(object.companyId)
+        : isSet(object.company_id)
+        ? globalThis.Number(object.company_id)
+        : 0,
+      division: isSet(object.division) ? globalThis.String(object.division) : "",
+      journalType: isSet(object.journalType)
+        ? globalThis.String(object.journalType)
+        : isSet(object.journal_type)
+        ? globalThis.String(object.journal_type)
+        : "",
+      glGroup: isSet(object.glGroup)
+        ? globalThis.String(object.glGroup)
+        : isSet(object.gl_group)
+        ? globalThis.String(object.gl_group)
+        : "",
+      costGroup: isSet(object.costGroup)
+        ? globalThis.String(object.costGroup)
+        : isSet(object.cost_group)
+        ? globalThis.String(object.cost_group)
+        : "",
+      componentSysid: isSet(object.componentSysid)
+        ? globalThis.Number(object.componentSysid)
+        : isSet(object.component_sysid)
+        ? globalThis.Number(object.component_sysid)
+        : 0,
+      lineKind: isSet(object.lineKind)
+        ? globalThis.String(object.lineKind)
+        : isSet(object.line_kind)
+        ? globalThis.String(object.line_kind)
+        : "",
+      accountMain: isSet(object.accountMain)
+        ? globalThis.String(object.accountMain)
+        : isSet(object.account_main)
+        ? globalThis.String(object.account_main)
+        : "",
+      accountSub: isSet(object.accountSub)
+        ? globalThis.String(object.accountSub)
+        : isSet(object.account_sub)
+        ? globalThis.String(object.account_sub)
+        : "",
+      subFromEmployee: isSet(object.subFromEmployee)
+        ? globalThis.Boolean(object.subFromEmployee)
+        : isSet(object.sub_from_employee)
+        ? globalThis.Boolean(object.sub_from_employee)
+        : false,
+      drcr: isSet(object.drcr) ? globalThis.String(object.drcr) : "",
+      description: isSet(object.description) ? globalThis.String(object.description) : "",
+      validFrom: isSet(object.validFrom)
+        ? globalThis.Number(object.validFrom)
+        : isSet(object.valid_from)
+        ? globalThis.Number(object.valid_from)
+        : 0,
+      validTo: isSet(object.validTo)
+        ? globalThis.Number(object.validTo)
+        : isSet(object.valid_to)
+        ? globalThis.Number(object.valid_to)
+        : 0,
+    };
+  },
+
+  toJSON(message: CreateGLSetupRequest): unknown {
+    const obj: any = {};
+    if (message.companyId !== 0) {
+      obj.companyId = Math.round(message.companyId);
+    }
+    if (message.division !== "") {
+      obj.division = message.division;
+    }
+    if (message.journalType !== "") {
+      obj.journalType = message.journalType;
+    }
+    if (message.glGroup !== "") {
+      obj.glGroup = message.glGroup;
+    }
+    if (message.costGroup !== "") {
+      obj.costGroup = message.costGroup;
+    }
+    if (message.componentSysid !== 0) {
+      obj.componentSysid = Math.round(message.componentSysid);
+    }
+    if (message.lineKind !== "") {
+      obj.lineKind = message.lineKind;
+    }
+    if (message.accountMain !== "") {
+      obj.accountMain = message.accountMain;
+    }
+    if (message.accountSub !== "") {
+      obj.accountSub = message.accountSub;
+    }
+    if (message.subFromEmployee !== false) {
+      obj.subFromEmployee = message.subFromEmployee;
+    }
+    if (message.drcr !== "") {
+      obj.drcr = message.drcr;
+    }
+    if (message.description !== "") {
+      obj.description = message.description;
+    }
+    if (message.validFrom !== 0) {
+      obj.validFrom = Math.round(message.validFrom);
+    }
+    if (message.validTo !== 0) {
+      obj.validTo = Math.round(message.validTo);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<CreateGLSetupRequest>): CreateGLSetupRequest {
+    return CreateGLSetupRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<CreateGLSetupRequest>): CreateGLSetupRequest {
+    const message = createBaseCreateGLSetupRequest();
+    message.companyId = object.companyId ?? 0;
+    message.division = object.division ?? "";
+    message.journalType = object.journalType ?? "";
+    message.glGroup = object.glGroup ?? "";
+    message.costGroup = object.costGroup ?? "";
+    message.componentSysid = object.componentSysid ?? 0;
+    message.lineKind = object.lineKind ?? "";
+    message.accountMain = object.accountMain ?? "";
+    message.accountSub = object.accountSub ?? "";
+    message.subFromEmployee = object.subFromEmployee ?? false;
+    message.drcr = object.drcr ?? "";
+    message.description = object.description ?? "";
+    message.validFrom = object.validFrom ?? 0;
+    message.validTo = object.validTo ?? 0;
+    return message;
+  },
+};
+
+function createBaseCreateGLSetupResponse(): CreateGLSetupResponse {
+  return { base: undefined, data: undefined };
+}
+
+export const CreateGLSetupResponse: MessageFns<CreateGLSetupResponse> = {
+  encode(message: CreateGLSetupResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    if (message.data !== undefined) {
+      GLSetup.encode(message.data, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): CreateGLSetupResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseCreateGLSetupResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.base = BaseResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data = GLSetup.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): CreateGLSetupResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: isSet(object.data) ? GLSetup.fromJSON(object.data) : undefined,
+    };
+  },
+
+  toJSON(message: CreateGLSetupResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data !== undefined) {
+      obj.data = GLSetup.toJSON(message.data);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<CreateGLSetupResponse>): CreateGLSetupResponse {
+    return CreateGLSetupResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<CreateGLSetupResponse>): CreateGLSetupResponse {
+    const message = createBaseCreateGLSetupResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = (object.data !== undefined && object.data !== null) ? GLSetup.fromPartial(object.data) : undefined;
+    return message;
+  },
+};
+
+function createBaseUpdateGLSetupRequest(): UpdateGLSetupRequest {
+  return { id: 0, accountMain: "", accountSub: "", subFromEmployee: false, drcr: "", description: "" };
+}
+
+export const UpdateGLSetupRequest: MessageFns<UpdateGLSetupRequest> = {
+  encode(message: UpdateGLSetupRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.id !== 0) {
+      writer.uint32(8).int64(message.id);
+    }
+    if (message.accountMain !== "") {
+      writer.uint32(18).string(message.accountMain);
+    }
+    if (message.accountSub !== "") {
+      writer.uint32(26).string(message.accountSub);
+    }
+    if (message.subFromEmployee !== false) {
+      writer.uint32(32).bool(message.subFromEmployee);
+    }
+    if (message.drcr !== "") {
+      writer.uint32(42).string(message.drcr);
+    }
+    if (message.description !== "") {
+      writer.uint32(50).string(message.description);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): UpdateGLSetupRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseUpdateGLSetupRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.id = longToNumber(reader.int64());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.accountMain = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.accountSub = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.subFromEmployee = reader.bool();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.drcr = reader.string();
+          continue;
+        }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.description = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): UpdateGLSetupRequest {
+    return {
+      id: isSet(object.id) ? globalThis.Number(object.id) : 0,
+      accountMain: isSet(object.accountMain)
+        ? globalThis.String(object.accountMain)
+        : isSet(object.account_main)
+        ? globalThis.String(object.account_main)
+        : "",
+      accountSub: isSet(object.accountSub)
+        ? globalThis.String(object.accountSub)
+        : isSet(object.account_sub)
+        ? globalThis.String(object.account_sub)
+        : "",
+      subFromEmployee: isSet(object.subFromEmployee)
+        ? globalThis.Boolean(object.subFromEmployee)
+        : isSet(object.sub_from_employee)
+        ? globalThis.Boolean(object.sub_from_employee)
+        : false,
+      drcr: isSet(object.drcr) ? globalThis.String(object.drcr) : "",
+      description: isSet(object.description) ? globalThis.String(object.description) : "",
+    };
+  },
+
+  toJSON(message: UpdateGLSetupRequest): unknown {
+    const obj: any = {};
+    if (message.id !== 0) {
+      obj.id = Math.round(message.id);
+    }
+    if (message.accountMain !== "") {
+      obj.accountMain = message.accountMain;
+    }
+    if (message.accountSub !== "") {
+      obj.accountSub = message.accountSub;
+    }
+    if (message.subFromEmployee !== false) {
+      obj.subFromEmployee = message.subFromEmployee;
+    }
+    if (message.drcr !== "") {
+      obj.drcr = message.drcr;
+    }
+    if (message.description !== "") {
+      obj.description = message.description;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<UpdateGLSetupRequest>): UpdateGLSetupRequest {
+    return UpdateGLSetupRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<UpdateGLSetupRequest>): UpdateGLSetupRequest {
+    const message = createBaseUpdateGLSetupRequest();
+    message.id = object.id ?? 0;
+    message.accountMain = object.accountMain ?? "";
+    message.accountSub = object.accountSub ?? "";
+    message.subFromEmployee = object.subFromEmployee ?? false;
+    message.drcr = object.drcr ?? "";
+    message.description = object.description ?? "";
+    return message;
+  },
+};
+
+function createBaseUpdateGLSetupResponse(): UpdateGLSetupResponse {
+  return { base: undefined, data: undefined };
+}
+
+export const UpdateGLSetupResponse: MessageFns<UpdateGLSetupResponse> = {
+  encode(message: UpdateGLSetupResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    if (message.data !== undefined) {
+      GLSetup.encode(message.data, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): UpdateGLSetupResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseUpdateGLSetupResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.base = BaseResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data = GLSetup.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): UpdateGLSetupResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: isSet(object.data) ? GLSetup.fromJSON(object.data) : undefined,
+    };
+  },
+
+  toJSON(message: UpdateGLSetupResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data !== undefined) {
+      obj.data = GLSetup.toJSON(message.data);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<UpdateGLSetupResponse>): UpdateGLSetupResponse {
+    return UpdateGLSetupResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<UpdateGLSetupResponse>): UpdateGLSetupResponse {
+    const message = createBaseUpdateGLSetupResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = (object.data !== undefined && object.data !== null) ? GLSetup.fromPartial(object.data) : undefined;
+    return message;
+  },
+};
+
+function createBaseCloseGLSetupRequest(): CloseGLSetupRequest {
+  return { id: 0, validTo: 0 };
+}
+
+export const CloseGLSetupRequest: MessageFns<CloseGLSetupRequest> = {
+  encode(message: CloseGLSetupRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.id !== 0) {
+      writer.uint32(8).int64(message.id);
+    }
+    if (message.validTo !== 0) {
+      writer.uint32(16).int32(message.validTo);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): CloseGLSetupRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseCloseGLSetupRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.id = longToNumber(reader.int64());
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.validTo = reader.int32();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): CloseGLSetupRequest {
+    return {
+      id: isSet(object.id) ? globalThis.Number(object.id) : 0,
+      validTo: isSet(object.validTo)
+        ? globalThis.Number(object.validTo)
+        : isSet(object.valid_to)
+        ? globalThis.Number(object.valid_to)
+        : 0,
+    };
+  },
+
+  toJSON(message: CloseGLSetupRequest): unknown {
+    const obj: any = {};
+    if (message.id !== 0) {
+      obj.id = Math.round(message.id);
+    }
+    if (message.validTo !== 0) {
+      obj.validTo = Math.round(message.validTo);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<CloseGLSetupRequest>): CloseGLSetupRequest {
+    return CloseGLSetupRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<CloseGLSetupRequest>): CloseGLSetupRequest {
+    const message = createBaseCloseGLSetupRequest();
+    message.id = object.id ?? 0;
+    message.validTo = object.validTo ?? 0;
+    return message;
+  },
+};
+
+function createBaseCloseGLSetupResponse(): CloseGLSetupResponse {
+  return { base: undefined, data: undefined };
+}
+
+export const CloseGLSetupResponse: MessageFns<CloseGLSetupResponse> = {
+  encode(message: CloseGLSetupResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    if (message.data !== undefined) {
+      GLSetup.encode(message.data, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): CloseGLSetupResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseCloseGLSetupResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.base = BaseResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data = GLSetup.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): CloseGLSetupResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: isSet(object.data) ? GLSetup.fromJSON(object.data) : undefined,
+    };
+  },
+
+  toJSON(message: CloseGLSetupResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data !== undefined) {
+      obj.data = GLSetup.toJSON(message.data);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<CloseGLSetupResponse>): CloseGLSetupResponse {
+    return CloseGLSetupResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<CloseGLSetupResponse>): CloseGLSetupResponse {
+    const message = createBaseCloseGLSetupResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = (object.data !== undefined && object.data !== null) ? GLSetup.fromPartial(object.data) : undefined;
+    return message;
+  },
+};
+
+function createBasePutGLGroupMapRequest(): PutGLGroupMapRequest {
+  return { companyId: 0, division: "", level: "", glGroup: "", deptCode: "" };
+}
+
+export const PutGLGroupMapRequest: MessageFns<PutGLGroupMapRequest> = {
+  encode(message: PutGLGroupMapRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.companyId !== 0) {
+      writer.uint32(8).int32(message.companyId);
+    }
+    if (message.division !== "") {
+      writer.uint32(18).string(message.division);
+    }
+    if (message.level !== "") {
+      writer.uint32(26).string(message.level);
+    }
+    if (message.glGroup !== "") {
+      writer.uint32(34).string(message.glGroup);
+    }
+    if (message.deptCode !== "") {
+      writer.uint32(42).string(message.deptCode);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): PutGLGroupMapRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBasePutGLGroupMapRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.companyId = reader.int32();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.division = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.level = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.glGroup = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.deptCode = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): PutGLGroupMapRequest {
+    return {
+      companyId: isSet(object.companyId)
+        ? globalThis.Number(object.companyId)
+        : isSet(object.company_id)
+        ? globalThis.Number(object.company_id)
+        : 0,
+      division: isSet(object.division) ? globalThis.String(object.division) : "",
+      level: isSet(object.level) ? globalThis.String(object.level) : "",
+      glGroup: isSet(object.glGroup)
+        ? globalThis.String(object.glGroup)
+        : isSet(object.gl_group)
+        ? globalThis.String(object.gl_group)
+        : "",
+      deptCode: isSet(object.deptCode)
+        ? globalThis.String(object.deptCode)
+        : isSet(object.dept_code)
+        ? globalThis.String(object.dept_code)
+        : "",
+    };
+  },
+
+  toJSON(message: PutGLGroupMapRequest): unknown {
+    const obj: any = {};
+    if (message.companyId !== 0) {
+      obj.companyId = Math.round(message.companyId);
+    }
+    if (message.division !== "") {
+      obj.division = message.division;
+    }
+    if (message.level !== "") {
+      obj.level = message.level;
+    }
+    if (message.glGroup !== "") {
+      obj.glGroup = message.glGroup;
+    }
+    if (message.deptCode !== "") {
+      obj.deptCode = message.deptCode;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<PutGLGroupMapRequest>): PutGLGroupMapRequest {
+    return PutGLGroupMapRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<PutGLGroupMapRequest>): PutGLGroupMapRequest {
+    const message = createBasePutGLGroupMapRequest();
+    message.companyId = object.companyId ?? 0;
+    message.division = object.division ?? "";
+    message.level = object.level ?? "";
+    message.glGroup = object.glGroup ?? "";
+    message.deptCode = object.deptCode ?? "";
+    return message;
+  },
+};
+
+function createBasePutGLGroupMapResponse(): PutGLGroupMapResponse {
+  return { base: undefined, data: undefined };
+}
+
+export const PutGLGroupMapResponse: MessageFns<PutGLGroupMapResponse> = {
+  encode(message: PutGLGroupMapResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    if (message.data !== undefined) {
+      GLGroupMap.encode(message.data, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): PutGLGroupMapResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBasePutGLGroupMapResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.base = BaseResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data = GLGroupMap.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): PutGLGroupMapResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: isSet(object.data) ? GLGroupMap.fromJSON(object.data) : undefined,
+    };
+  },
+
+  toJSON(message: PutGLGroupMapResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data !== undefined) {
+      obj.data = GLGroupMap.toJSON(message.data);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<PutGLGroupMapResponse>): PutGLGroupMapResponse {
+    return PutGLGroupMapResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<PutGLGroupMapResponse>): PutGLGroupMapResponse {
+    const message = createBasePutGLGroupMapResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = (object.data !== undefined && object.data !== null)
+      ? GLGroupMap.fromPartial(object.data)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseDeleteGLGroupMapRequest(): DeleteGLGroupMapRequest {
+  return { companyId: 0, division: "", level: "", deptCode: "" };
+}
+
+export const DeleteGLGroupMapRequest: MessageFns<DeleteGLGroupMapRequest> = {
+  encode(message: DeleteGLGroupMapRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.companyId !== 0) {
+      writer.uint32(8).int32(message.companyId);
+    }
+    if (message.division !== "") {
+      writer.uint32(18).string(message.division);
+    }
+    if (message.level !== "") {
+      writer.uint32(26).string(message.level);
+    }
+    if (message.deptCode !== "") {
+      writer.uint32(34).string(message.deptCode);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): DeleteGLGroupMapRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseDeleteGLGroupMapRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.companyId = reader.int32();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.division = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.level = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.deptCode = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): DeleteGLGroupMapRequest {
+    return {
+      companyId: isSet(object.companyId)
+        ? globalThis.Number(object.companyId)
+        : isSet(object.company_id)
+        ? globalThis.Number(object.company_id)
+        : 0,
+      division: isSet(object.division) ? globalThis.String(object.division) : "",
+      level: isSet(object.level) ? globalThis.String(object.level) : "",
+      deptCode: isSet(object.deptCode)
+        ? globalThis.String(object.deptCode)
+        : isSet(object.dept_code)
+        ? globalThis.String(object.dept_code)
+        : "",
+    };
+  },
+
+  toJSON(message: DeleteGLGroupMapRequest): unknown {
+    const obj: any = {};
+    if (message.companyId !== 0) {
+      obj.companyId = Math.round(message.companyId);
+    }
+    if (message.division !== "") {
+      obj.division = message.division;
+    }
+    if (message.level !== "") {
+      obj.level = message.level;
+    }
+    if (message.deptCode !== "") {
+      obj.deptCode = message.deptCode;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<DeleteGLGroupMapRequest>): DeleteGLGroupMapRequest {
+    return DeleteGLGroupMapRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<DeleteGLGroupMapRequest>): DeleteGLGroupMapRequest {
+    const message = createBaseDeleteGLGroupMapRequest();
+    message.companyId = object.companyId ?? 0;
+    message.division = object.division ?? "";
+    message.level = object.level ?? "";
+    message.deptCode = object.deptCode ?? "";
+    return message;
+  },
+};
+
+function createBaseDeleteGLGroupMapResponse(): DeleteGLGroupMapResponse {
+  return { base: undefined, data: undefined };
+}
+
+export const DeleteGLGroupMapResponse: MessageFns<DeleteGLGroupMapResponse> = {
+  encode(message: DeleteGLGroupMapResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    if (message.data !== undefined) {
+      GLGroupMap.encode(message.data, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): DeleteGLGroupMapResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseDeleteGLGroupMapResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.base = BaseResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data = GLGroupMap.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): DeleteGLGroupMapResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: isSet(object.data) ? GLGroupMap.fromJSON(object.data) : undefined,
+    };
+  },
+
+  toJSON(message: DeleteGLGroupMapResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data !== undefined) {
+      obj.data = GLGroupMap.toJSON(message.data);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<DeleteGLGroupMapResponse>): DeleteGLGroupMapResponse {
+    return DeleteGLGroupMapResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<DeleteGLGroupMapResponse>): DeleteGLGroupMapResponse {
+    const message = createBaseDeleteGLGroupMapResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = (object.data !== undefined && object.data !== null)
+      ? GLGroupMap.fromPartial(object.data)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseUpsertFxRateRequest(): UpsertFxRateRequest {
+  return { rateDate: "", fromCcy: "", toCcy: "", rateType: "", rate: "", source: "" };
+}
+
+export const UpsertFxRateRequest: MessageFns<UpsertFxRateRequest> = {
+  encode(message: UpsertFxRateRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.rateDate !== "") {
+      writer.uint32(10).string(message.rateDate);
+    }
+    if (message.fromCcy !== "") {
+      writer.uint32(18).string(message.fromCcy);
+    }
+    if (message.toCcy !== "") {
+      writer.uint32(26).string(message.toCcy);
+    }
+    if (message.rateType !== "") {
+      writer.uint32(34).string(message.rateType);
+    }
+    if (message.rate !== "") {
+      writer.uint32(42).string(message.rate);
+    }
+    if (message.source !== "") {
+      writer.uint32(50).string(message.source);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): UpsertFxRateRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseUpsertFxRateRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.rateDate = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.fromCcy = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.toCcy = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.rateType = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.rate = reader.string();
+          continue;
+        }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.source = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): UpsertFxRateRequest {
+    return {
+      rateDate: isSet(object.rateDate)
+        ? globalThis.String(object.rateDate)
+        : isSet(object.rate_date)
+        ? globalThis.String(object.rate_date)
+        : "",
+      fromCcy: isSet(object.fromCcy)
+        ? globalThis.String(object.fromCcy)
+        : isSet(object.from_ccy)
+        ? globalThis.String(object.from_ccy)
+        : "",
+      toCcy: isSet(object.toCcy)
+        ? globalThis.String(object.toCcy)
+        : isSet(object.to_ccy)
+        ? globalThis.String(object.to_ccy)
+        : "",
+      rateType: isSet(object.rateType)
+        ? globalThis.String(object.rateType)
+        : isSet(object.rate_type)
+        ? globalThis.String(object.rate_type)
+        : "",
+      rate: isSet(object.rate) ? globalThis.String(object.rate) : "",
+      source: isSet(object.source) ? globalThis.String(object.source) : "",
+    };
+  },
+
+  toJSON(message: UpsertFxRateRequest): unknown {
+    const obj: any = {};
+    if (message.rateDate !== "") {
+      obj.rateDate = message.rateDate;
+    }
+    if (message.fromCcy !== "") {
+      obj.fromCcy = message.fromCcy;
+    }
+    if (message.toCcy !== "") {
+      obj.toCcy = message.toCcy;
+    }
+    if (message.rateType !== "") {
+      obj.rateType = message.rateType;
+    }
+    if (message.rate !== "") {
+      obj.rate = message.rate;
+    }
+    if (message.source !== "") {
+      obj.source = message.source;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<UpsertFxRateRequest>): UpsertFxRateRequest {
+    return UpsertFxRateRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<UpsertFxRateRequest>): UpsertFxRateRequest {
+    const message = createBaseUpsertFxRateRequest();
+    message.rateDate = object.rateDate ?? "";
+    message.fromCcy = object.fromCcy ?? "";
+    message.toCcy = object.toCcy ?? "";
+    message.rateType = object.rateType ?? "";
+    message.rate = object.rate ?? "";
+    message.source = object.source ?? "";
+    return message;
+  },
+};
+
+function createBaseUpsertFxRateResponse(): UpsertFxRateResponse {
+  return { base: undefined, data: undefined };
+}
+
+export const UpsertFxRateResponse: MessageFns<UpsertFxRateResponse> = {
+  encode(message: UpsertFxRateResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    if (message.data !== undefined) {
+      FxRate.encode(message.data, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): UpsertFxRateResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseUpsertFxRateResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.base = BaseResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data = FxRate.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): UpsertFxRateResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: isSet(object.data) ? FxRate.fromJSON(object.data) : undefined,
+    };
+  },
+
+  toJSON(message: UpsertFxRateResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data !== undefined) {
+      obj.data = FxRate.toJSON(message.data);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<UpsertFxRateResponse>): UpsertFxRateResponse {
+    return UpsertFxRateResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<UpsertFxRateResponse>): UpsertFxRateResponse {
+    const message = createBaseUpsertFxRateResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = (object.data !== undefined && object.data !== null) ? FxRate.fromPartial(object.data) : undefined;
     return message;
   },
 };

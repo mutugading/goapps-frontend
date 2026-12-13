@@ -32,6 +32,12 @@ import {
   PutEmployeeComponentsResponse,
 } from "./employee_component";
 import {
+  CloseGLSetupRequest,
+  CloseGLSetupResponse,
+  CreateGLSetupRequest,
+  CreateGLSetupResponse,
+  DeleteGLGroupMapRequest,
+  DeleteGLGroupMapResponse,
   ListFxRatesRequest,
   ListFxRatesResponse,
   ListGLExportsRequest,
@@ -42,6 +48,12 @@ import {
   ListGLSetupsResponse,
   PreviewGLJournalRequest,
   PreviewGLJournalResponse,
+  PutGLGroupMapRequest,
+  PutGLGroupMapResponse,
+  UpdateGLSetupRequest,
+  UpdateGLSetupResponse,
+  UpsertFxRateRequest,
+  UpsertFxRateResponse,
 } from "./gl";
 import {
   CorrectEmployeeTaxStatusRequest,
@@ -470,6 +482,60 @@ export const PayrollServiceDefinition = {
       requestType: ListGLExportsRequest,
       requestStream: false,
       responseType: ListGLExportsResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ---------------------------------------------------------------------------
+     * GL write (D-98, T131): direct writes, audited; handlers arrive in T132/T133
+     * ---------------------------------------------------------------------------
+     */
+    createGLSetup: {
+      name: "CreateGLSetup",
+      requestType: CreateGLSetupRequest,
+      requestStream: false,
+      responseType: CreateGLSetupResponse,
+      responseStream: false,
+      options: {},
+    },
+    updateGLSetup: {
+      name: "UpdateGLSetup",
+      requestType: UpdateGLSetupRequest,
+      requestStream: false,
+      responseType: UpdateGLSetupResponse,
+      responseStream: false,
+      options: {},
+    },
+    /** CloseGLSetup sets valid_to; no physical delete of setups. */
+    closeGLSetup: {
+      name: "CloseGLSetup",
+      requestType: CloseGLSetupRequest,
+      requestStream: false,
+      responseType: CloseGLSetupResponse,
+      responseStream: false,
+      options: {},
+    },
+    putGLGroupMap: {
+      name: "PutGLGroupMap",
+      requestType: PutGLGroupMapRequest,
+      requestStream: false,
+      responseType: PutGLGroupMapResponse,
+      responseStream: false,
+      options: {},
+    },
+    deleteGLGroupMap: {
+      name: "DeleteGLGroupMap",
+      requestType: DeleteGLGroupMapRequest,
+      requestStream: false,
+      responseType: DeleteGLGroupMapResponse,
+      responseStream: false,
+      options: {},
+    },
+    upsertFxRate: {
+      name: "UpsertFxRate",
+      requestType: UpsertFxRateRequest,
+      requestStream: false,
+      responseType: UpsertFxRateResponse,
       responseStream: false,
       options: {},
     },

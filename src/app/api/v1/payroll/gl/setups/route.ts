@@ -1,6 +1,9 @@
 import { NextRequest } from "next/server"
 import { badRequest, payrollProxy } from "../../_lib/proxy"
-import { firstError, GL_MAX_COMPANY_ID, GL_MAX_YYMM, intInRange, maxLen, oneOf, pageParams } from "../../_lib/gl-query"
+import {
+  bBool, bInt, bStr, firstError, GL_DRCR, GL_JOURNAL_TYPES, GL_LINE_KINDS, GL_MAX_COMPANY_ID, GL_MAX_WRITE_YYMM, GL_MAX_YYMM,
+  GL_MIN_YYMM, intInRange, maxLen, oneOf, pageParams, readBody,
+} from "../../_lib/gl-query"
 
 const JOURNAL_TYPES = ["", "GAJI", "THR", "BONUS"] as const
 const LINE_KINDS = ["", "COMPONENT", "EMPLOYEE_BALANCE", "LOAN_PRINCIPAL", "LOAN_INTEREST", "PAYABLE"] as const
@@ -28,6 +31,56 @@ export async function GET(request: NextRequest) {
         yymm: yymm.value,
         limit: page.limit,
         cursor: page.cursor,
+      },
+      m
+    )
+  )
+}
+
+// POST /api/v1/payroll/gl/setups (T135, D-98 (1)). body mirrors CreateGLSetupRequest (camelCase). The key fields are
+// immutable afterwards. Authorization, overlap (CONFLICT) and FINAL-export guards are the backend's; the body is not logged.
+export async function POST(request: NextRequest) {
+  const b = await readBody(request)
+  const companyId = bInt(b, "companyId", 1, GL_MAX_COMPANY_ID)
+  const division = bStr(b, "division", 1, 30)
+  const journalType = bStr(b, "journalType", 1, 5, GL_JOURNAL_TYPES)
+  const glGroup = bStr(b, "glGroup", 1, 50)
+  const costGroup = bStr(b, "costGroup", 0, 15)
+  const componentSysid = bInt(b, "componentSysid", 0, Number.MAX_SAFE_INTEGER)
+  const lineKind = bStr(b, "lineKind", 1, 20, GL_LINE_KINDS)
+  const accountMain = bStr(b, "accountMain", 1, 20)
+  const accountSub = bStr(b, "accountSub", 0, 20)
+  const subFromEmployee = bBool(b, "subFromEmployee")
+  const drcr = bStr(b, "drcr", 1, 1, GL_DRCR)
+  const description = bStr(b, "description", 0, 200)
+  const validFrom = bInt(b, "validFrom", GL_MIN_YYMM, GL_MAX_WRITE_YYMM)
+  const validTo = bInt(b, "validTo", 0, GL_MAX_WRITE_YYMM)
+  const range =
+    validTo.error === null && validFrom.error === null && validTo.value !== 0 && validTo.value < validFrom.value
+      ? "validTo must be 0 (open-ended) or >= validFrom"
+      : null
+  const err = firstError(
+    companyId.error, division.error, journalType.error, glGroup.error, costGroup.error, componentSysid.error, lineKind.error,
+    accountMain.error, accountSub.error, subFromEmployee.error, drcr.error, description.error, validFrom.error, validTo.error, range
+  )
+  if (err) return badRequest(err)
+  return payrollProxy(request, "Failed to create GL setup", (c, m) =>
+    c.createGLSetup(
+      {
+        companyId: companyId.value,
+        division: division.value,
+        journalType: journalType.value,
+        glGroup: glGroup.value,
+        costGroup: costGroup.value,
+        componentSysid: componentSysid.value,
+        lineKind: lineKind.value,
+        accountMain: accountMain.value,
+        accountSub: accountSub.value,
+        subFromEmployee: subFromEmployee.value,
+        drcr: drcr.value,
+        description: description.value,
+        validFrom: validFrom.value,
+        validTo: validTo.value,
       },
       m
     )
