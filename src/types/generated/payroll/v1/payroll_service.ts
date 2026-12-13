@@ -22,6 +22,16 @@ import {
   UpdateComponentResponse,
 } from "./component";
 import {
+  GetDistributionBatchRequest,
+  GetDistributionBatchResponse,
+  ListDistributionBatchesRequest,
+  ListDistributionBatchesResponse,
+  ListDistributionItemsRequest,
+  ListDistributionItemsResponse,
+  PrecheckDistributionRequest,
+  PrecheckDistributionResponse,
+} from "./distribution";
+import {
   ApplyLevelChangeRequest,
   ApplyLevelChangeResponse,
   GetEmployeeComponentsRequest,
@@ -536,6 +546,44 @@ export const PayrollServiceDefinition = {
       requestType: UpsertFxRateRequest,
       requestStream: false,
       responseType: UpsertFxRateResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ---------------------------------------------------------------------------
+     * Distribution read + pre-check (D-99, T138): create/send/resend/cancel stay in the CLI
+     * ---------------------------------------------------------------------------
+     */
+    listDistributionBatches: {
+      name: "ListDistributionBatches",
+      requestType: ListDistributionBatchesRequest,
+      requestStream: false,
+      responseType: ListDistributionBatchesResponse,
+      responseStream: false,
+      options: {},
+    },
+    getDistributionBatch: {
+      name: "GetDistributionBatch",
+      requestType: GetDistributionBatchRequest,
+      requestStream: false,
+      responseType: GetDistributionBatchResponse,
+      responseStream: false,
+      options: {},
+    },
+    listDistributionItems: {
+      name: "ListDistributionItems",
+      requestType: ListDistributionItemsRequest,
+      requestStream: false,
+      responseType: ListDistributionItemsResponse,
+      responseStream: false,
+      options: {},
+    },
+    /** PrecheckDistribution classifies a period like create does, read only. */
+    precheckDistribution: {
+      name: "PrecheckDistribution",
+      requestType: PrecheckDistributionRequest,
+      requestStream: false,
+      responseType: PrecheckDistributionResponse,
       responseStream: false,
       options: {},
     },
