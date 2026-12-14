@@ -19,7 +19,7 @@ export function ReasonDialog({ open, onOpenChange, title, description, label, re
     <FormDialog open={open} onOpenChange={(o) => { if (!o) { setText(""); setTried(false) } onOpenChange(o) }} title={title} description={description}
       isLoading={isLoading} submitText={submitText} onSubmit={() => { setTried(true); if (!required || trimmed) onConfirm(trimmed) }}>
       <div className="space-y-2">
-        <Label htmlFor="reason-text">{label}{required && " (required)"}</Label>
+        <Label htmlFor="reason-text">{label}{required && <span className="text-destructive" aria-hidden="true"> *</span>}</Label>
         <Textarea id="reason-text" value={text} maxLength={2000} aria-required={required} aria-invalid={showError}
           aria-describedby={showError ? "reason-text-error" : undefined} onChange={(e) => setText(e.target.value)} />
         {showError && <p id="reason-text-error" role="alert" className="text-sm text-destructive">{label} is required.</p>}

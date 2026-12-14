@@ -48,7 +48,7 @@ export function RequestEditor({ type, existing, initial, sourceRequestId, onSave
   return (
     <form onSubmit={save} className="space-y-6" noValidate>
       <div className="space-y-1">
-        <Label id="re-customer-label">Customer (required)</Label>
+        <Label id="re-customer-label">Customer <span className="text-destructive" aria-hidden="true">*</span><span className="sr-only">(required)</span></Label>
         <div role="group" aria-labelledby="re-customer-label">
           <CustomerCombobox value={customer} onChange={setCustomer} disabled={pending} />
         </div>
