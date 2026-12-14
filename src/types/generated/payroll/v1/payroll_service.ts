@@ -5,6 +5,7 @@
 // source: payroll/v1/payroll_service.proto
 
 /* eslint-disable */
+import { ListAdditionsRequest, ListAdditionsResponse } from "./addition";
 import {
   CompareAttendanceRequest,
   CompareAttendanceResponse,
@@ -15,6 +16,7 @@ import {
   ListAttSnapshotsRequest,
   ListAttSnapshotsResponse,
 } from "./attendance";
+import { ListAuditLogsRequest, ListAuditLogsResponse } from "./audit";
 import {
   CreateComponentRequest,
   CreateComponentResponse,
@@ -133,6 +135,12 @@ import {
   ReopenPeriodRequest,
   ReopenPeriodResponse,
 } from "./run";
+import {
+  ListSubsidyOverridesRequest,
+  ListSubsidyOverridesResponse,
+  ListSubsidyRulesRequest,
+  ListSubsidyRulesResponse,
+} from "./subsidy";
 
 export const protobufPackage = "payroll.v1";
 
@@ -660,6 +668,43 @@ export const PayrollServiceDefinition = {
       requestType: CompareAttendanceRequest,
       requestStream: false,
       responseType: CompareAttendanceResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ---------------------------------------------------------------------------
+     * Audit log, PPh subsidy rule/override and addition read (D-104, T154): write paths wait for G1
+     * ---------------------------------------------------------------------------
+     */
+    listAuditLogs: {
+      name: "ListAuditLogs",
+      requestType: ListAuditLogsRequest,
+      requestStream: false,
+      responseType: ListAuditLogsResponse,
+      responseStream: false,
+      options: {},
+    },
+    listSubsidyRules: {
+      name: "ListSubsidyRules",
+      requestType: ListSubsidyRulesRequest,
+      requestStream: false,
+      responseType: ListSubsidyRulesResponse,
+      responseStream: false,
+      options: {},
+    },
+    listSubsidyOverrides: {
+      name: "ListSubsidyOverrides",
+      requestType: ListSubsidyOverridesRequest,
+      requestStream: false,
+      responseType: ListSubsidyOverridesResponse,
+      responseStream: false,
+      options: {},
+    },
+    listAdditions: {
+      name: "ListAdditions",
+      requestType: ListAdditionsRequest,
+      requestStream: false,
+      responseType: ListAdditionsResponse,
       responseStream: false,
       options: {},
     },
