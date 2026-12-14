@@ -44,7 +44,6 @@ import {
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -326,13 +325,13 @@ export function MBRecipeFormDialog({ open, onOpenChange, mbHead, onSuccess }: MB
                         <FormItem className="col-span-2 sm:col-span-6 lg:col-span-4">
                           <FormLabel>
                             MB Costing Code <span className="text-destructive">*</span>
+                            {isEditing && (
+                              <span className="text-muted-foreground ml-1 text-xs font-normal">(renames product &amp; spins)</span>
+                            )}
                           </FormLabel>
                           <FormControl>
                             <Input {...field} placeholder="MBH-2024-001 (= MB name)" disabled={isPending} />
                           </FormControl>
-                          {isEditing && (
-                            <FormDescription className="text-xs">Renames the MB product and its spins.</FormDescription>
-                          )}
                           <FormMessage />
                         </FormItem>
                       )}
