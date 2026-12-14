@@ -68,3 +68,5 @@ export { RuleSetComponentsTable, formatRuleParams } from "./ruleset-components-t
 export { AttSnapshotsTable, ATT_ROW_KINDS, formatRowCounts } from "./attendance-snapshots-table"
 export { AttSnapshotRowsTable } from "./attendance-rows-table"
 export { AttCompareSummary, AttCompareTable, ATT_COMPARE_CATEGORIES, COMPARE_ITEM_LIMIT, compareGroupOf } from "./attendance-compare"
+export { AuditLogsTable } from "./audit-table"
+export { AuditBeforeAfter, diffAuditJson, parseAuditJson, prettyAuditJson, type AuditChange, type AuditChangeKind } from "./audit-diff"

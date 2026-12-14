@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { BookOpen, Building2, CalendarClock, CalendarDays, Layers, ListChecks, Mail, Play, Scale, Users } from "lucide-react"
+import { BookOpen, Building2, CalendarClock, CalendarDays, History, Layers, ListChecks, Mail, Play, Scale, Users } from "lucide-react"
 
 import { PageHeader } from "@/components/common/page-header"
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -19,6 +19,7 @@ const LINKS = [
   { href: "/hr/payroll/distribution", title: "Slip distribution", description: "Payslip email batches, progress and items", icon: Mail },
   { href: "/hr/payroll/rule-sets", title: "Rule sets", description: "Rule sets, constants and components (read-only)", icon: Scale },
   { href: "/hr/payroll/attendance", title: "Attendance", description: "Attendance snapshots and the HRIS compare (read-only)", icon: CalendarClock },
+  { href: "/hr/payroll/audit", title: "Audit log", description: "Payroll audit entries with before/after (read-only)", icon: History },
 ] as const
 
 export default function PayrollHubPage() {
