@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { BookOpen, Building2, CalendarClock, CalendarDays, History, Layers, ListChecks, Mail, Percent, Play, Scale, Users } from "lucide-react"
+import { BookOpen, Building2, CalendarClock, CalendarDays, Coins, History, Layers, ListChecks, Mail, Percent, Play, Scale, Users } from "lucide-react"
 
 import { PageHeader } from "@/components/common/page-header"
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -21,6 +21,7 @@ const LINKS = [
   { href: "/hr/payroll/attendance", title: "Attendance", description: "Attendance snapshots and the HRIS compare (read-only)", icon: CalendarClock },
   { href: "/hr/payroll/audit", title: "Audit log", description: "Payroll audit entries with before/after (read-only)", icon: History },
   { href: "/hr/payroll/subsidy", title: "PPh subsidy", description: "PPh subsidy rules and per-period overrides (read-only)", icon: Percent },
+  { href: "/hr/payroll/additions", title: "Additions", description: "Allowances and deductions per period and division (read-only)", icon: Coins },
 ] as const
 
 export default function PayrollHubPage() {
