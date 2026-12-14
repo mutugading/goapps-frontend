@@ -6,6 +6,16 @@
 
 /* eslint-disable */
 import {
+  CompareAttendanceRequest,
+  CompareAttendanceResponse,
+  GetAttSnapshotRequest,
+  GetAttSnapshotResponse,
+  ListAttSnapshotRowsRequest,
+  ListAttSnapshotRowsResponse,
+  ListAttSnapshotsRequest,
+  ListAttSnapshotsResponse,
+} from "./attendance";
+import {
   CreateComponentRequest,
   CreateComponentResponse,
   GetComponentRequest,
@@ -102,6 +112,7 @@ import {
   UpdateEmployeeResponse,
 } from "./master";
 import { ExportReportRequest, ExportReportResponse } from "./report";
+import { GetRuleSetRequest, GetRuleSetResponse, ListRuleSetsRequest, ListRuleSetsResponse } from "./ruleset";
 import {
   ApprovePeriodRequest,
   ApprovePeriodResponse,
@@ -595,6 +606,60 @@ export const PayrollServiceDefinition = {
       requestType: ExportDistributionReportRequest,
       requestStream: false,
       responseType: ExportDistributionReportResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ---------------------------------------------------------------------------
+     * Rule set read + attendance snapshot/compare read (D-103, T147): write paths wait for G1
+     * ---------------------------------------------------------------------------
+     */
+    listRuleSets: {
+      name: "ListRuleSets",
+      requestType: ListRuleSetsRequest,
+      requestStream: false,
+      responseType: ListRuleSetsResponse,
+      responseStream: false,
+      options: {},
+    },
+    getRuleSet: {
+      name: "GetRuleSet",
+      requestType: GetRuleSetRequest,
+      requestStream: false,
+      responseType: GetRuleSetResponse,
+      responseStream: false,
+      options: {},
+    },
+    listAttSnapshots: {
+      name: "ListAttSnapshots",
+      requestType: ListAttSnapshotsRequest,
+      requestStream: false,
+      responseType: ListAttSnapshotsResponse,
+      responseStream: false,
+      options: {},
+    },
+    getAttSnapshot: {
+      name: "GetAttSnapshot",
+      requestType: GetAttSnapshotRequest,
+      requestStream: false,
+      responseType: GetAttSnapshotResponse,
+      responseStream: false,
+      options: {},
+    },
+    listAttSnapshotRows: {
+      name: "ListAttSnapshotRows",
+      requestType: ListAttSnapshotRowsRequest,
+      requestStream: false,
+      responseType: ListAttSnapshotRowsResponse,
+      responseStream: false,
+      options: {},
+    },
+    /** CompareAttendance: staging vs active master vs latest SYNC snapshot (05 section 9), read only. */
+    compareAttendance: {
+      name: "CompareAttendance",
+      requestType: CompareAttendanceRequest,
+      requestStream: false,
+      responseType: CompareAttendanceResponse,
       responseStream: false,
       options: {},
     },
