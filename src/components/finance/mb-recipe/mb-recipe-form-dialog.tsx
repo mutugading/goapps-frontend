@@ -100,7 +100,7 @@ const formSchema = z.object({
   mbhFinalProduct: z.string().min(1, "FG (Final Product) is required").max(200),
   // B3: this is the "Shade Code" the user sees. Column mbh_code — production has
   // 1669 rows in mbh_code and 0 in mbh_shade_code, so mbh_code is the live one.
-  mbhCode: z.string().min(1, "Shade Code is required").max(100),
+  mbhCode: z.string().min(1, "Shade is required").max(100),
   mbhIsBoughtout: z.boolean(),
   mbhDevCode: z.string().min(1, "Dev No is required").max(50),
   // Legacy column, empty across all production rows. Not rendered; round-trips only.
@@ -318,21 +318,21 @@ export function MBRecipeFormDialog({ open, onOpenChange, mbHead, onSuccess }: MB
                   <h3 id="mb-sec-identitas" className="text-muted-foreground text-xs font-semibold uppercase tracking-wide">
                     Identitas
                   </h3>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-2 items-start gap-x-4 gap-y-3 sm:grid-cols-6 lg:grid-cols-12">
                     <FormField
                       control={form.control}
                       name="mbhMbCosting"
                       render={({ field }) => (
-                        <FormItem className="sm:col-span-2 lg:col-span-3">
+                        <FormItem className="col-span-2 sm:col-span-6 lg:col-span-4">
                           <FormLabel>
                             MB Costing Code <span className="text-destructive">*</span>
                           </FormLabel>
                           <FormControl>
-                            <Input {...field} placeholder="MBH-2024-001" disabled={isPending} />
+                            <Input {...field} placeholder="MBH-2024-001 (= MB name)" disabled={isPending} />
                           </FormControl>
-                          <FormDescription>
-                            Also used as MB Name{isEditing ? ". Changing it renames the MB product and its spins." : "."}
-                          </FormDescription>
+                          {isEditing && (
+                            <FormDescription className="text-xs">Renames the MB product and its spins.</FormDescription>
+                          )}
                           <FormMessage />
                         </FormItem>
                       )}
@@ -341,9 +341,9 @@ export function MBRecipeFormDialog({ open, onOpenChange, mbHead, onSuccess }: MB
                       control={form.control}
                       name="mbhOracleSysId"
                       render={({ field }) => (
-                        <FormItem>
+                        <FormItem className="col-span-1 sm:col-span-3 lg:col-span-2">
                           <FormLabel>
-                            Oracle SYS ID <span className="text-muted-foreground text-xs">(optional)</span>
+                            Oracle SYS ID
                           </FormLabel>
                           <FormControl>
                             <Input {...field} maxLength={30} placeholder="Optional" disabled={isEditing || isPending} />
@@ -356,9 +356,9 @@ export function MBRecipeFormDialog({ open, onOpenChange, mbHead, onSuccess }: MB
                       control={form.control}
                       name="mbhOrionItemCode"
                       render={({ field }) => (
-                        <FormItem>
+                        <FormItem className="col-span-1 sm:col-span-3 lg:col-span-2">
                           <FormLabel>
-                            Orion Item Code <span className="text-muted-foreground text-xs">(optional)</span>
+                            Orion Item Code
                           </FormLabel>
                           <FormControl>
                             <Input {...field} maxLength={200} placeholder="Optional" disabled={isPending} />
@@ -371,12 +371,12 @@ export function MBRecipeFormDialog({ open, onOpenChange, mbHead, onSuccess }: MB
                       control={form.control}
                       name="mbhDevCode"
                       render={({ field }) => (
-                        <FormItem>
+                        <FormItem className="col-span-1 sm:col-span-3 lg:col-span-2">
                           <FormLabel>
                             Dev No <span className="text-destructive">*</span>
                           </FormLabel>
                           <FormControl>
-                            <Input {...field} placeholder="Development number" disabled={isPending} />
+                            <Input {...field} placeholder="Dev no" disabled={isPending} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -386,13 +386,13 @@ export function MBRecipeFormDialog({ open, onOpenChange, mbHead, onSuccess }: MB
                       control={form.control}
                       name="mbhVsNumber"
                       render={({ field }) => (
-                        <FormItem>
+                        <FormItem className="col-span-1 sm:col-span-3 lg:col-span-2">
                           <FormLabel>
                             VS Number <span className="text-destructive">*</span>
                           </FormLabel>
                           <FormControl>
                             {/* Free text. No pattern, no auto-uppercase, no trim-to-format. */}
-                            <Input {...field} placeholder="e.g. 71125, VS-78545, NA" disabled={isPending} />
+                            <Input {...field} placeholder="71125 / NA" disabled={isPending} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -406,7 +406,7 @@ export function MBRecipeFormDialog({ open, onOpenChange, mbHead, onSuccess }: MB
                   <h3 id="mb-sec-spesifikasi" className="text-muted-foreground text-xs font-semibold uppercase tracking-wide">
                     Spesifikasi
                   </h3>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-2 items-start gap-x-4 gap-y-3 sm:grid-cols-6 lg:grid-cols-12">
                     {/*
                       R10: "Shade Code" (mbhCode) + "Shade Name" (mbhShadeName) are set
                       together from ONE combobox against the master shade (see
@@ -416,7 +416,7 @@ export function MBRecipeFormDialog({ open, onOpenChange, mbHead, onSuccess }: MB
                       control={form.control}
                       name="mbhCode"
                       render={({ field }) => (
-                        <FormItem className="sm:col-span-2 lg:col-span-3">
+                        <FormItem className="col-span-2 sm:col-span-6">
                           <FormLabel>
                             Shade <span className="text-destructive">*</span>
                           </FormLabel>
@@ -437,26 +437,15 @@ export function MBRecipeFormDialog({ open, onOpenChange, mbHead, onSuccess }: MB
                               disabled={isPending}
                             />
                           </FormControl>
-                          <FormDescription>Pick from the shade master or enter a new one (saved to master on save).</FormDescription>
                           <FormMessage />
                         </FormItem>
-                      )}
-                    />
-                    {/* mbhShadeName has no control of its own; keep its error reachable. */}
-                    <FormField
-                      control={form.control}
-                      name="mbhShadeName"
-                      render={() => (
-                        <div className="-mt-2 sm:col-span-2 lg:col-span-3">
-                          <FormMessage />
-                        </div>
                       )}
                     />
                     <FormField
                       control={form.control}
                       name="mbhNoOfProcess"
                       render={({ field }) => (
-                        <FormItem>
+                        <FormItem className="col-span-1 sm:col-span-3">
                           <FormLabel>
                             Number of Process <span className="text-destructive">*</span>
                           </FormLabel>
@@ -473,40 +462,9 @@ export function MBRecipeFormDialog({ open, onOpenChange, mbHead, onSuccess }: MB
                     />
                     <FormField
                       control={form.control}
-                      name="mbhDenier"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>
-                            Denier <span className="text-destructive">*</span>
-                          </FormLabel>
-                          <FormControl>
-                            {/* Fractional: step="any" avoids blocking legacy values with many decimals. */}
-                            <Input {...field} type="number" step="any" min="0" disabled={isPending} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="mbhFilament"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>
-                            Filaments <span className="text-destructive">*</span>
-                          </FormLabel>
-                          <FormControl>
-                            <Input {...field} type="number" step="1" min="1" disabled={isPending} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
                       name="mbhCrossSection"
                       render={({ field }) => (
-                        <FormItem>
+                        <FormItem className="col-span-1 sm:col-span-3">
                           <FormLabel>
                             Cross Section <span className="text-destructive">*</span>
                           </FormLabel>
@@ -523,16 +481,46 @@ export function MBRecipeFormDialog({ open, onOpenChange, mbHead, onSuccess }: MB
                     />
                     <FormField
                       control={form.control}
+                      name="mbhDenier"
+                      render={({ field }) => (
+                        <FormItem className="col-span-1 sm:col-span-2 lg:col-span-4">
+                          <FormLabel>
+                            Denier <span className="text-destructive">*</span>
+                          </FormLabel>
+                          <FormControl>
+                            {/* Fractional: step="any" avoids blocking legacy values with many decimals. */}
+                            <Input {...field} type="number" step="any" min="0" disabled={isPending} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="mbhFilament"
+                      render={({ field }) => (
+                        <FormItem className="col-span-1 sm:col-span-2 lg:col-span-4">
+                          <FormLabel>
+                            Filaments <span className="text-destructive">*</span>
+                          </FormLabel>
+                          <FormControl>
+                            <Input {...field} type="number" step="1" min="1" disabled={isPending} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
                       name="mbhLdrPrsn"
                       render={({ field }) => (
-                        <FormItem>
+                        <FormItem className="col-span-1 sm:col-span-2 lg:col-span-4">
                           <FormLabel>
                             LDR % <span className="text-destructive">*</span>
                           </FormLabel>
                           <FormControl>
                             <Input {...field} type="number" step="0.000001" min="0" disabled={isPending} />
                           </FormControl>
-                          <FormDescription>LDR awal sebelum masuk mesin spinning.</FormDescription>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -551,12 +539,12 @@ export function MBRecipeFormDialog({ open, onOpenChange, mbHead, onSuccess }: MB
                   <h3 id="mb-sec-status" className="text-muted-foreground text-xs font-semibold uppercase tracking-wide">
                     Status
                   </h3>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-2 items-start gap-x-4 gap-y-3 sm:grid-cols-6 lg:grid-cols-12">
                     <FormField
                       control={form.control}
                       name="mbhStatus"
                       render={({ field }) => (
-                        <FormItem>
+                        <FormItem className="col-span-1 sm:col-span-3">
                           <FormLabel>
                             Status <span className="text-destructive">*</span>
                           </FormLabel>
@@ -571,7 +559,7 @@ export function MBRecipeFormDialog({ open, onOpenChange, mbHead, onSuccess }: MB
                       control={form.control}
                       name="mbhFinalProduct"
                       render={({ field }) => (
-                        <FormItem className="sm:col-span-2">
+                        <FormItem className="col-span-2 sm:col-span-6">
                           <FormLabel>
                             FG (Final Product) <span className="text-destructive">*</span>
                           </FormLabel>
@@ -590,18 +578,18 @@ export function MBRecipeFormDialog({ open, onOpenChange, mbHead, onSuccess }: MB
                       control={form.control}
                       name="mbhIsBoughtout"
                       render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                          <div className="space-y-0.5">
-                            <FormLabel>Bought-out</FormLabel>
-                            <FormDescription>Immutable after creation.</FormDescription>
-                          </div>
-                          <FormControl>
-                            <Switch
+                        <FormItem className="col-span-1 sm:col-span-3">
+                          <FormLabel>Bought-out</FormLabel>
+                          <div className="border-input flex h-9 items-center justify-between rounded-md border px-3" title="Immutable after creation.">
+                            <span className="text-muted-foreground text-xs">Locked after create</span>
+                            <FormControl>
+                              <Switch
                               checked={field.value}
                               onCheckedChange={field.onChange}
                               disabled={isEditing || isPending}
                             />
-                          </FormControl>
+                            </FormControl>
+                          </div>
                         </FormItem>
                       )}
                     />
@@ -610,15 +598,15 @@ export function MBRecipeFormDialog({ open, onOpenChange, mbHead, onSuccess }: MB
                         control={form.control}
                         name="mbhIsActive"
                         render={({ field }) => (
-                          <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                            <div className="space-y-0.5">
-                              <FormLabel>Active</FormLabel>
-                              <FormDescription>Inactive recipes are excluded from costing.</FormDescription>
-                            </div>
+                          <FormItem className="col-span-1 sm:col-span-3">
+                          <FormLabel>Active</FormLabel>
+                          <div className="border-input flex h-9 items-center justify-between rounded-md border px-3" title="Inactive recipes are excluded from costing.">
+                            <span className="text-muted-foreground text-xs">Used in costing</span>
                             <FormControl>
                               <Switch checked={field.value} onCheckedChange={field.onChange} disabled={isPending} />
                             </FormControl>
-                          </FormItem>
+                          </div>
+                        </FormItem>
                         )}
                       />
                     )}
