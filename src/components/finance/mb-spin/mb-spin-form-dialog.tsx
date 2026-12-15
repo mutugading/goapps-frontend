@@ -598,7 +598,7 @@ export function MBSpinFormDialog({ open, onOpenChange, mbSpin, headId, onSuccess
                       <Input {...field} placeholder="Optional" readOnly disabled />
                     </FormControl>
                     <FormDescription className="mt-auto">
-                      Copied from the MB recipe. Link the FG (POY) with Edit FG on the spin page.
+                      Copied from the MB recipe. Link the FG (POY) with Link/Change FG on the spin page.
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
