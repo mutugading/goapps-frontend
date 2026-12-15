@@ -175,9 +175,8 @@ export default function MbSpinDetailClient({ id }: Props) {
           <Field label="Denier" value={mbSpin.mbsDenier != null ? String(mbSpin.mbsDenier) : "—"} mono />
           <Field label="Filament" value={mbSpin.mbsFilament != null ? String(mbSpin.mbsFilament) : "—"} mono />
           <Field label="VS Number" value={mbSpin.mbsVsNumber || "—"} />
-          <Field label="Final Product" value={mbSpin.mbsFinalProduct || "—"} />
           <Field
-            label="FG (POY)"
+            label="FG (POY) — Product Master"
             value={
               <span className="flex flex-wrap items-center gap-2">
                 <span>
@@ -200,6 +199,7 @@ export default function MbSpinDetailClient({ id }: Props) {
               </span>
             }
           />
+          <Field label="FG from Recipe" value={mbSpin.mbsFinalProduct || "—"} />
           <Field label="FG Item Code" value={mbSpin.fgItemCode || "—"} mono />
           <Field label="FG Link Source" value={mbSpin.fgLinkSource || "—"} />
           <Field
