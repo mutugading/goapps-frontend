@@ -11,7 +11,8 @@
   [data-slot="sidebar-container"], [data-slot="sidebar-gap"], [data-slot="sidebar-inset"] > header, [data-slot="sidebar-inset"] footer,
   .tqm-no-print { display: none !important; }
   body:has(.tqm-print-sheet) * { visibility: hidden; }
-  .tqm-print-sheet, .tqm-print-sheet * { visibility: visible; }
+  /* :has() carries its argument's specificity, so match the hiding rule's (0,2,1)+ to win. */
+  body:has(.tqm-print-sheet) .tqm-print-sheet, body:has(.tqm-print-sheet) .tqm-print-sheet * { visibility: visible; }
   .tqm-print-sheet { position: absolute; left: 0; top: 0; width: 100%; max-width: none; padding: 0; }
   tr { break-inside: avoid; }
 }
