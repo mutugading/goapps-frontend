@@ -21,7 +21,7 @@ import type { ListTqmSampleRequestsParams } from "@/types/finance/tqm-sample-req
 
 const BASE = "/api/v1/finance/tqm-sample/requests"
 // Writes are not idempotent (create/duplicate insert, submit takes a number): never auto-retry a 5xx.
-const NO_RETRY = { retries: 0 }
+export const NO_RETRY = { retries: 0 }
 export const tqmRequestKeys = {
   all: ["finance", "tqm-sample-request"] as const,
   list: (p: ListTqmSampleRequestsParams) => ["finance", "tqm-sample-request", "list", p] as const,
@@ -74,7 +74,7 @@ function useInvalidate() {
   return () => qc.invalidateQueries({ queryKey: tqmRequestKeys.all })
 }
 
-function onFail(e: unknown, reload: () => void) {
+export function onFail(e: unknown, reload: () => void) {
   if (e instanceof ApiError && e.statusCode === 412) {
     toast.error("Request changed - reload")
     reload()

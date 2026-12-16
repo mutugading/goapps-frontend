@@ -47,7 +47,7 @@ describe("shipment normalizer", () => {
 
 describe("despatch validation", () => {
   const ok: DespatchForm = {
-    subject: "S", courier: "JNE", currencyCode: "IDR", grossWeightKg: "0.000001", ratePerKg: "0",
+    courier: "JNE", currencyCode: "IDR", grossWeightKg: "0.000001", ratePerKg: "0",
     packageCount: "2", despatchDate: "2026-12-16", shipAddress: "Jl. A", dimensions: "",
   }
   it("accepts a valid form (tiny weight, zero rate)", () => expect(validateDespatch(ok)).toEqual({}))
@@ -60,7 +60,6 @@ describe("despatch validation", () => {
     expect(validateDespatch({ ...ok, packageCount: "1.5" }).packageCount).toBeTruthy()
     expect(validateDespatch({ ...ok, despatchDate: "2026-02-30" }).despatchDate).toBeTruthy()
     expect(validateDespatch({ ...ok, courier: "" }).courier).toBeTruthy()
-    expect(validateDespatch({ ...ok, subject: "" }).subject).toBeTruthy()
     expect(validateDespatch({ ...ok, shipAddress: " " }).shipAddress).toBeTruthy()
   })
   it("isPositiveDecimal works on strings only", () => {

@@ -27,8 +27,8 @@ export const DEFAULT_CURRENCY = "IDR"
 /** Strictly valid decimal string with at least one non-zero digit (string checks only). */
 export const isPositiveDecimal = (v: string) => v !== "" && isDecimalString(v) && /[1-9]/.test(v)
 
+/** Subject (lookup SEND_SUBJECT) is chosen when the shipment is created; the despatch RPC has no subject field. */
 export interface DespatchForm {
-  subject: string
   courier: string
   currencyCode: string
   grossWeightKg: string
@@ -49,7 +49,6 @@ const isRealDate = (v: string) => {
 /** Field -> message (Indonesian). Empty object = valid. The backend stays authoritative. */
 export function validateDespatch(f: DespatchForm): Partial<Record<keyof DespatchForm, string>> {
   const e: Partial<Record<keyof DespatchForm, string>> = {}
-  if (!f.subject.trim()) e.subject = "Subject wajib diisi"
   if (!f.courier.trim()) e.courier = "Kurir wajib diisi"
   if (!f.currencyCode.trim()) e.currencyCode = "Mata uang wajib diisi"
   if (!isPositiveDecimal(f.grossWeightKg)) e.grossWeightKg = "Berat harus lebih dari 0 (maks 12 digit, 6 desimal)"
