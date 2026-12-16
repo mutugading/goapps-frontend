@@ -11,7 +11,7 @@ export default function RequestPrintPage() {
   const { data: req, isLoading, isError, error } = useTqmSampleRequest(id)
   const c = req?.color
   return (
-    <PrintShell title="Sample Development Format" loading={isLoading} error={isError || !c ? errMsg(error, "Request COLOR tidak ditemukan") : undefined}>
+    <PrintShell title="Sample Development Format" docName={req ? `Sample Development ${req.requestNo || `#${req.requestId}`}` : undefined} loading={isLoading} error={isError || !c ? errMsg(error, "Request COLOR tidak ditemukan") : undefined}>
       {req && c && (
         <>
           <KV rows={[

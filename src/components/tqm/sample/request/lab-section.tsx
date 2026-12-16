@@ -52,10 +52,10 @@ export function LabSection({ request, onSampleCreated }: { request: TqmSampleReq
                 <span className="text-xs text-muted-foreground">{trialStatusLabel(t.status)}</span>
                 {/* supplier.is_active is not loaded on a trial: show name + internal/external only */}
                 <span className="text-sm">{t.supplier?.name ?? "-"}{t.supplier ? (t.supplier.isInternal ? " (internal)" : " (eksternal)") : ""}</span>
+                {t.receiptNo && <span className="font-mono text-xs text-muted-foreground">Terima: {t.receiptNo}</span>}
                 <Button asChild size="sm" variant="outline" className="ml-auto">
                   <a href={`/tqm/sample/print/lab-trial/${request.requestId}?trial=${t.trialId}`} target="_blank" rel="noreferrer">Cetak surat</a>
                 </Button>
-                {t.receiptNo &&<span className="font-mono text-xs text-muted-foreground">Terima: {t.receiptNo}</span>}
               </div>
               <dl className="grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
                 <Info label="Ref" value={[t.refName, t.refCode].filter(Boolean).join(" / ")} />

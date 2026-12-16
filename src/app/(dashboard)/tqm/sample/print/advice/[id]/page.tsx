@@ -12,7 +12,7 @@ export default function AdvicePrintPage() {
   const { data: req, isLoading, isError, error } = useTqmSampleRequest(id)
   const a = req?.advice
   return (
-    <PrintShell title="Sample Advice" loading={isLoading} error={isError || !a ? errMsg(error, "Sample advice tidak ditemukan") : undefined}>
+    <PrintShell title="Sample Advice" docName={req ? `Sample Advice ${req.requestNo || `#${req.requestId}`}` : undefined} loading={isLoading} error={isError || !a ? errMsg(error, "Sample advice tidak ditemukan") : undefined}>
       {req && a && (
         <>
           <KV rows={[
@@ -26,7 +26,7 @@ export default function AdvicePrintPage() {
               {a.items.map((it) => (
                 <tr key={it.itemId}>
                   <td>{it.lineNo}</td><td>{it.productName}</td><td>{[it.denier, it.filament].filter(Boolean).join("/")}</td>
-                  <td>{it.qty} {it.qtyUom}</td><td>{it.price}</td><td>{it.hsCode}</td><td>{it.netWeightKg}</td>
+                  <td>{it.qty} {it.qtyUom}</td><td>{groupThousands(it.price)}</td><td>{it.hsCode}</td><td>{it.netWeightKg}</td>
                   <td>{[it.shadeCode, it.shadeName].filter(Boolean).join(" ")}</td>
                 </tr>
               ))}
@@ -43,7 +43,8 @@ export default function AdvicePrintPage() {
           </table>
           <h2>Total</h2>
           <KV rows={[
-            ["Insurance", a.insuranceCost], ["Domestic cost", a.domesticCost], ["Est. selling price", a.estimatedSellingPrice],
+            ["Insurance", groupThousands(a.insuranceCost)], ["Domestic cost", groupThousands(a.domesticCost)],
+            ["Est. selling price", groupThousands(a.estimatedSellingPrice)],
             ["Total invoice", `${a.currencyCode} ${groupThousands(a.totalInvoice)}`], ["Remarks", a.remarks],
           ]} />
         </>

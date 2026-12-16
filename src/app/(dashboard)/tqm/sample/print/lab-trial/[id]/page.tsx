@@ -18,12 +18,12 @@ function LabTrialPrint() {
   const list = data ?? []
   const t = trialId ? list.find((x) => x.trialId === trialId) : list.reduce<(typeof list)[number] | undefined>((a, b) => (!a || b.trialId > a.trialId ? b : a), undefined)
   return (
-    <PrintShell title="Surat Trial ke Supplier" loading={isLoading} error={isError || !t ? errMsg(error, "Trial tidak ditemukan") : undefined}>
+    <PrintShell title="Surat Trial ke Supplier" docName={t ? `Surat Trial ${t.trialNo || `#${t.trialId}`}` : undefined} loading={isLoading} error={isError || !t ? errMsg(error, "Trial tidak ditemukan") : undefined}>
       {t && (
         <KV rows={[
           ["No trial", t.trialNo], ["No request", t.requestNo], ["Supplier", t.supplier?.name], ["Ref", [t.refName, t.refCode].filter(Boolean).join(" / ")],
           ["Matching product", t.matchingProduct], ["POY (kg)", t.poyKg], ["Qty bobbin", t.qtyBobbin ? String(t.qtyBobbin) : ""],
-          ["Tanggal kirim", t.sentAt], ["Catatan", t.note],
+          ["Tanggal kirim", t.sentAt ? new Date(t.sentAt).toLocaleDateString() : ""], ["Catatan", t.note],
         ]} />
       )}
     </PrintShell>

@@ -1,6 +1,6 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useEffect, type ReactNode } from "react"
 import { Loader2, Printer } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -10,7 +10,16 @@ import "./print.css"
 export const groupThousands = (s: string) => s.replace(/^(-?\d+)/, (m) => m.replace(/\B(?=(\d{3})+(?!\d))/g, ","))
 
 /** A4 sheet + a print button (window.print() runs on click only). Chrome is hidden by print.css. */
-export function PrintShell({ title, loading, error, children }: { title: string; loading?: boolean; error?: string; children?: ReactNode }) {
+export function PrintShell({ title, docName, loading, error, children }: { title: string; /** Browser tab/PDF filename, e.g. "Label MGT-PD-002-2026". */ docName?: string; loading?: boolean; error?: string; children?: ReactNode }) {
+  // The browser uses document.title as the default PDF filename ("/" is not filename-safe).
+  const ready = !loading && !error
+  useEffect(() => {
+    if (!ready || !docName) return
+    const prev = document.title
+    document.title = docName.replace(/\//g, "-")
+    return () => { document.title = prev }
+  }, [ready, docName])
+
   if (loading) return <div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>
   if (error) return <p role="alert" className="text-sm text-destructive">{error}</p>
   return (

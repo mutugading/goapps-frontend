@@ -15,7 +15,7 @@ export default function LabelPrintPage() {
   const req = rq.data
   const failed = rq.isError || sh.isError || (!rq.isLoading && !sh.isLoading && (!req || !s))
   return (
-    <PrintShell title="Label Pengiriman" loading={rq.isLoading || sh.isLoading}
+    <PrintShell title="Label Pengiriman" docName={req ? `Label ${req.requestNo || `#${req.requestId}`}` : undefined} loading={rq.isLoading || sh.isLoading}
       error={failed ? errMsg(rq.error ?? sh.error, "Pengiriman belum dibuat") : undefined}>
       {req && s && (
         <KV rows={[
