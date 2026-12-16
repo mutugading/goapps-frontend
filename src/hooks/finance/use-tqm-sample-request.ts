@@ -76,7 +76,7 @@ function useInvalidate() {
 
 export function onFail(e: unknown, reload: () => void) {
   if (e instanceof ApiError && e.statusCode === 412) {
-    toast.error("Request changed - reload")
+    toast.error(e.message || "Request changed - reload")
     reload()
     return
   }

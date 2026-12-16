@@ -50,7 +50,7 @@ export function ShipmentSection({ request }: { request: TqmSampleRequest }) {
   const submitShip = () =>
     create.mutate(
       {
-        requestId: request.requestId, subject, notes: notes.trim(), expectedStatus: request.status,
+        requestId: request.requestId, subject, notes: notes.trim(), expectedStatus: request.status, recipientUserId: request.requester,
         variantIds: type === "COLOR" ? okVariants.map((v) => v.variantId) : [],
         adviceItemIds: type === "SAMPLE" ? adviceItems.map((i) => i.itemId) : [],
       },
@@ -96,6 +96,7 @@ export function ShipmentSection({ request }: { request: TqmSampleRequest }) {
         description={type === "COLOR" ? `${itemCount} varian OK dari trial terakhir akan dikirim.` : `${itemCount} item advice akan dikirim.`}
         onSubmit={() => { if (itemCount > 0) submitShip() }}>
         <div className="space-y-3">
+          <p className="text-sm">Penerima: {request.requesterName || "-"}</p>
           <LookupSelect id="ship-subject" label="Subject" category="SEND_SUBJECT" value={subject} onChange={setSubject} />
           <div className="space-y-1">
             <Label htmlFor="ship-notes">Catatan</Label>

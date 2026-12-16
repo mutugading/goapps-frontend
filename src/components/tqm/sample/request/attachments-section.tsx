@@ -81,7 +81,7 @@ export function AttachmentsSection({ request }: { request: TqmSampleRequest }) {
               <div className="text-xs text-muted-foreground">{label(a.variantId)} · {fmtSize(a.sizeBytes)}</div>
             </div>
             <div className="flex gap-1">
-              <Button size="icon" variant="ghost" aria-label={`Unduh ${a.filename}`} disabled={download.isPending} onClick={() => download.mutate(a.attachmentId)}><Download className="h-4 w-4" /></Button>
+              <Button size="icon" variant="ghost" aria-label={`Unduh ${a.filename}`} disabled={download.isPending} onClick={() => void download.download(a.attachmentId)}><Download className="h-4 w-4" /></Button>
               {canDeleteAttachment(a, me) && (
                 <Button size="icon" variant="ghost" aria-label={`Hapus ${a.filename}`} onClick={() => setDeleting(a)}><Trash2 className="h-4 w-4" /></Button>
               )}

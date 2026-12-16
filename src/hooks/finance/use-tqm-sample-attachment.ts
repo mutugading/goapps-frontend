@@ -2,6 +2,7 @@
 
 // TQM sample attachment hooks. Upload sends base64 (`fileContent`) as JSON through the BFF; download opens a presigned URL (5 min).
 
+import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
@@ -62,11 +63,34 @@ export function useDeleteAttachment() {
   })
 }
 
+/**
+ * Opens a blank tab synchronously (inside the click handler, so popup blockers allow it), then points it at the
+ * presigned URL once fetched; on error the tab is closed. Call it directly from an onClick.
+ */
+export async function openDownloadTab(getUrl: () => Promise<string>): Promise<void> {
+  const w = window.open("about:blank", "_blank")
+  if (w) w.opener = null
+  try {
+    const url = await getUrl()
+    if (w) w.location.replace(url)
+    else window.location.assign(url) // popup fully blocked: fall back to the current tab
+  } catch (e) {
+    w?.close()
+    toast.error(e instanceof Error ? e.message : "Gagal mengunduh")
+  }
+}
+
 export function useDownloadAttachment() {
-  return useMutation({
-    mutationFn: async (attachmentId: number) =>
-      GetTqmSampleAttachmentDownloadURLResponse.fromJSON(await apiClient.get<unknown>(`${BASE}/${attachmentId}/download`)).url,
-    onSuccess: (url) => { window.open(url, "_blank", "noopener,noreferrer") },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Gagal mengunduh"),
-  })
+  const [isPending, setPending] = useState(false)
+  const download = async (attachmentId: number) => {
+    setPending(true)
+    try {
+      await openDownloadTab(async () =>
+        GetTqmSampleAttachmentDownloadURLResponse.fromJSON(await apiClient.get<unknown>(`${BASE}/${attachmentId}/download`)).url
+      )
+    } finally {
+      setPending(false)
+    }
+  }
+  return { download, isPending }
 }

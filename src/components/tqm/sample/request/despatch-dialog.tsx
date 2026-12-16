@@ -33,7 +33,8 @@ function DespatchDialogBody({ shipment, defaultAddress = "", open, onOpenChange 
   const [f, setF] = useState<DespatchForm>(() => initial(shipment, defaultAddress))
   const [tried, setTried] = useState(false)
 
-  const errors = validateDespatch(f)
+  const isColor = !!shipment.shipmentNo // SAMPLE shipments have no number
+  const errors = validateDespatch(f, isColor)
   const set = (k: keyof DespatchForm) => (v: string) => setF((s) => ({ ...s, [k]: v }))
   const err = (k: keyof DespatchForm) => tried && errors[k] ? <p role="alert" className="text-sm text-destructive">{errors[k]}</p> : null
   const submit = () => {
@@ -86,9 +87,10 @@ function DespatchDialogBody({ shipment, defaultAddress = "", open, onOpenChange 
           <Input id="dsp-dim" value={f.dimensions} maxLength={200} onChange={(e) => set("dimensions")(e.target.value)} />
         </div>
         <div className="space-y-1 sm:col-span-2">
-          <Label htmlFor="dsp-address">Alamat kirim</Label>
-          <Textarea id="dsp-address" value={f.shipAddress} maxLength={1000} aria-describedby="dsp-address-hint" onChange={(e) => set("shipAddress")(e.target.value)} />
-          <p id="dsp-address-hint" className="text-xs text-muted-foreground">Kosong = alamat advice (SAMPLE) atau alamat pengiriman yang sudah ada.</p>
+          <Label htmlFor="dsp-address">{isColor ? "Alamat kirim *" : "Alamat kirim"}</Label>
+          <Textarea id="dsp-address" value={f.shipAddress} maxLength={1000} aria-describedby="dsp-address-hint" aria-invalid={tried && !!errors.shipAddress} onChange={(e) => set("shipAddress")(e.target.value)} />
+          <p id="dsp-address-hint" className="text-xs text-muted-foreground">Wajib untuk COLOR. SAMPLE: kosong = alamat advice.</p>
+          {err("shipAddress")}
         </div>
       </div>
     </FormDialog>

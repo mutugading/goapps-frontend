@@ -23,7 +23,14 @@ const RESULT_PREFIX = "TQM_SAMPLE_LAB_RESULT_"
 
 /** Enum -> short code, e.g. "ACCEPTED". */
 export const trialStatusCode = (s: TqmSampleLabTrialStatus): string => (TqmSampleLabTrialStatus[s] ?? "").replace(TRIAL_PREFIX, "")
-export const resultCode = (r: TqmSampleLabResult): string => (TqmSampleLabResult[r] ?? "").replace(RESULT_PREFIX, "")
+/** "" when unset (UNSPECIFIED / unknown), so "no result" is always the empty string. */
+export const resultCode = (r: TqmSampleLabResult): string => {
+  const c = (TqmSampleLabResult[r] ?? "").replace(RESULT_PREFIX, "")
+  return c === "UNSPECIFIED" ? "" : c
+}
+/** A trial can be completed when it has variants and every one has a result. */
+export const isTrialCompletable = (t: { variants: { result: TqmSampleLabResult }[] }) =>
+  t.variants.length > 0 && t.variants.every((v) => resultCode(v.result) !== "")
 
 const TRIAL_LABEL: Record<string, string> = { SENT: "Dikirim", ACCEPTED: "Diterima", DONE: "Selesai", CANCELLED: "Dibatalkan" }
 export const trialStatusLabel = (s: TqmSampleLabTrialStatus) => TRIAL_LABEL[trialStatusCode(s)] ?? "-"

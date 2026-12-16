@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  isInternalTrial, normalizeTrial, resultCode, trialStatusCode, validateLabVariants,
+  isInternalTrial, isTrialCompletable, normalizeTrial, resultCode, trialStatusCode, validateLabVariants,
 } from "@/types/finance/tqm-sample-lab"
 import {
   isPositiveDecimal, normalizeShipment, shipmentStatusCode, validateAttachmentFile, validateDespatch, type DespatchForm,
@@ -18,6 +18,13 @@ describe("lab normalizer", () => {
     expect(trialStatusCode(t.status)).toBe("ACCEPTED")
     expect(resultCode(t.variants[0].result)).toBe("OK")
     expect(isInternalTrial(t)).toBe(true)
+  })
+  it("an UNSPECIFIED result is no result; a trial with one is not completable", () => {
+    const t = normalizeTrial({ variants: [{ result: "TQM_SAMPLE_LAB_RESULT_OK" }, { result: "TQM_SAMPLE_LAB_RESULT_UNSPECIFIED" }] })
+    expect(resultCode(t.variants[1].result)).toBe("")
+    expect(isTrialCompletable(t)).toBe(false)
+    expect(isTrialCompletable(normalizeTrial({ variants: [{ result: "TQM_SAMPLE_LAB_RESULT_NOT_OK" }] }))).toBe(true)
+    expect(isTrialCompletable(normalizeTrial({}))).toBe(false)
   })
   it("missing supplier is not internal", () => {
     expect(isInternalTrial(normalizeTrial({}))).toBe(false)
@@ -61,9 +68,14 @@ describe("despatch validation", () => {
     expect(validateDespatch({ ...ok, despatchDate: "2026-02-30" }).despatchDate).toBeTruthy()
     expect(validateDespatch({ ...ok, courier: "" }).courier).toBeTruthy()
   })
-  it("accepts an empty address (backend defaults it: advice address for SAMPLE)", () => {
+  it("SAMPLE: address optional (backend falls back to the advice address)", () => {
     expect(validateDespatch({ ...ok, shipAddress: "" })).toEqual({})
-    expect(validateDespatch({ ...ok, shipAddress: " " })).toEqual({})
+    expect(validateDespatch({ ...ok, shipAddress: " " }, false)).toEqual({})
+  })
+  it("COLOR: address required, blank rejected", () => {
+    expect(validateDespatch({ ...ok, shipAddress: "" }, true).shipAddress).toBeTruthy()
+    expect(validateDespatch({ ...ok, shipAddress: "  " }, true).shipAddress).toBeTruthy()
+    expect(validateDespatch(ok, true)).toEqual({})
   })
   it("isPositiveDecimal works on strings only", () => {
     expect(isPositiveDecimal("0.000001")).toBe(true)

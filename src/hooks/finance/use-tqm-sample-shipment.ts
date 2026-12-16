@@ -62,17 +62,19 @@ export interface CreateShipmentInput {
   subject: string
   notes: string
   expectedStatus: TqmSampleRequestStatus
+  /** Requester user id (IAM user picker is not available to TQM roles). */
+  recipientUserId: string
   /** COLOR: OK variants of the latest DONE trial. SAMPLE: leave both empty (the backend takes the advice items) or list advice item ids. */
   variantIds: number[]
   adviceItemIds: number[]
 }
 
-/** One shipment per request: a second create returns 409. recipientUserId is left empty (the backend fills recipient_name). */
+/** One shipment per request: a second create returns 409. recipientUserId = the request's requester (backend resolves recipient_name from it). */
 export function useCreateShipment() {
   const invalidate = useInvalidate()
   return useMutation({
     mutationFn: async (d: CreateShipmentInput) =>
-      CreateTqmSampleShipmentResponse.fromJSON(await apiClient.post<unknown>(BASE, { ...d, recipientUserId: "" }, NO_RETRY)).data as TqmSampleShipment,
+      CreateTqmSampleShipmentResponse.fromJSON(await apiClient.post<unknown>(BASE, d, NO_RETRY)).data as TqmSampleShipment,
     onSuccess: () => { toast.success("Pengiriman dibuat, siap dikirim"); invalidate() },
     onError: (e) => {
       if (e instanceof ApiError && e.statusCode === 409) { toast.error("Pengiriman sudah ada untuk request ini"); invalidate(); return }

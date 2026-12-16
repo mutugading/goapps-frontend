@@ -47,7 +47,7 @@ const isRealDate = (v: string) => {
 }
 
 /** Field -> message (Indonesian). Empty object = valid. The backend stays authoritative. */
-export function validateDespatch(f: DespatchForm): Partial<Record<keyof DespatchForm, string>> {
+export function validateDespatch(f: DespatchForm, isColorShipment = false):Partial<Record<keyof DespatchForm, string>> {
   const e: Partial<Record<keyof DespatchForm, string>> = {}
   if (!f.courier.trim()) e.courier = "Kurir wajib diisi"
   if (!f.currencyCode.trim()) e.currencyCode = "Mata uang wajib diisi"
@@ -55,7 +55,8 @@ export function validateDespatch(f: DespatchForm): Partial<Record<keyof Despatch
   if (f.ratePerKg === "" || !isDecimalString(f.ratePerKg)) e.ratePerKg = "Tarif minimal 0 (maks 12 digit, 6 desimal)"
   if (!/^[1-9][0-9]{0,8}$/.test(f.packageCount)) e.packageCount = "Jumlah paket harus bilangan bulat lebih dari 0"
   if (!isRealDate(f.despatchDate)) e.despatchDate = "Tanggal tidak valid"
-  // shipAddress is optional: the backend keeps the shipment's address, and for SAMPLE falls back to the advice address.
+  // COLOR (has a shipmentNo) has nothing to fall back on; SAMPLE falls back to the advice address (backend 400s if that is blank too).
+  if (isColorShipment && !f.shipAddress.trim()) e.shipAddress = "Alamat kirim wajib diisi untuk COLOR"
   return e
 }
 

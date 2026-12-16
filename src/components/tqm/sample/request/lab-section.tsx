@@ -10,7 +10,7 @@ import { useCreateSampleFromColor, useTqmSampleLabTrialsByRequest, useTrialActio
 import { availableActions, canMakeSampleFromColor, trialActions } from "@/lib/tqm/request-actions"
 import { usePermission } from "@/lib/hooks/use-permission"
 import { useAuth } from "@/providers/auth-provider"
-import { isInternalTrial, resultCode, resultLabel, trialStatusCode, trialStatusLabel, type TqmSampleLabTrial } from "@/types/finance/tqm-sample-lab"
+import { isInternalTrial, isTrialCompletable, resultCode, resultLabel, trialStatusCode, trialStatusLabel, type TqmSampleLabTrial } from "@/types/finance/tqm-sample-lab"
 import { statusCode, typeCode, type TqmSampleRequest } from "@/types/finance/tqm-sample-request"
 import { LabResultsEditor } from "./lab-results-editor"
 import { ReasonDialog } from "./reason-dialog"
@@ -43,7 +43,7 @@ export function LabSection({ request, onSampleCreated }: { request: TqmSampleReq
         {list.map((t) => {
           const code = trialStatusCode(t.status)
           const acts = trialActions({ status: code, internal: isInternalTrial(t) }, me)
-          const completable = t.variants.length > 0 && t.variants.every((v) => resultCode(v.result) !== "")
+          const completable = isTrialCompletable(t)
           return (
             <div key={t.trialId} className="space-y-3 rounded-md border p-3">
               <div className="flex flex-wrap items-center gap-2">
