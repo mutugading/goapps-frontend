@@ -1,7 +1,10 @@
 /* TQM sample printables: A4, app chrome hidden when printing. */
 @page tqm { size: A4; margin: 12mm; }
 
-.tqm-print-sheet { page: tqm; max-width: 210mm; margin: 0 auto; background: #fff; color: #000; padding: 12mm; font-size: 12px; }
+/* On body, not the sheet: named pages ignore position:absolute boxes, and the sheet is absolute in print. */
+body:has(.tqm-print-sheet) { page: tqm; }
+
+.tqm-print-sheet { max-width: 210mm; margin: 0 auto; background: #fff; color: #000; padding: 12mm; font-size: 12px; }
 .tqm-print-sheet table { width: 100%; border-collapse: collapse; }
 .tqm-print-sheet th, .tqm-print-sheet td { border: 1px solid #444; padding: 3px 6px; text-align: left; vertical-align: top; }
 .tqm-print-sheet h1 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
