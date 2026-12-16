@@ -63,6 +63,11 @@ export function ShipmentSection({ request }: { request: TqmSampleRequest }) {
         <CardTitle className="text-sm font-semibold">Pengiriman</CardTitle>
         <div className="flex flex-wrap gap-2">
           {!s && acts.includes("ship") && <Button size="sm" variant="outline" onClick={() => setShipOpen(true)}><Truck className="mr-1 h-4 w-4" />Siapkan pengiriman</Button>}
+          {s && (
+            <Button asChild size="sm" variant="outline">
+              <a href={`/tqm/sample/print/label/${request.requestId}`} target="_blank" rel="noreferrer">Cetak label</a>
+            </Button>
+          )}
           {s && acts.includes("despatch") && shipmentStatusCode(s.status) === "READY" && <Button size="sm" onClick={() => setDespatchOpen(true)}><Truck className="mr-1 h-4 w-4" />Despatch</Button>}
         </div>
       </CardHeader>

@@ -41,6 +41,11 @@ export default function RequestDetailClient({ requestId }: { requestId: number }
       <PageHeader title={`${typeLabel(req.type)} request ${req.requestNo || `(draft #${req.requestId})`}`}
         subtitle={`${req.customerName}${req.isProspect ? " (prospect)" : ""} · revision ${req.revision}`}>
         <StatusBadge status={status} />
+        {req.requestNo && (
+          <Button asChild variant="outline">
+            <Link href={`/tqm/sample/print/${type === "COLOR" ? "request" : "advice"}/${req.requestId}`} target="_blank">Cetak</Link>
+          </Button>
+        )}
         <Button asChild variant="outline"><Link href="/tqm/sample/requests">Back to list</Link></Button>
       </PageHeader>
 
