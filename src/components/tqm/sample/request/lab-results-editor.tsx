@@ -33,7 +33,12 @@ export function LabResultsEditor({ trial }: { trial: TqmSampleLabTrial }) {
   const onSave = () => {
     const err = validateLabVariants(rows)
     if (err) { toast.error(err); return }
-    save.mutate({ trialId: trial.trialId, variants: rows.map((r) => ({ ...r, devNo: r.devNo.trim() })) })
+    save.mutate(
+      { trialId: trial.trialId, variants: rows.map((r) => ({ ...r, devNo: r.devNo.trim() })) },
+      // Adopt the saved variants (with their new ids): a later save must send those ids, not 0, or the backend
+      // recreates the variants and detaches their attachments.
+      { onSuccess: (t) => { if (t) setRows(t.variants.map((v) => ({ ...v }))) } }
+    )
   }
 
   return (

@@ -60,7 +60,10 @@ describe("despatch validation", () => {
     expect(validateDespatch({ ...ok, packageCount: "1.5" }).packageCount).toBeTruthy()
     expect(validateDespatch({ ...ok, despatchDate: "2026-02-30" }).despatchDate).toBeTruthy()
     expect(validateDespatch({ ...ok, courier: "" }).courier).toBeTruthy()
-    expect(validateDespatch({ ...ok, shipAddress: " " }).shipAddress).toBeTruthy()
+  })
+  it("accepts an empty address (backend defaults it: advice address for SAMPLE)", () => {
+    expect(validateDespatch({ ...ok, shipAddress: "" })).toEqual({})
+    expect(validateDespatch({ ...ok, shipAddress: " " })).toEqual({})
   })
   it("isPositiveDecimal works on strings only", () => {
     expect(isPositiveDecimal("0.000001")).toBe(true)

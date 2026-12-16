@@ -12,6 +12,7 @@ import { CreateTqmSampleFromColorResponse, TqmSampleRequestStatus, type TqmSampl
 import {
   ListTqmSampleLabTrialsByRequestResponse,
   ListTqmSampleLabTrialsResponse,
+  SaveTqmSampleLabResultsResponse,
   SendTqmSampleToLabResponse,
   type TqmSampleLabTrial,
 } from "@/types/generated/finance/v1/tqm_sample_lab"
@@ -101,9 +102,11 @@ export interface LabVariantInput {
 export function useSaveLabResults() {
   const invalidate = useInvalidate()
   return useMutation({
-    mutationFn: async (d: { trialId: number; variants: LabVariantInput[] }) => {
-      await apiClient.put<unknown>(`${BASE}/lab-trials/${d.trialId}/results`, { variants: d.variants }, NO_RETRY)
-    },
+    // Returns the saved trial: callers must take the variant ids from it (ids stay stable across saves).
+    mutationFn: async (d: { trialId: number; variants: LabVariantInput[] }) =>
+      SaveTqmSampleLabResultsResponse.fromJSON(
+        await apiClient.put<unknown>(`${BASE}/lab-trials/${d.trialId}/results`, { variants: d.variants }, NO_RETRY)
+      ).data,
     onSuccess: () => { toast.success("Hasil lab disimpan"); invalidate() },
     onError: (e) => onFail(e, invalidate),
   })

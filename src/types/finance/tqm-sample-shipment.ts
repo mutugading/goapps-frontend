@@ -55,7 +55,7 @@ export function validateDespatch(f: DespatchForm): Partial<Record<keyof Despatch
   if (f.ratePerKg === "" || !isDecimalString(f.ratePerKg)) e.ratePerKg = "Tarif minimal 0 (maks 12 digit, 6 desimal)"
   if (!/^[1-9][0-9]{0,8}$/.test(f.packageCount)) e.packageCount = "Jumlah paket harus bilangan bulat lebih dari 0"
   if (!isRealDate(f.despatchDate)) e.despatchDate = "Tanggal tidak valid"
-  if (!f.shipAddress.trim()) e.shipAddress = "Alamat wajib diisi"
+  // shipAddress is optional: the backend keeps the shipment's address, and for SAMPLE falls back to the advice address.
   return e
 }
 
