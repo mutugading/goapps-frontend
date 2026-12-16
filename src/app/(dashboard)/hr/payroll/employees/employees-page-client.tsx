@@ -2,6 +2,7 @@
 
 // Payroll employee list (T114, D-94): read-only, filters in the URL, cursor pagination ("Load more" appends the next page).
 
+import Link from "next/link"
 import { Suspense, useState } from "react"
 
 import { PageHeader } from "@/components/common/page-header"
@@ -56,6 +57,11 @@ function EmployeesPageContent() {
   return (
     <div>
       <PageHeader title="Payroll Employees" subtitle="Employee master data (read-only)" />
+      <p className="mb-4 text-sm">
+        <Link href="/hr/payroll/employees/sync" className="text-primary underline-offset-4 hover:underline">
+          HRIS sync report
+        </Link>
+      </p>
       <Card>
         <CardHeader>
           <CardTitle>Employees</CardTitle>

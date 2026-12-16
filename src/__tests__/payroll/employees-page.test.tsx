@@ -116,6 +116,7 @@ describe("PayrollHubPage", () => {
       "/hr/payroll/audit",
       "/hr/payroll/subsidy",
       "/hr/payroll/additions",
+      "/hr/payroll/employees/sync",
     ])
     expect(apiGet).not.toHaveBeenCalled()
   })

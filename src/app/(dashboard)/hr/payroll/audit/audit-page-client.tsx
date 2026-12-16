@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { usePayrollAuditLogs, usePayrollCompanies } from "@/hooks/payroll"
+import { useCursorPager, usePayrollAuditLogs, usePayrollCompanies } from "@/hooks/payroll"
 import { ApiError } from "@/lib/api"
 import { useUrlState } from "@/lib/hooks"
 import type { AuditLog } from "@/types/generated/payroll/v1/audit"
@@ -50,34 +50,6 @@ function dayStart(d: string): string | undefined {
 /** End of the picked day (inclusive) in Jakarta time as RFC 3339. */
 function dayEnd(d: string): string | undefined {
   return DATE_RE.test(d) ? `${d}T23:59:59${JAKARTA}` : undefined
-}
-
-/** Pages already fetched before the one in `cursor`; both reset to the first page whenever `filterKey` changes. */
-function useCursorPager<T>(filterKey: string) {
-  const [loaded, setLoaded] = useState<T[]>([])
-  const [cursor, setCursor] = useState("")
-  const [seenKey, setSeenKey] = useState(filterKey)
-  if (seenKey !== filterKey) {
-    setSeenKey(filterKey)
-    setLoaded([])
-    setCursor("")
-  }
-  return {
-    cursor,
-    view(page: { data: T[]; nextCursor: string } | undefined) {
-      const rows = [...loaded, ...(page?.data ?? [])]
-      const nextCursor = page?.nextCursor ?? ""
-      return {
-        rows,
-        nextCursor,
-        loadedCount: loaded.length,
-        loadMore: () => {
-          setLoaded(rows)
-          setCursor(nextCursor)
-        },
-      }
-    },
-  }
 }
 
 function isForbidden(error: unknown): boolean {

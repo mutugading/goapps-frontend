@@ -56,6 +56,12 @@ import {
   PutEmployeeComponentsResponse,
 } from "./employee_component";
 import {
+  GetEmployeeSyncRunRequest,
+  GetEmployeeSyncRunResponse,
+  ListEmployeeSyncRunsRequest,
+  ListEmployeeSyncRunsResponse,
+} from "./empsync";
+import {
   CloseGLSetupRequest,
   CloseGLSetupResponse,
   CreateGLSetupRequest,
@@ -705,6 +711,27 @@ export const PayrollServiceDefinition = {
       requestType: ListAdditionsRequest,
       requestStream: false,
       responseType: ListAdditionsResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ---------------------------------------------------------------------------
+     * Employee sync history read (D-112 (1), T188): runs of `sync hris-emp`, permission payroll.employee.sync.view
+     * ---------------------------------------------------------------------------
+     */
+    listEmployeeSyncRuns: {
+      name: "ListEmployeeSyncRuns",
+      requestType: ListEmployeeSyncRunsRequest,
+      requestStream: false,
+      responseType: ListEmployeeSyncRunsResponse,
+      responseStream: false,
+      options: {},
+    },
+    getEmployeeSyncRun: {
+      name: "GetEmployeeSyncRun",
+      requestType: GetEmployeeSyncRunRequest,
+      requestStream: false,
+      responseType: GetEmployeeSyncRunResponse,
       responseStream: false,
       options: {},
     },

@@ -73,3 +73,4 @@ export { AuditBeforeAfter, diffAuditJson, parseAuditJson, prettyAuditJson, type 
 export { SubsidyRulesTable, formatSubsidyBasis, formatSubsidyValidity, subsidyStatusVariant } from "./subsidy-rules-table"
 export { SubsidyOverridesTable } from "./subsidy-overrides-table"
 export { AdditionsTable, AdditionTotalsTable, formatAdditionType } from "./addition-table"
+export { SyncRunsTable, SyncItemsTable, formatSyncCounts, syncRunMode } from "./empsync-tables"
