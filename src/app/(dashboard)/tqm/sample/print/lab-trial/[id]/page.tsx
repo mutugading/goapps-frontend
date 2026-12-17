@@ -23,7 +23,7 @@ function LabTrialPrint() {
         <KV rows={[
           ["No trial", t.trialNo], ["No request", t.requestNo], ["Supplier", t.supplier?.name], ["Ref", [t.refName, t.refCode].filter(Boolean).join(" / ")],
           ["Matching product", t.matchingProduct], ["POY (kg)", t.poyKg], ["Qty bobbin", t.qtyBobbin ? String(t.qtyBobbin) : ""],
-          ["Tanggal kirim", t.sentAt ? new Date(t.sentAt).toLocaleDateString() : ""], ["Catatan", t.note],
+          ["Tanggal kirim", t.sentAt ? new Date(t.sentAt).toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" }) : ""], ["Catatan", t.note],
         ]} />
       )}
     </PrintShell>
