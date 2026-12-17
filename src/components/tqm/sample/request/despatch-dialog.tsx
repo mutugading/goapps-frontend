@@ -84,7 +84,7 @@ function DespatchDialogBody({ shipment, defaultAddress = "", open, onOpenChange 
         </div>
         <div className="space-y-1 sm:col-span-2">
           <Label htmlFor="dsp-dim">Dimensi</Label>
-          <Input id="dsp-dim" value={f.dimensions} maxLength={200} onChange={(e) => set("dimensions")(e.target.value)} />
+          <Input id="dsp-dim" value={f.dimensions} maxLength={100} onChange={(e) => set("dimensions")(e.target.value)} />
         </div>
         <div className="space-y-1 sm:col-span-2">
           <Label htmlFor="dsp-address">{isColor ? "Alamat kirim *" : "Alamat kirim"}</Label>

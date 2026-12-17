@@ -60,9 +60,11 @@ export function validateDespatch(f: DespatchForm, isColorShipment = false):Parti
   return e
 }
 
-/** Client-side mirror of the backend rule: image/* or PDF, 1 byte to 10 MB. */
+export const ALLOWED_ATTACHMENT_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf"]
+
+/** Client-side mirror of the backend rule: JPEG/PNG/GIF/WebP or PDF, 1 byte to 10 MB. */
 export function validateAttachmentFile(f: { type: string; size: number }): string | null {
-  if (!(f.type.startsWith("image/") || f.type === "application/pdf")) return "Hanya gambar atau PDF"
+  if (!ALLOWED_ATTACHMENT_TYPES.includes(f.type)) return "Hanya gambar (JPEG, PNG, GIF, WebP) atau PDF"
   if (f.size <= 0) return "File kosong"
   if (f.size > MAX_ATTACHMENT_BYTES) return "Ukuran maksimal 10 MB"
   return null

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Loader2, Plus, Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -12,22 +12,31 @@ import { toast } from "sonner"
 
 type Row = LabVariantInput
 const UNSET = String(TqmSampleLabResult.TQM_SAMPLE_LAB_RESULT_UNSPECIFIED)
-const TEXT_COLS: { key: keyof Row; label: string; w: string }[] = [
-  { key: "devNo", label: "Dev No *", w: "w-28" },
-  { key: "devName", label: "Dev name", w: "w-36" },
-  { key: "shadeCode", label: "Shade code", w: "w-28" },
-  { key: "shadeName", label: "Shade name", w: "w-36" },
-  { key: "dosingRange", label: "Dosing range", w: "w-28" },
-  { key: "mbLdr", label: "MB LDR", w: "w-24" },
-  { key: "trNo", label: "TR No", w: "w-24" },
-  { key: "notes", label: "Catatan", w: "w-40" },
+// max = proto max_len of each field (tqm_sample_lab.proto, TqmSampleLabVariantInput).
+const TEXT_COLS: { key: keyof Row; label: string; w: string; max: number }[] = [
+  { key: "devNo", label: "Dev No *", w: "w-28", max: 30 },
+  { key: "devName", label: "Dev name", w: "w-36", max: 200 },
+  { key: "shadeCode", label: "Shade code", w: "w-28", max: 60 },
+  { key: "shadeName", label: "Shade name", w: "w-36", max: 300 },
+  { key: "dosingRange", label: "Dosing range", w: "w-28", max: 100 },
+  { key: "mbLdr", label: "MB LDR", w: "w-24", max: 100 },
+  { key: "trNo", label: "TR No", w: "w-24", max: 60 },
+  { key: "notes", label: "Catatan", w: "w-40", max: 500 },
 ]
 const blank = (): Row => ({ variantId: 0, devNo: "", devName: "", shadeCode: "", shadeName: "", dosingRange: "", mbLdr: "", trNo: "", result: 0, notes: "" })
 
 /** Edits the variants of an ACCEPTED trial. Saving replaces the whole list; shade stays text (TQ-05). */
-export function LabResultsEditor({ trial }: { trial: TqmSampleLabTrial }) {
+export function LabResultsEditor({ trial, onDirtyChange }: { trial: TqmSampleLabTrial; onDirtyChange?: (dirty: boolean) => void }) {
   const save = useSaveLabResults()
   const [rows, setRows] = useState<Row[]>(() => trial.variants.map((v) => ({ ...v })))
+  // Saved baseline: dirty = rows differ from the last saved (or initial) variants.
+  const [baseline, setBaseline] = useState<Row[]>(() => trial.variants.map((v) => ({ ...v })))
+  const dirty = JSON.stringify(rows) !== JSON.stringify(baseline)
+  // The callback may be an inline closure: keep it in a ref so the effects only fire when `dirty` changes / on unmount.
+  const cb = useRef(onDirtyChange)
+  useEffect(() => { cb.current = onDirtyChange })
+  useEffect(() => { cb.current?.(dirty) }, [dirty])
+  useEffect(() => () => cb.current?.(false), [])
   const patch = (i: number, p: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...p } : r)))
 
   const onSave = () => {
@@ -37,7 +46,7 @@ export function LabResultsEditor({ trial }: { trial: TqmSampleLabTrial }) {
       { trialId: trial.trialId, variants: rows.map((r) => ({ ...r, devNo: r.devNo.trim() })) },
       // Adopt the saved variants (with their new ids): a later save must send those ids, not 0, or the backend
       // recreates the variants and detaches their attachments.
-      { onSuccess: (t) => { if (t) setRows(t.variants.map((v) => ({ ...v }))) } }
+      { onSuccess: (t) => { if (t) { const saved = t.variants.map((v) => ({ ...v })); setRows(saved); setBaseline(saved.map((v) => ({ ...v }))) } } }
     )
   }
 
@@ -58,7 +67,7 @@ export function LabResultsEditor({ trial }: { trial: TqmSampleLabTrial }) {
               <tr key={i}>
                 {TEXT_COLS.slice(0, 7).map((c) => (
                   <td key={c.key} className="px-1 py-1">
-                    <Input className={c.w} aria-label={`${c.label} baris ${i + 1}`} value={String(r[c.key])} maxLength={100}
+                    <Input className={c.w} aria-label={`${c.label} baris ${i + 1}`} value={String(r[c.key])} maxLength={c.max}
                       onChange={(e) => patch(i, { [c.key]: e.target.value } as Partial<Row>)} />
                   </td>
                 ))}
@@ -73,7 +82,7 @@ export function LabResultsEditor({ trial }: { trial: TqmSampleLabTrial }) {
                   </Select>
                 </td>
                 <td className="px-1 py-1">
-                  <Input className={TEXT_COLS[7].w} aria-label={`Catatan baris ${i + 1}`} value={r.notes} maxLength={500}
+                  <Input className={TEXT_COLS[7].w} aria-label={`Catatan baris ${i + 1}`} value={r.notes} maxLength={TEXT_COLS[7].max}
                     onChange={(e) => patch(i, { notes: e.target.value })} />
                 </td>
                 <td className="px-1 py-1">

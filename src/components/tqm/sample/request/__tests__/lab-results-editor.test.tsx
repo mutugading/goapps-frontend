@@ -9,6 +9,22 @@ import { LabResultsEditor } from "../lab-results-editor"
 import { TqmSampleLabTrial } from "@/types/generated/finance/v1/tqm_sample_lab"
 
 describe("LabResultsEditor", () => {
+  it("reports unsaved changes through onDirtyChange", async () => {
+    put.mockResolvedValueOnce({ base: { isSuccess: true }, data: { trialId: 6, variants: [{ variantId: 92, devNo: "D1" }] } })
+    const onDirty = vi.fn()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <LabResultsEditor trial={TqmSampleLabTrial.fromPartial({ trialId: 6 })} onDirtyChange={onDirty} />
+      </QueryClientProvider>
+    )
+    await waitFor(() => expect(onDirty).toHaveBeenLastCalledWith(false))
+    fireEvent.click(screen.getByText("Tambah varian"))
+    await waitFor(() => expect(onDirty).toHaveBeenLastCalledWith(true))
+    fireEvent.change(screen.getByLabelText("Dev No * baris 1"), { target: { value: "D1" } })
+    fireEvent.click(screen.getByText("Simpan hasil"))
+    await waitFor(() => expect(onDirty).toHaveBeenLastCalledWith(false))
+  })
+
   it("a second save sends the variant ids assigned by the first save", async () => {
     put.mockResolvedValueOnce({ base: { isSuccess: true }, data: { trialId: 5, variants: [{ variantId: 91, devNo: "D1" }] } })
     put.mockResolvedValueOnce({ base: { isSuccess: true }, data: { trialId: 5, variants: [{ variantId: 91, devNo: "D1" }] } })

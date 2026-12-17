@@ -57,7 +57,7 @@ function SendToLabBody({ request, open, onOpenChange }: { request: TqmSampleRequ
           {tried && !f.supplierId && <p role="alert" className="text-sm text-destructive">Supplier wajib dipilih.</p>}
         </div>
         <Field id="lab-ref-name" label="Ref name" value={f.refName} onChange={set("refName")} />
-        <Field id="lab-ref-code" label="Ref code" value={f.refCode} onChange={set("refCode")} />
+        <Field id="lab-ref-code" label="Ref code" value={f.refCode} onChange={set("refCode")} max={60} />
         <div className="sm:col-span-2"><Field id="lab-matching" label="Matching product" value={f.matchingProduct} onChange={set("matchingProduct")} /></div>
         <div className="space-y-1">
           <Label htmlFor="lab-poy">POY (kg)</Label>
@@ -75,11 +75,11 @@ function SendToLabBody({ request, open, onOpenChange }: { request: TqmSampleRequ
   )
 }
 
-function Field({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (v: string) => void }) {
+function Field({ id, label, value, onChange, max = 200 }: { id: string; label: string; value: string; onChange: (v: string) => void; max?: number }) {
   return (
     <div className="space-y-1">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} value={value} maxLength={200} onChange={(e) => onChange(e.target.value)} />
+      <Input id={id} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} />
     </div>
   )
 }

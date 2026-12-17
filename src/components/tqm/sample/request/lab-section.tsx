@@ -26,6 +26,10 @@ export function LabSection({ request, onSampleCreated }: { request: TqmSampleReq
   const fromColor = useCreateSampleFromColor()
   const [sendOpen, setSendOpen] = useState(false)
   const [completing, setCompleting] = useState<TqmSampleLabTrial | null>(null)
+  // Trials whose results editor has unsaved changes: completing them would drop the edits.
+  const [dirtyIds, setDirtyIds] = useState<number[]>([])
+  const setDirty = (trialId: number, dirty: boolean) =>
+    setDirtyIds((ids) => (ids.includes(trialId) === dirty ? ids : dirty ? [...ids, trialId] : ids.filter((i) => i !== trialId)))
 
   const canSend = availableActions({ status: statusCode(request.status), requester: request.requester, type: typeCode(request.type) }, me).includes("sendToLab")
   const list = trials.data ?? []
@@ -44,13 +48,14 @@ export function LabSection({ request, onSampleCreated }: { request: TqmSampleReq
           const code = trialStatusCode(t.status)
           const acts = trialActions({ status: code, internal: isInternalTrial(t) }, me)
           const completable = isTrialCompletable(t)
+          const unsaved = dirtyIds.includes(t.trialId)
           return (
             <div key={t.trialId} className="space-y-3 rounded-md border p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-sm font-medium">{t.trialNo || `Trial #${t.trialId}`}</span>
                 <StatusBadge status={code} size="sm" />
                 <span className="text-xs text-muted-foreground">{trialStatusLabel(t.status)}</span>
-                {/* supplier.is_active is not loaded on a trial: show name + internal/external only */}
+                {/* show name + internal/external only (supplier.is_active is available but not rendered) */}
                 <span className="text-sm">{t.supplier?.name ?? "-"}{t.supplier ? (t.supplier.isInternal ? " (internal)" : " (eksternal)") : ""}</span>
                 {t.receiptNo && <span className="font-mono text-xs text-muted-foreground">Terima: {t.receiptNo}</span>}
                 <Button asChild size="sm" variant="outline" className="ml-auto">
@@ -64,18 +69,19 @@ export function LabSection({ request, onSampleCreated }: { request: TqmSampleReq
                 <Info label="Qty bobbin" value={t.qtyBobbin ? String(t.qtyBobbin) : ""} />
               </dl>
               {code === "ACCEPTED" && acts.includes("save") ? (
-                <LabResultsEditor trial={t} />
+                <LabResultsEditor trial={t} onDirtyChange={(d) => setDirty(t.trialId, d)} />
               ) : (
-                <VariantTable trial={t} canSample={code === "DONE" && canMakeSampleFromColor(me)} pending={fromColor.isPending}
+                <VariantTable trial={t} canSample={code === "DONE" && statusCode(request.status) !== "CANCELLED" && canMakeSampleFromColor(me)} pending={fromColor.isPending}
                   onSample={(variantId) => fromColor.mutate({ colorRequestId: request.requestId, variantId }, { onSuccess: (r) => onSampleCreated(r.requestId) })} />
               )}
               {acts.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
                   {acts.includes("accept") && <Button size="sm" disabled={action.isPending} onClick={() => action.mutate({ trialId: t.trialId, action: "accept" })}>Terima trial</Button>}
                   {acts.includes("complete") && (
-                    <Button size="sm" disabled={action.isPending || !completable} onClick={() => setCompleting(t)}>Selesaikan trial</Button>
+                    <Button size="sm" disabled={action.isPending || !completable || unsaved} onClick={() => setCompleting(t)}>Selesaikan trial</Button>
                   )}
-                  {acts.includes("complete") && !completable && <span className="text-xs text-muted-foreground">Simpan minimal 1 varian dengan hasil di setiap varian dulu.</span>}
+                  {acts.includes("complete") && unsaved && <span className="text-xs text-muted-foreground">Simpan hasil dulu sebelum menyelesaikan trial.</span>}
+                  {acts.includes("complete") && !unsaved && !completable && <span className="text-xs text-muted-foreground">Simpan minimal 1 varian dengan hasil di setiap varian dulu.</span>}
                 </div>
               )}
             </div>

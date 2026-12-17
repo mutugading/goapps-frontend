@@ -1,5 +1,5 @@
 // TQM sample lab trial types: generated re-exports, enum helpers and a normalizer.
-// poy_kg stays a decimal string end to end. The trial's supplier.is_active is never loaded (always false): do not render it.
+// poy_kg stays a decimal string end to end. The trial's supplier.is_active is filled by the backend but is not rendered.
 import {
   ListTqmSampleLabTrialsByRequestResponse,
   ListTqmSampleLabTrialsResponse,

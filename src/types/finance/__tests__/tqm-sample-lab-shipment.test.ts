@@ -92,6 +92,9 @@ describe("attachment file validation", () => {
   })
   it("rejects other types, empty and oversize", () => {
     expect(validateAttachmentFile(f("text/plain", 1))).toBeTruthy()
+    expect(validateAttachmentFile(f("image/svg+xml", 1))).toBeTruthy()
+    expect(validateAttachmentFile(f("image/heic", 1))).toBeTruthy()
+    for (const t of ["image/jpeg", "image/png", "image/gif", "image/webp"]) expect(validateAttachmentFile(f(t, 1))).toBeNull()
     expect(validateAttachmentFile(f("image/png", 0))).toBeTruthy()
     expect(validateAttachmentFile(f("application/pdf", 10 * 1024 * 1024 + 1))).toBeTruthy()
   })

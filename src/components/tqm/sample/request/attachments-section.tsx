@@ -25,7 +25,7 @@ export function AttachmentsSection({ request }: { request: TqmSampleRequest }) {
   const { user } = useAuth()
   const me = { userId: user?.userId ?? "", roles, permissions: Array.from(permissions) }
   const list = useTqmSampleAttachments(request.requestId)
-  const trials = useTqmSampleLabTrialsByRequest(request.requestId, typeCode(request.type) === "COLOR")
+  const trials = useTqmSampleLabTrialsByRequest(request.requestId, typeCode(request.type) === "COLOR" && hasPermission("finance.tqmsample.labtrial.view"))
   const upload = useUploadAttachment()
   const remove = useDeleteAttachment()
   const download = useDownloadAttachment()
@@ -63,7 +63,7 @@ export function AttachmentsSection({ request }: { request: TqmSampleRequest }) {
                 </SelectContent>
               </Select>
             )}
-            <input ref={input} type="file" accept="image/*,application/pdf" className="sr-only" aria-label="Pilih file lampiran" onChange={(e) => onPick(e.target.files?.[0])} />
+            <input ref={input} type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" className="sr-only" aria-label="Pilih file lampiran" onChange={(e) => onPick(e.target.files?.[0])} />
             <Button size="sm" variant="outline" disabled={upload.isPending} onClick={() => input.current?.click()}>
               {upload.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Upload className="mr-1 h-4 w-4" />}Unggah
             </Button>

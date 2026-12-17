@@ -46,7 +46,8 @@ export function useUploadAttachment() {
       await apiClient.post<unknown>(
         BASE,
         { requestId: d.requestId, variantId: d.variantId, filename: d.file.name, mimeType: d.file.type, fileContent: await fileToBase64(d.file) },
-        NO_RETRY
+        // Large base64 body on a slow uplink: no auto-retry (a retry after a client timeout would duplicate the file) and a longer timeout.
+        { ...NO_RETRY, timeout: 120_000 }
       )
     },
     onSuccess: () => { toast.success("File diunggah"); qc.invalidateQueries({ queryKey: tqmAttachmentKeys.all }) },

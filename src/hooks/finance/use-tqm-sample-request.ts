@@ -111,7 +111,14 @@ const DONE: Record<RequestAction, string> = {
 
 /** One mutation for every workflow action. `reason` is the reject/cancel reason or an approve/revise note. */
 export function useTqmSampleRequestAction() {
-  const invalidate = useInvalidate()
+  const qc = useQueryClient()
+  const base = useInvalidate()
+  // Cancelling a request also cancels its open lab trial: refresh the lab and shipment caches too.
+  const invalidate = () => {
+    base()
+    qc.invalidateQueries({ queryKey: ["finance", "tqm-sample-lab"] })
+    qc.invalidateQueries({ queryKey: ["finance", "tqm-sample-shipment"] })
+  }
   return useMutation({
     mutationFn: async (d: { requestId: number; action: RequestAction; reason?: string; expectedStatus?: TqmSampleRequestStatus }) => {
       const body: Record<string, unknown> = {}
