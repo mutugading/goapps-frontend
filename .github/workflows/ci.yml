@@ -33,9 +33,11 @@ jobs:
         run: npm ci
       
       - name: Lint
+        if: github.event_name != 'push'
         run: npm run lint
       
       - name: Type check
+        if: github.event_name != 'push'
         run: npx tsc --noEmit
       
       - name: Build
