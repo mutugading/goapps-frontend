@@ -250,6 +250,14 @@ import {
   UpdatePlanItemResponse,
 } from "./plan_item";
 import {
+  GetDemandProgressRequest,
+  GetDemandProgressResponse,
+  GetPlanItemProgressRequest,
+  GetPlanItemProgressResponse,
+  GetUnallocatedActualsRequest,
+  GetUnallocatedActualsResponse,
+} from "./plan_progress";
+import {
   AdjustWOActualRequest,
   AdjustWOActualResponse,
   ApproveWOParameterRequest,
@@ -1596,6 +1604,36 @@ export const PPCServiceDefinition = {
       requestType: UnpinMlrEntryRequest as typeof UnpinMlrEntryRequest,
       requestStream: false,
       responseType: UnpinMlrEntryResponse as typeof UnpinMlrEntryResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ── Plan progress from MLR actuals (PL009) ─────────────────────────────────
+     * GetPlanItemProgress returns actual vs target for plan items.
+     */
+    getPlanItemProgress: {
+      name: "GetPlanItemProgress",
+      requestType: GetPlanItemProgressRequest as typeof GetPlanItemProgressRequest,
+      requestStream: false,
+      responseType: GetPlanItemProgressResponse as typeof GetPlanItemProgressResponse,
+      responseStream: false,
+      options: {},
+    },
+    /** GetDemandProgress returns actual vs original qty for demands. */
+    getDemandProgress: {
+      name: "GetDemandProgress",
+      requestType: GetDemandProgressRequest as typeof GetDemandProgressRequest,
+      requestStream: false,
+      responseType: GetDemandProgressResponse as typeof GetDemandProgressResponse,
+      responseStream: false,
+      options: {},
+    },
+    /** GetUnallocatedActuals summarizes MLR actuals that reached no plan item. */
+    getUnallocatedActuals: {
+      name: "GetUnallocatedActuals",
+      requestType: GetUnallocatedActualsRequest as typeof GetUnallocatedActualsRequest,
+      requestStream: false,
+      responseType: GetUnallocatedActualsResponse as typeof GetUnallocatedActualsResponse,
       responseStream: false,
       options: {},
     },
