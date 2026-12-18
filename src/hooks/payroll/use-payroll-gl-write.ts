@@ -13,6 +13,7 @@ import {
   CreateGLSetupResponse,
   DeleteGLGroupMapResponse,
   PutGLGroupMapResponse,
+  UpdateGLExportLayoutResponse,
   UpdateGLSetupResponse,
   UpsertFxRateResponse,
 } from "@/types/generated/payroll/v1/gl"
@@ -84,6 +85,14 @@ export interface UpsertFxRateVars {
   source: string
 }
 
+export interface UpdateGLExportLayoutVars {
+  /** Only GAJI exists. */
+  journalType?: string
+  /** All 13 columns in the wanted order. */
+  columns: { fieldKey: string; header: string }[]
+}
+
+export const glLayoutWritePath = "/api/v1/payroll/gl/layout"
 export const glSetupsWritePath = "/api/v1/payroll/gl/setups"
 export const glGroupMapsWritePath = "/api/v1/payroll/gl/group-maps"
 export const glFxRatesWritePath = "/api/v1/payroll/gl/fx-rates"
@@ -158,4 +167,13 @@ export const useUpsertFxRate = () =>
     async (vars: UpsertFxRateVars) => UpsertFxRateResponse.fromJSON(await apiClient.put<unknown>(glFxRatesWritePath, vars)),
     "FX rate saved",
     "Failed to save FX rate"
+  )
+
+/** Replaces the whole export layout (D-116 (5)); the toast shows the backend message as sent on failure. */
+export const useUpdateGLExportLayout = () =>
+  useGLMutation(
+    async (vars: UpdateGLExportLayoutVars) =>
+      UpdateGLExportLayoutResponse.fromJSON(await apiClient.put<unknown>(glLayoutWritePath, { journalType: "GAJI", ...vars })),
+    "GL export layout saved",
+    "Failed to save GL export layout"
   )

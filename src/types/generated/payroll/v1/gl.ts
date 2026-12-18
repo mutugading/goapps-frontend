@@ -357,6 +357,47 @@ export interface UpsertFxRateResponse {
   data: FxRate | undefined;
 }
 
+/**
+ * GLExportLayoutColumn is one column of the layout. In requests the position is
+ * the index in the list (position is ignored); in responses it is 1..13.
+ */
+export interface GLExportLayoutColumn {
+  /** 1..13; ignored in UpdateGLExportLayoutRequest. */
+  position: number;
+  fieldKey: string;
+  header: string;
+}
+
+/**
+ * GetGLExportLayoutRequest reads the layout of a journal type (only GAJI is
+ * used today).
+ */
+export interface GetGLExportLayoutRequest {
+  journalType: string;
+}
+
+/** GetGLExportLayoutResponse returns the 13 columns in position order. */
+export interface GetGLExportLayoutResponse {
+  base: BaseResponse | undefined;
+  data: GLExportLayoutColumn[];
+}
+
+/**
+ * UpdateGLExportLayoutRequest replaces the whole layout of a journal type in one
+ * transaction. columns must hold exactly the 13 field keys, each once, in the
+ * wanted order (violations are INVALID_ARGUMENT).
+ */
+export interface UpdateGLExportLayoutRequest {
+  journalType: string;
+  columns: GLExportLayoutColumn[];
+}
+
+/** UpdateGLExportLayoutResponse returns the layout after the change. */
+export interface UpdateGLExportLayoutResponse {
+  base: BaseResponse | undefined;
+  data: GLExportLayoutColumn[];
+}
+
 function createBaseGLJournalRow(): GLJournalRow {
   return { dept: "", status: "", group: "", costGroup: "", main: "", sub: "", drcr: "", desc: "", fc: "", lc: "" };
 }
@@ -4518,6 +4559,404 @@ export const UpsertFxRateResponse: MessageFns<UpsertFxRateResponse> = {
       ? BaseResponse.fromPartial(object.base)
       : undefined;
     message.data = (object.data !== undefined && object.data !== null) ? FxRate.fromPartial(object.data) : undefined;
+    return message;
+  },
+};
+
+function createBaseGLExportLayoutColumn(): GLExportLayoutColumn {
+  return { position: 0, fieldKey: "", header: "" };
+}
+
+export const GLExportLayoutColumn: MessageFns<GLExportLayoutColumn> = {
+  encode(message: GLExportLayoutColumn, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.position !== 0) {
+      writer.uint32(8).int32(message.position);
+    }
+    if (message.fieldKey !== "") {
+      writer.uint32(18).string(message.fieldKey);
+    }
+    if (message.header !== "") {
+      writer.uint32(26).string(message.header);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): GLExportLayoutColumn {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseGLExportLayoutColumn();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.position = reader.int32();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.fieldKey = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.header = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): GLExportLayoutColumn {
+    return {
+      position: isSet(object.position) ? globalThis.Number(object.position) : 0,
+      fieldKey: isSet(object.fieldKey)
+        ? globalThis.String(object.fieldKey)
+        : isSet(object.field_key)
+        ? globalThis.String(object.field_key)
+        : "",
+      header: isSet(object.header) ? globalThis.String(object.header) : "",
+    };
+  },
+
+  toJSON(message: GLExportLayoutColumn): unknown {
+    const obj: any = {};
+    if (message.position !== 0) {
+      obj.position = Math.round(message.position);
+    }
+    if (message.fieldKey !== "") {
+      obj.fieldKey = message.fieldKey;
+    }
+    if (message.header !== "") {
+      obj.header = message.header;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<GLExportLayoutColumn>): GLExportLayoutColumn {
+    return GLExportLayoutColumn.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<GLExportLayoutColumn>): GLExportLayoutColumn {
+    const message = createBaseGLExportLayoutColumn();
+    message.position = object.position ?? 0;
+    message.fieldKey = object.fieldKey ?? "";
+    message.header = object.header ?? "";
+    return message;
+  },
+};
+
+function createBaseGetGLExportLayoutRequest(): GetGLExportLayoutRequest {
+  return { journalType: "" };
+}
+
+export const GetGLExportLayoutRequest: MessageFns<GetGLExportLayoutRequest> = {
+  encode(message: GetGLExportLayoutRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.journalType !== "") {
+      writer.uint32(10).string(message.journalType);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): GetGLExportLayoutRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseGetGLExportLayoutRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.journalType = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): GetGLExportLayoutRequest {
+    return {
+      journalType: isSet(object.journalType)
+        ? globalThis.String(object.journalType)
+        : isSet(object.journal_type)
+        ? globalThis.String(object.journal_type)
+        : "",
+    };
+  },
+
+  toJSON(message: GetGLExportLayoutRequest): unknown {
+    const obj: any = {};
+    if (message.journalType !== "") {
+      obj.journalType = message.journalType;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<GetGLExportLayoutRequest>): GetGLExportLayoutRequest {
+    return GetGLExportLayoutRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<GetGLExportLayoutRequest>): GetGLExportLayoutRequest {
+    const message = createBaseGetGLExportLayoutRequest();
+    message.journalType = object.journalType ?? "";
+    return message;
+  },
+};
+
+function createBaseGetGLExportLayoutResponse(): GetGLExportLayoutResponse {
+  return { base: undefined, data: [] };
+}
+
+export const GetGLExportLayoutResponse: MessageFns<GetGLExportLayoutResponse> = {
+  encode(message: GetGLExportLayoutResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    for (const v of message.data) {
+      GLExportLayoutColumn.encode(v!, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): GetGLExportLayoutResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseGetGLExportLayoutResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.base = BaseResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data.push(GLExportLayoutColumn.decode(reader, reader.uint32()));
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): GetGLExportLayoutResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: globalThis.Array.isArray(object?.data) ? object.data.map((e: any) => GLExportLayoutColumn.fromJSON(e)) : [],
+    };
+  },
+
+  toJSON(message: GetGLExportLayoutResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data?.length) {
+      obj.data = message.data.map((e) => GLExportLayoutColumn.toJSON(e));
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<GetGLExportLayoutResponse>): GetGLExportLayoutResponse {
+    return GetGLExportLayoutResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<GetGLExportLayoutResponse>): GetGLExportLayoutResponse {
+    const message = createBaseGetGLExportLayoutResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = object.data?.map((e) => GLExportLayoutColumn.fromPartial(e)) || [];
+    return message;
+  },
+};
+
+function createBaseUpdateGLExportLayoutRequest(): UpdateGLExportLayoutRequest {
+  return { journalType: "", columns: [] };
+}
+
+export const UpdateGLExportLayoutRequest: MessageFns<UpdateGLExportLayoutRequest> = {
+  encode(message: UpdateGLExportLayoutRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.journalType !== "") {
+      writer.uint32(10).string(message.journalType);
+    }
+    for (const v of message.columns) {
+      GLExportLayoutColumn.encode(v!, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): UpdateGLExportLayoutRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseUpdateGLExportLayoutRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.journalType = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.columns.push(GLExportLayoutColumn.decode(reader, reader.uint32()));
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): UpdateGLExportLayoutRequest {
+    return {
+      journalType: isSet(object.journalType)
+        ? globalThis.String(object.journalType)
+        : isSet(object.journal_type)
+        ? globalThis.String(object.journal_type)
+        : "",
+      columns: globalThis.Array.isArray(object?.columns)
+        ? object.columns.map((e: any) => GLExportLayoutColumn.fromJSON(e))
+        : [],
+    };
+  },
+
+  toJSON(message: UpdateGLExportLayoutRequest): unknown {
+    const obj: any = {};
+    if (message.journalType !== "") {
+      obj.journalType = message.journalType;
+    }
+    if (message.columns?.length) {
+      obj.columns = message.columns.map((e) => GLExportLayoutColumn.toJSON(e));
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<UpdateGLExportLayoutRequest>): UpdateGLExportLayoutRequest {
+    return UpdateGLExportLayoutRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<UpdateGLExportLayoutRequest>): UpdateGLExportLayoutRequest {
+    const message = createBaseUpdateGLExportLayoutRequest();
+    message.journalType = object.journalType ?? "";
+    message.columns = object.columns?.map((e) => GLExportLayoutColumn.fromPartial(e)) || [];
+    return message;
+  },
+};
+
+function createBaseUpdateGLExportLayoutResponse(): UpdateGLExportLayoutResponse {
+  return { base: undefined, data: [] };
+}
+
+export const UpdateGLExportLayoutResponse: MessageFns<UpdateGLExportLayoutResponse> = {
+  encode(message: UpdateGLExportLayoutResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    for (const v of message.data) {
+      GLExportLayoutColumn.encode(v!, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): UpdateGLExportLayoutResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseUpdateGLExportLayoutResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.base = BaseResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data.push(GLExportLayoutColumn.decode(reader, reader.uint32()));
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): UpdateGLExportLayoutResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: globalThis.Array.isArray(object?.data) ? object.data.map((e: any) => GLExportLayoutColumn.fromJSON(e)) : [],
+    };
+  },
+
+  toJSON(message: UpdateGLExportLayoutResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data?.length) {
+      obj.data = message.data.map((e) => GLExportLayoutColumn.toJSON(e));
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<UpdateGLExportLayoutResponse>): UpdateGLExportLayoutResponse {
+    return UpdateGLExportLayoutResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<UpdateGLExportLayoutResponse>): UpdateGLExportLayoutResponse {
+    const message = createBaseUpdateGLExportLayoutResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = object.data?.map((e) => GLExportLayoutColumn.fromPartial(e)) || [];
     return message;
   },
 };

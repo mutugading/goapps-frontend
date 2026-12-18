@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query"
 
 import { apiClient, buildQueryString } from "@/lib/api"
 import {
+  GetGLExportLayoutResponse,
   ListFxRatesResponse,
   ListGLExportsResponse,
   ListGLGroupMapsResponse,
@@ -73,6 +74,7 @@ export const payrollGLKeys = {
   groupMaps: (p: ListGLGroupMapsParams) => [...payrollGLKeys.all, "group-maps", JSON.stringify(p)] as const,
   fxRates: (p: ListFxRatesParams = {}) => [...payrollGLKeys.all, "fx-rates", JSON.stringify(p)] as const,
   exports: (p: ListGLExportsParams = {}) => [...payrollGLKeys.all, "exports", JSON.stringify(p)] as const,
+  layout: (journalType: string) => [...payrollGLKeys.all, "layout", journalType] as const,
 }
 
 export function glPreviewPath(p: GLPreviewParams): string {
@@ -93,6 +95,10 @@ export function glFxRatesPath(p: ListFxRatesParams = {}): string {
 
 export function glExportsPath(p: ListGLExportsParams = {}): string {
   return `/api/v1/payroll/gl/exports${buildQueryString({ ...p })}`
+}
+
+export function glLayoutPath(journalType = "GAJI"): string {
+  return `/api/v1/payroll/gl/layout${buildQueryString({ journalType })}`
 }
 
 const STALE = 30_000
@@ -175,6 +181,19 @@ export function usePayrollGLExports(params: ListGLExportsParams = {}) {
     queryFn: async () => {
       const r = ListGLExportsResponse.fromJSON(await apiClient.get<unknown>(glExportsPath(params)))
       return { data: r.data, nextCursor: r.nextCursor }
+    },
+    staleTime: STALE,
+    retry: shouldRetryMasterQuery,
+  })
+}
+
+/** Export layout (13 columns, position order) of a journal type (T210, D-116 (5)); only GAJI exists. */
+export function usePayrollGLExportLayout(journalType = "GAJI") {
+  return useQuery({
+    queryKey: payrollGLKeys.layout(journalType),
+    queryFn: async () => {
+      const r = GetGLExportLayoutResponse.fromJSON(await apiClient.get<unknown>(glLayoutPath(journalType)))
+      return r.data
     },
     staleTime: STALE,
     retry: shouldRetryMasterQuery,

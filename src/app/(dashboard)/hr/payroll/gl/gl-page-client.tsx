@@ -3,7 +3,8 @@
 // Payroll GL (T129, D-97 (6)): Setup / Group map / FX rates / Export history. Tab and filters live in the URL; cursor
 // pagination ("Load more" appends the next page). Numbers are shown as the backend sends them. Add/Edit/Close of setup
 // rows and Add/Edit/Delete of group map rows (T136, D-98 (7)) appear only with payroll.gl.setup.update; the tables
-// reload through the hooks' query invalidation. FX rates stay read-only here (the rate form is T137).
+// reload through the hooks' query invalidation. The Export layout tab (T210, D-116 (5)) edits order and header text of
+// the 13 upload columns, also only with payroll.gl.setup.update.
 
 import { Plus } from "lucide-react"
 import { Suspense, useState, type ReactNode } from "react"
@@ -16,6 +17,7 @@ import {
   GLFilters,
   GLFxRateFormDialog,
   GLFxRatesTable,
+  GLLayoutEditor,
   GLGroupMapFormDialog,
   GLGroupMapsTable,
   GLSetupFormDialog,
@@ -52,6 +54,7 @@ const TAB_LABEL: Record<GLTab, string> = {
   "group-map": "Group map",
   fx: "FX rates",
   exports: "Export history",
+  layout: "Export layout",
 }
 
 /** Pages already fetched before the one in `cursor`; both reset to the first page whenever `filterKey` changes. */
@@ -336,6 +339,21 @@ function ExportsTab({ filters, onFiltersChange, companies }: TabProps) {
   )
 }
 
+function LayoutTab() {
+  const { hasPermission } = usePermission()
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Export layout</CardTitle>
+        <CardDescription>Order and header text of the 13 columns of the GL upload sheet and CSV</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <GLLayoutEditor canWrite={hasPermission(PERM_GL_SETUP_UPDATE)} />
+      </CardContent>
+    </Card>
+  )
+}
+
 function GLPageContent() {
   const [filters, setFilters] = useUrlState<GLFilterValues>({ defaultValues: DEFAULT_GL_FILTERS })
   const companies = usePayrollCompanies()
@@ -358,6 +376,7 @@ function GLPageContent() {
       {tab === "group-map" && <GroupMapTab {...props} />}
       {tab === "fx" && <FxTab {...props} />}
       {tab === "exports" && <ExportsTab {...props} />}
+      {tab === "layout" && <LayoutTab />}
     </div>
   )
 }

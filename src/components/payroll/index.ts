@@ -53,6 +53,8 @@ export { GLGroupMapFormDialog, type GLGroupMapDialogMode } from "./gl-group-map-
 export { GLFxRateFormDialog, type GLFxRateDialogMode } from "./gl-fx-rate-form-dialog"
 export { GLFxRatesTable } from "./gl-fx-rates-table"
 export { GLExportsTable, glExportStatusVariant } from "./gl-exports-table"
+export { GLLayoutEditor } from "./gl-layout-editor"
+export { GL_LAYOUT_FIELD_KEYS, GL_LAYOUT_MAX_HEADER, glLayoutHeaderError, moveGLLayoutColumn, validateGLLayout } from "./gl-layout-rules"
 export {
   DistributionBatchesTable,
   DISTRIBUTION_DOC_TYPES,

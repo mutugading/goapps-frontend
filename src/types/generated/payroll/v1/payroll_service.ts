@@ -80,6 +80,8 @@ import {
   CreateGLSetupResponse,
   DeleteGLGroupMapRequest,
   DeleteGLGroupMapResponse,
+  GetGLExportLayoutRequest,
+  GetGLExportLayoutResponse,
   ListFxRatesRequest,
   ListFxRatesResponse,
   ListGLExportsRequest,
@@ -92,6 +94,8 @@ import {
   PreviewGLJournalResponse,
   PutGLGroupMapRequest,
   PutGLGroupMapResponse,
+  UpdateGLExportLayoutRequest,
+  UpdateGLExportLayoutResponse,
   UpdateGLSetupRequest,
   UpdateGLSetupResponse,
   UpsertFxRateRequest,
@@ -585,6 +589,28 @@ export const PayrollServiceDefinition = {
       requestType: UpsertFxRateRequest,
       requestStream: false,
       responseType: UpsertFxRateResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ---------------------------------------------------------------------------
+     * GL export layout (D-116 (5), T209): read payroll.report.data.view, write
+     * payroll.gl.setup.update (SECURITY DEFINER function, one audit row)
+     * ---------------------------------------------------------------------------
+     */
+    getGLExportLayout: {
+      name: "GetGLExportLayout",
+      requestType: GetGLExportLayoutRequest,
+      requestStream: false,
+      responseType: GetGLExportLayoutResponse,
+      responseStream: false,
+      options: {},
+    },
+    updateGLExportLayout: {
+      name: "UpdateGLExportLayout",
+      requestType: UpdateGLExportLayoutRequest,
+      requestStream: false,
+      responseType: UpdateGLExportLayoutResponse,
       responseStream: false,
       options: {},
     },

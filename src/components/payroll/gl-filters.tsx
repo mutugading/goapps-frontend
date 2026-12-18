@@ -9,8 +9,8 @@ import type { Company } from "@/types/generated/payroll/v1/master"
 
 import { PAYROLL_DIVISIONS } from "./payroll-format"
 
-export type GLTab = "setup" | "group-map" | "fx" | "exports"
-export const GL_TABS: readonly GLTab[] = ["setup", "group-map", "fx", "exports"]
+export type GLTab = "setup" | "group-map" | "fx" | "exports" | "layout"
+export const GL_TABS: readonly GLTab[] = ["setup", "group-map", "fx", "exports", "layout"]
 
 export const GL_JOURNAL_TYPES = ["GAJI", "THR", "BONUS"] as const
 export const GL_LINE_KINDS = ["COMPONENT", "EMPLOYEE_BALANCE", "LOAN_PRINCIPAL", "LOAN_INTEREST", "PAYABLE"] as const
@@ -59,6 +59,7 @@ const TAB_FIELDS: Record<GLTab, (keyof GLFilterValues)[]> = {
   "group-map": ["company", "division"],
   fx: ["fromCcy", "toCcy", "rateType", "dateFrom", "dateTo"],
   exports: ["company", "division", "yymm", "status"],
+  layout: [],
 }
 
 export function glTabHasFilters(filters: GLFilterValues): boolean {
