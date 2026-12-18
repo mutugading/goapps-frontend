@@ -15,9 +15,13 @@ export type KypFlowKind = "material" | "step" | "packing"
 
 export const FLOW_SIZE: Record<KypFlowKind, { w: number; h: number }> = {
   material: { w: 210, h: 64 },
-  step: { w: 230, h: 96 },
+  // `h` of a process is the minimum: its real height grows with the number of text lines (stepNodeHeight).
+  step: { w: 300, h: 64 },
   packing: { w: 210, h: 72 },
 }
+/** Process node: the tag/title block, one text line (inputs, "+", FINAL, output) and the padding below. */
+export const STEP_HEAD_H = 50
+export const STEP_LINE_H = 14
 export const FLOW_GAP_X = 110
 export const FLOW_GAP_Y = 28
 /** Extra space between two material groups (RAW MATERIAL-1, -2, ...). */
@@ -40,6 +44,29 @@ export interface FlowBox {
 }
 
 export type FlowPositions = Record<string, { x: number; y: number }>
+
+/** Whether the FINAL line ("FINAL-210 TPM "S"") is shown: only when the step has a TPM. */
+export const hasFinalLine = (step: Pick<KypEditorStep, "tpm">) => step.tpm.trim() !== ""
+
+/** Inputs of a step that are drawn: the source exists and a process is not its own input. */
+export function validInputs(step: KypEditorStep, matRefs: Set<string>, stepUids: Set<string>) {
+  return step.inputs.filter((x) =>
+    x.sourceType === KypSourceType.KYP_SOURCE_TYPE_STEP
+      ? stepUids.has(x.sourceRef) && x.sourceRef !== step.uid
+      : matRefs.has(x.sourceRef.toLowerCase()),
+  )
+}
+
+/**
+ * Text lines of a process node (K017): every valid input, a "+" between two inputs, the FINAL line and the output
+ * text. The output text is counted even when it is later left out as a duplicate, so the layout needs no names.
+ */
+export function stepLineCount(step: KypEditorStep, matRefs: Set<string>, stepUids: Set<string>): number {
+  const n = validInputs(step, matRefs, stepUids).length
+  return (n > 0 ? 2 * n - 1 : 0) + (hasFinalLine(step) ? 1 : 0) + (step.outputText.trim() ? 1 : 0)
+}
+
+export const stepNodeHeight = (lines: number) => Math.max(FLOW_SIZE.step.h, STEP_HEAD_H + lines * STEP_LINE_H)
 
 /** Process uids that a step takes as input (other processes only, known, not itself). */
 function stepPreds(step: KypEditorStep, known: Set<string>): string[] {
@@ -85,12 +112,15 @@ export function layoutKypFlow(materials: KypMaterialData[], steps: KypEditorStep
   const preds = new Map<string, string[]>()
   const kindOf = new Map<string, KypFlowKind>()
   const groupOf = new Map<string, number>()
+  const heightOf = new Map<string, number>()
+  const matRefs = new Set(materials.map((m) => m.refKey.toLowerCase()))
   const matIds = new Map(materials.map((m) => [m.refKey.toLowerCase(), materialNodeId(m.refKey)]))
 
   for (const m of materials) {
     const id = materialNodeId(m.refKey)
     cols[0].push(id)
     kindOf.set(id, "material")
+    heightOf.set(id, FLOW_SIZE.material.h)
     groupOf.set(id, m.groupNo)
   }
   const consumed = new Set<string>()
@@ -98,6 +128,7 @@ export function layoutKypFlow(materials: KypMaterialData[], steps: KypEditorStep
     const id = stepNodeId(s.uid)
     cols[layers.get(s.uid) ?? 1].push(id)
     kindOf.set(id, "step")
+    heightOf.set(id, stepNodeHeight(stepLineCount(s, matRefs, known)))
     const p: string[] = []
     for (const x of s.inputs) {
       if (x.sourceType === KypSourceType.KYP_SOURCE_TYPE_STEP) {
@@ -114,6 +145,7 @@ export function layoutKypFlow(materials: KypMaterialData[], steps: KypEditorStep
   }
   cols[packingLayer].push(PACKING_NODE_ID)
   kindOf.set(PACKING_NODE_ID, "packing")
+  heightOf.set(PACKING_NODE_ID, FLOW_SIZE.packing.h)
   // The packing takes every process that no other process uses (exactly one on a valid KYP).
   preds.set(PACKING_NODE_ID, steps.filter((s) => !consumed.has(s.uid)).map((s) => stepNodeId(s.uid)))
 
@@ -137,7 +169,7 @@ export function layoutKypFlow(materials: KypMaterialData[], steps: KypEditorStep
   const colHeight = cols.map((col) =>
     col.reduce((h, id, i) => {
       const gap = i === 0 ? 0 : FLOW_GAP_Y + (kindOf.get(id) === "material" && groupOf.get(id) !== groupOf.get(col[i - 1]) ? FLOW_GROUP_GAP : 0)
-      return h + gap + FLOW_SIZE[kindOf.get(id)!].h
+      return h + gap + heightOf.get(id)!
     }, 0),
   )
   const tallest = Math.max(...colHeight)
@@ -149,7 +181,8 @@ export function layoutKypFlow(materials: KypMaterialData[], steps: KypEditorStep
     col.forEach((id, i) => {
       const kind = kindOf.get(id)!
       if (i > 0) y += FLOW_GAP_Y + (kind === "material" && groupOf.get(id) !== groupOf.get(col[i - 1]) ? FLOW_GROUP_GAP : 0)
-      const { w, h } = FLOW_SIZE[kind]
+      const w = FLOW_SIZE[kind].w
+      const h = heightOf.get(id)!
       out.push({ id, kind, layer, x, y: Math.round(y), w, h })
       y += h
     })

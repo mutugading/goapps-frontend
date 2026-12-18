@@ -56,7 +56,11 @@ function KypFlowNodeView({ data }: NodeProps<KypNode>) {
       {data.kind !== "material" && <Handle type="target" position={Position.Left} />}
       <p className="font-mono text-[10px] font-semibold uppercase text-muted-foreground">{data.tag}</p>
       <p className="truncate text-xs font-semibold" title={data.title}>{data.title}</p>
-      {data.detail && <p className="truncate text-[11px] text-muted-foreground" title={data.detail}>{data.detail}</p>}
+      {data.lines?.map((l, i) => (
+        <p key={i} className={cn("truncate text-[11px] leading-[14px]", l === "+" ? "text-center font-semibold" : "font-mono")} title={l}
+          data-testid="kyp-node-line">{l}</p>
+      ))}
+      {data.detail && <p className="truncate text-[11px] leading-[14px] text-muted-foreground" title={data.detail} data-testid="kyp-node-detail">{data.detail}</p>}
       {data.kind !== "packing" && <Handle type="source" position={Position.Right} />}
     </div>
   )

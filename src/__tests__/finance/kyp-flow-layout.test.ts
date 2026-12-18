@@ -5,6 +5,7 @@ import { describe, it, expect } from "vitest"
 import {
   KypInputPosition,
   KypSourceType,
+  KypTwistDirection,
   newMaterial,
   newStep,
   type KypEditorState,
@@ -14,6 +15,8 @@ import {
 import {
   FLOW_SIZE,
   PACKING_NODE_ID,
+  STEP_HEAD_H,
+  STEP_LINE_H,
   applyFlowMove,
   autoArrangePositions,
   layoutKypFlow,
@@ -24,7 +27,7 @@ import {
   stepNodeId,
   type FlowBox,
 } from "@/components/finance/kyp/flow/kyp-flow-layout"
-import { buildKypFlow, inputLabel } from "@/components/finance/kyp/flow/kyp-flow-graph"
+import { buildKypFlow, finalLine, inputLabel } from "@/components/finance/kyp/flow/kyp-flow-graph"
 
 const M = KypSourceType.KYP_SOURCE_TYPE_MATERIAL
 const S = KypSourceType.KYP_SOURCE_TYPE_STEP
@@ -291,5 +294,62 @@ describe("flow edges", () => {
     expect(b1.data.tag).toBe("B1")
     expect(b1.data.title).toBe("Ply")
     expect(nodes.find((n) => n.id === PACKING_NODE_ID)?.data.detail).toBe("2.5 KG")
+  })
+})
+
+describe("process node narrative (K017)", () => {
+  const opt = { materialTypes: [{ code: "DTY", name: "DTY" } as never], processTypes: [{ code: "CABLING", name: "Cabling" } as never, { code: "PLY", name: "Ply" } as never] }
+  const withStep = (uid: string, patch: Partial<KypEditorStep>) => {
+    const st = stage()
+    st.steps = st.steps.map((x) => (x.uid === uid ? { ...x, ...patch } : x))
+    return st
+  }
+  const lines = (st: KypEditorState, uid: string) => buildKypFlow(st, opt).nodes.find((n) => n.id === stepNodeId(uid))!.data.lines
+
+  it("finalLine: TPM + twist, skipped without TPM", () => {
+    expect(finalLine({ tpm: "210", twistDirection: KypTwistDirection.KYP_TWIST_DIRECTION_S })).toBe('FINAL-210 TPM "S"')
+    expect(finalLine({ tpm: "150.5", twistDirection: KypTwistDirection.KYP_TWIST_DIRECTION_Z })).toBe('FINAL-150.5 TPM "Z"')
+    expect(finalLine({ tpm: "210", twistDirection: KypTwistDirection.KYP_TWIST_DIRECTION_UNSPECIFIED })).toBe("FINAL-210 TPM")
+    expect(finalLine({ tpm: " ", twistDirection: KypTwistDirection.KYP_TWIST_DIRECTION_S })).toBe("")
+  })
+
+  it("cabling: TOP / + / BOTTOM (source = output text of the process) / FINAL", () => {
+    const st = withStep("u-C", { tpm: "210", twistDirection: KypTwistDirection.KYP_TWIST_DIRECTION_S, outputText: "TCY 600/192-210 TPM \"S\"" })
+    st.steps = st.steps.map((x) => (x.uid === "u-B1" ? { ...x, outputText: "B1 OUT" } : x.uid === "u-B2" ? { ...x, outputText: "B2 OUT" } : x))
+    const n = buildKypFlow(st, opt).nodes.find((x) => x.id === stepNodeId("u-C"))!
+    expect(n.data.lines).toEqual(["TOP : B1 OUT", "+", "BOTTOM : B2 OUT", 'FINAL-210 TPM "S"'])
+    expect(n.data.detail).toBe('TCY 600/192-210 TPM "S"')
+    // 4 narrative lines + the output text = 5 lines
+    expect(n.height).toBe(STEP_HEAD_H + 5 * STEP_LINE_H)
+  })
+
+  it("inputs without position: one line per input, material name; TOP sorts before BOTTOM", () => {
+    expect(lines(stage(), "u-B1")).toEqual(["DTY 300/96", "+", "AUTOCLAVE A"])
+    const st = withStep("u-C", {})
+    st.steps = st.steps.map((x) => (x.uid === "u-C" ? { ...x, inputs: [...x.inputs].reverse() } : x))
+    expect(lines(st, "u-C")?.filter((l) => l !== "+").map((l) => l.split(" : ")[0])).toEqual(["TOP", "BOTTOM"])
+  })
+
+  it("outputText equal to a line above is not repeated; empty FINAL/output add no lines", () => {
+    const st = withStep("u-D", { outputText: "tcy x" })
+    st.steps = st.steps.map((x) => (x.uid === "u-C" ? { ...x, outputText: "TCY X" } : x))
+    const d = buildKypFlow(st, opt).nodes.find((x) => x.id === stepNodeId("u-D"))!
+    expect(d.data.lines).toEqual(["TCY X"])
+    expect(d.data.detail).toBe("")
+    const plain = buildKypFlow(stage(), opt).nodes.find((x) => x.id === stepNodeId("u-A"))!
+    expect(plain.data.lines).toEqual(["DTY 300/96", "+", "DTY 300/96"])
+    expect(plain.data.detail).toBe("")
+  })
+
+  it("height grows with the line count, layout never overlaps and the box height is the node height", () => {
+    const st = withStep("u-C", { tpm: "210", twistDirection: KypTwistDirection.KYP_TWIST_DIRECTION_S, outputText: "OUT" })
+    const { nodes, boxes } = buildKypFlow(st, opt)
+    const c = nodes.find((x) => x.id === stepNodeId("u-C"))!
+    const a = nodes.find((x) => x.id === stepNodeId("u-A"))!
+    expect(c.height).toBeGreaterThan(a.height)
+    expect(a.height).toBeGreaterThanOrEqual(FLOW_SIZE.step.h)
+    expect(c.height).toBe(boxes.find((b) => b.id === c.id)!.h)
+    expectNoOverlap(boxes)
+    expectNoOverlap(layoutKypFlow(belmont().materials, belmont().steps))
   })
 })

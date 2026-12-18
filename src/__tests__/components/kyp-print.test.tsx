@@ -62,6 +62,11 @@ describe("KypPrintSheet", () => {
     expect(screen.getAllByTestId(/^kyp-print-node-/)).toHaveLength(10)
     expect(screen.getAllByTestId("kyp-print-step-tag").map((t) => t.textContent)).toEqual(["A", "B", "C"])
     expect(screen.getByTestId("kyp-print-flow")).toHaveTextContent("TOP")
+    // K017: the process nodes carry the narrative lines (TOP : ... / + / BOTTOM : ...), and the flow stays one SVG
+    const flowText = screen.getByTestId("kyp-print-flow").textContent ?? ""
+    expect(flowText).toContain("TOP : ")
+    expect(flowText).toContain("BOTTOM : ")
+    expect(flowText).toContain("+")
 
     // RELEASED: no watermark
     expect(screen.queryByTestId("kyp-print-watermark")).not.toBeInTheDocument()

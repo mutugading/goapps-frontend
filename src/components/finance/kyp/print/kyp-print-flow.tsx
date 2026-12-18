@@ -106,7 +106,8 @@ export function KypPrintFlow({ state, materialTypes, processTypes, serverNames }
         const typeLabel = mat ? (materialTypes.find((t) => t.code === mat.materialTypeCode)?.name || mat.materialTypeCode.replaceAll("_", " ")) : ""
         const head = isStep ? d.title.toUpperCase() : mat ? `RM-${mat.groupNo} ${typeLabel}` : d.tag
         const rest = mat && d.title.toUpperCase().startsWith(typeLabel.toUpperCase()) ? d.title.slice(typeLabel.length).trim() : d.title
-        const body = isStep ? wrapText(d.detail, max, 3) : [...wrapText(rest, max, 2), ...wrapText(d.detail, max, 1)]
+        // Process: the narrative lines (TOP : x / + / BOTTOM : y / FINAL-..) then the output text, one line each (K017).
+        const body = isStep ? [...(d.lines ?? []).map((l) => wrapText(l, max, 1)[0] ?? ""), ...wrapText(d.detail, max, 1)] : [...wrapText(rest, max, 2), ...wrapText(d.detail, max, 1)]
         const lines = [head, ...body]
         const cx = n.position.x + n.width / 2
         const top = n.position.y + n.height / 2 - (lines.length * 12) / 2 + 9
