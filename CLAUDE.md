@@ -5,6 +5,39 @@
 
 ---
 
+## Agent Skills (read first — use them without being asked)
+
+Claude Code skills installed at user level (`~/.claude/skills/`). Invoke the matching skill automatically when the task fits; the user should not have to name it. **Missing skill → recommend installing it.** Other devs may not have these skills yet. At the start of a task, if a skill listed below is not in the session's skill list, do not silently skip it:
+1. Tell the user which skill is missing and why it helps this task (one line).
+2. Give the exact install command from "Setting up a new machine" below (public skills: `npx skills add <owner/repo@skill> -g -y`; they load on the next session start). If the skill is not in that list, run `find-skills` / `npx skills find <topic>` and recommend only well-known sources.
+3. Offer to run the install for them; run it only if they agree. Internal skills (`review-pr`, `review-branch`, `triage-issue`, `feature-flow`, `backend`, `frontend`, `proto`, `infra`) can't be installed via npx — ask the user to copy them from a teammate's `~/.claude/skills/`.
+4. Meanwhile, continue the task using this CLAUDE.md as the baseline.
+
+| When | Skill |
+|------|-------|
+| Review a PR (any goapps repo, incl. paired cross-repo PRs) | `review-pr` — draft first in `../docs/pr-review-drafts/`, post only after user approval |
+| Large WIP branch or brand-new service (before/instead of a huge PR; resumable across sessions, incremental on new commits) | `review-branch` — `/review-branch <repo> <branch>`, ledger in `../docs/branch-reviews/`, human guide `~/.claude/skills/review-branch/README.md`; nothing sent/posted without approval |
+| Triage an issue / fill labels, assignee, project fields (Status, Prio, Size, Estimate, Iteration, Start, Due) | `triage-issue` — draft first, apply only after approval |
+| Non-trivial feature / bug / refactor end-to-end | `feature-flow` (resume-check first) |
+| Can't find a skill for a task | `find-skills` |
+| Security-sensitive change | `security-review`, `differential-review`; dependency changes: `supply-chain-risk-auditor` |
+| CI workflows (`.github/workflows/*`) | `github-actions-hardening`, `gha-security-review` |
+| Receiving review feedback / before merging own work | `receiving-code-review`, `requesting-code-review` |
+| Any React / Next.js work | `vercel-react-best-practices`, `nextjs-app-router-patterns` + team skill `frontend` |
+| UI components / styling | `shadcn`, `tailwind-4-docs` — DESIGN.md / LAYOUT.md / RULES.md of this repo still win |
+| Accessibility | `accessibility` |
+| Dockerfile | `multi-stage-dockerfile` |
+
+Setting up a new machine (public skills; `review-pr`, `review-branch`, `triage-issue`, `feature-flow` and the team skills `backend`/`frontend`/`proto`/`infra` are internal, so copy them from a teammate's `~/.claude/skills/`):
+```bash
+npx skills add samber/cc-skills-golang vercel-labs/skills@find-skills obra/superpowers@receiving-code-review obra/superpowers@requesting-code-review getsentry/skills@security-review getsentry/skills@gha-security-review trailofbits/skills@differential-review trailofbits/skills@supply-chain-risk-auditor github/awesome-copilot@github-actions-hardening github/awesome-copilot@multi-stage-dockerfile -g -y
+npx skills add vercel-labs/agent-skills@vercel-react-best-practices shadcn-ui/ui@shadcn wshobson/agents@nextjs-app-router-patterns lombiq/tailwind-agent-skills@tailwind-4-docs addyosmani/web-quality-skills@accessibility -g -y
+```
+
+Precedence: this CLAUDE.md > external skill. External skills fill gaps and flag industry best-practice issues the repo rules don't cover yet; when they conflict with a repo rule, follow the repo rule and mention the conflict to the user.
+
+---
+
 ## Design System Docs (read these before generating UI)
 
 | Document | What's inside | When to read |
@@ -602,6 +635,7 @@ Use when a form dialog is tall enough to overflow the viewport:
 - Header and footer are **sticky** (stay visible while body scrolls)
 - Max height 90vh with overflow-y-auto on body
 - Use `ScrollableDialogContent` instead of `DialogContent` for any form with 6+ fields
+- Multi-column forms: `sm:max-w-4xl lg:max-w-5xl` + responsive 12-col grid, following RULES.md Mistake 15 (reference `mb-recipe-form-dialog.tsx`)
 
 ---
 
@@ -1281,6 +1315,10 @@ const STATUS_OPTIONS = [
 | **`totalItems` from proto is a string** | Always cast `Number(totalItems)` before display or math |
 | **DebouncedSearchInput for all search inputs** | Prevents keystroke lag on every filter |
 | **`useUrlState` for all filter/pagination state** | Enables shareable URLs and browser back/forward |
+| **Most BFF routes return HTTP 200 with the error in `base`** — check `base.isSuccess` / `base.statusCode`, not only the HTTP status | e.g. MB recipe Approve/Validate signals supersede with `base.statusCode` 409 + message prefix `SUPERSEDE_CONFIRMATION_REQUIRED` (`isSupersedeConfirmationError`) |
+| **Form dialog grid: base span `col-span-2` (full width on mobile), spans add up to 6 at `sm` and 12 at `lg` per row, span sized by value length; check 1440px + 390px in the browser** | Side by side on mobile, right-side gaps and short fields for long values were all rejected in review (RULES.md Mistake 15, PR #212) |
+| **Combobox / button with a long label inside a dialog or grid: `min-w-0 overflow-hidden` on the trigger, `min-w-0 flex-1 truncate` on the label, `min-w-0` on the `<form>`** | `w-full` + `truncate` alone still lets the text widen the whole dialog (RULES.md Mistake 14) |
+| **MB spin FG is editable only when `!fgFollowsRecipe && fgLinkSource !== "RECIPE"`** and the spin is live | Backend rule `mbspin.FgFollowsRecipe`; FG pickers (`FgPoyCombobox`) must filter by the spin/recipe shade |
 
 ### Forms
 

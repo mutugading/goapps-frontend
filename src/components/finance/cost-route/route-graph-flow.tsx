@@ -39,6 +39,7 @@ import {
   type EdgeMouseHandler,
   type OnConnectEnd,
   type OnConnectStart,
+  type OnNodeDrag,
 } from "@xyflow/react"
 import "@xyflow/react/dist/style.css"
 import { LayoutGrid, Plus } from "lucide-react"
@@ -46,6 +47,7 @@ import { LayoutGrid, Plus } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { CostRouteRm, CostRouteSeq, RouteGraph } from "@/types/finance/cost-route"
+import { displayRatio, isDenierLine } from "@/components/finance/cost-route/rm-ratio-display"
 import {
   STAGE_W,
   STAGE_H,
@@ -320,7 +322,7 @@ function buildFlow(graph: RouteGraph, onAddRm?: (seqIdx: number) => void): { nod
           id: `e-${rm.rmType.toLowerCase()}-${rm.uid}`,
           source: rmId,
           target: id,
-          label: `×${rm.effectiveRatio ?? rm.routeRmRatio}`,
+          label: edgeRatioLabel(rm),
           labelStyle: { fontSize: 10 },
           animated: false,
           data: { rmUid: rm.uid, rmType: rm.rmType } satisfies EdgeData,
@@ -337,7 +339,7 @@ function buildFlow(graph: RouteGraph, onAddRm?: (seqIdx: number) => void): { nod
           id: `e-product-${rm.uid}`,
           source: upstreamId,
           target: id,
-          label: `×${rm.effectiveRatio ?? rm.routeRmRatio}`,
+          label: edgeRatioLabel(rm),
           labelStyle: { fontSize: 10, fontWeight: 600 },
           animated: true,
           style: { stroke: "#10b981", strokeWidth: 1.5 },
@@ -348,6 +350,12 @@ function buildFlow(graph: RouteGraph, onAddRm?: (seqIdx: number) => void): { nod
   }
 
   return { nodes, edges }
+}
+
+// Edge label: the ratio the calc engine uses. Denier-derived lines get a
+// trailing "D" marker so users know the value is computed, not entered.
+export function edgeRatioLabel(rm: CostRouteRm): string {
+  return `×${displayRatio(rm)}${isDenierLine(rm) ? (rm.denierOverridden ? " D*" : " D") : ""}`
 }
 
 function rmLabel(rm: CostRouteRm): string {
@@ -403,7 +411,7 @@ export function RouteGraphFlow({
     null | { sourceSeqUid: string; handleType: "source" | "target" }
   >(null)
 
-  const handleNodeDragStop = useCallback<NodeMouseHandler>(
+  const handleNodeDragStop = useCallback<OnNodeDrag>(
     (_event, node) => {
       if (locked) return
       if (node.type === "stage") {

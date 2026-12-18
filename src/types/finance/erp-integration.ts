@@ -136,6 +136,10 @@ export interface ErpCoverageLine {
   costUsd: string
   status: string
   message: string
+  shadeCode: string
+  shadeName: string
+  itemName: string
+  gradeCodes: string[]
 }
 
 export function normalizeErpCoverageLine(r: Loose): ErpCoverageLine {
@@ -148,6 +152,10 @@ export function normalizeErpCoverageLine(r: Loose): ErpCoverageLine {
     costUsd: str(pick(r, "costUsd", "cost_usd")),
     status: normalizeErpEnum(r.status, erpCoverageStatusToJSON, "ERP_COVERAGE_STATUS_"),
     message: str(r.message),
+    shadeCode: str(pick(r, "shadeCode", "shade_code")),
+    shadeName: str(pick(r, "shadeName", "shade_name")),
+    itemName: str(pick(r, "itemName", "item_name")),
+    gradeCodes: strList(pick(r, "gradeCodes", "grade_codes")),
   }
 }
 
@@ -164,6 +172,29 @@ export interface ErpStdCostRow {
   oracleStdCost: string
   diff: string
   message: string
+  itemName: string
+  shadeName: string
+  gradeGroup: string
+  prodType: string
+  fgType: string
+  chpItemCode: string
+  chpCost: string
+  chpConKg: string
+  axConvCost: string
+  axCost: string
+  convCost: string
+  sellingPrice: string
+  valueLoss: string
+  prodValueLoss: string
+  axCostSysId: number
+  axCostVersion: number
+  productSysId: number
+  legacyRate: string
+  legacyDelta: string
+  legacyDeltaPct: string
+  backtestClass: string
+  qtyKg: string
+  issues: string[]
 }
 
 export function normalizeErpStdCostRow(r: Loose): ErpStdCostRow {
@@ -180,6 +211,29 @@ export function normalizeErpStdCostRow(r: Loose): ErpStdCostRow {
     oracleStdCost: str(pick(r, "oracleStdCost", "oracle_std_cost")),
     diff: str(r.diff),
     message: str(r.message),
+    itemName: str(pick(r, "itemName", "item_name")),
+    shadeName: str(pick(r, "shadeName", "shade_name")),
+    gradeGroup: str(pick(r, "gradeGroup", "grade_group")),
+    prodType: str(pick(r, "prodType", "prod_type")),
+    fgType: str(pick(r, "fgType", "fg_type")),
+    chpItemCode: str(pick(r, "chpItemCode", "chp_item_code")),
+    chpCost: str(pick(r, "chpCost", "chp_cost")),
+    chpConKg: str(pick(r, "chpConKg", "chp_con_kg")),
+    axConvCost: str(pick(r, "axConvCost", "ax_conv_cost")),
+    axCost: str(pick(r, "axCost", "ax_cost")),
+    convCost: str(pick(r, "convCost", "conv_cost")),
+    sellingPrice: str(pick(r, "sellingPrice", "selling_price")),
+    valueLoss: str(pick(r, "valueLoss", "value_loss")),
+    prodValueLoss: str(pick(r, "prodValueLoss", "prod_value_loss")),
+    axCostSysId: num(pick(r, "axCostSysId", "ax_cost_sys_id")),
+    axCostVersion: num(pick(r, "axCostVersion", "ax_cost_version")),
+    productSysId: num(pick(r, "productSysId", "product_sys_id")),
+    legacyRate: str(pick(r, "legacyRate", "legacy_rate")),
+    legacyDelta: str(pick(r, "legacyDelta", "legacy_delta")),
+    legacyDeltaPct: str(pick(r, "legacyDeltaPct", "legacy_delta_pct")),
+    backtestClass: str(pick(r, "backtestClass", "backtest_class")),
+    qtyKg: str(pick(r, "qtyKg", "qty_kg")),
+    issues: strList(pick(r, "issues", "issues")),
   }
 }
 
@@ -256,6 +310,8 @@ export interface ErpAdjPreview {
   confirmText: string
   createdAt: string
   expiresAt: string
+  /** Paging of `heads` (set by the API layer). */
+  headsPagination?: ErpPagination
 }
 
 export function normalizeErpAdjPreview(r: Loose): ErpAdjPreview {
@@ -419,5 +475,82 @@ export function normalizeErpBacktestReport(r: Loose): ErpBacktestReport {
     counts,
     lines: objList(r.lines).map(normalizeErpBacktestLine),
     failed: bool(r.failed),
+  }
+}
+
+// ============================================================================
+// ADJ pre-valuate control report (no pagination; decimals are 5-dp strings, "" = not covered)
+// ============================================================================
+
+export interface ErpAdjControlRow {
+  txnCode: string
+  itemCode: string
+  itemName: string
+  grade1: string
+  grade2: string
+  itemCount: number
+  qtyKg: string
+  oldMinRate: string
+  oldMaxRate: string
+  oldValue: string
+  newRate: string
+  newValue: string
+  delta: string
+  flags: string[]
+}
+
+export interface ErpAdjControlTotals {
+  rowCount: number
+  qtyKg: string
+  oldValue: string
+  newValue: string
+  delta: string
+  notCoveredCount: number
+  rateGt20Count: number
+  postedCount: number
+}
+
+export interface ErpAdjControlReport {
+  rows: ErpAdjControlRow[]
+  totals: ErpAdjControlTotals
+}
+
+export function normalizeErpAdjControlRow(r: Loose): ErpAdjControlRow {
+  return {
+    txnCode: str(pick(r, "txnCode", "txn_code")),
+    itemCode: str(pick(r, "itemCode", "item_code")),
+    itemName: str(pick(r, "itemName", "item_name")),
+    grade1: str(r.grade1),
+    grade2: str(r.grade2),
+    itemCount: num(pick(r, "itemCount", "item_count")),
+    qtyKg: str(pick(r, "qtyKg", "qty_kg")),
+    oldMinRate: str(pick(r, "oldMinRate", "old_min_rate")),
+    oldMaxRate: str(pick(r, "oldMaxRate", "old_max_rate")),
+    oldValue: str(pick(r, "oldValue", "old_value")),
+    newRate: str(pick(r, "newRate", "new_rate")),
+    newValue: str(pick(r, "newValue", "new_value")),
+    delta: str(r.delta),
+    flags: strList(r.flags),
+  }
+}
+
+export function normalizeErpAdjControlTotals(r: Loose | null | undefined): ErpAdjControlTotals {
+  const t = r ?? {}
+  return {
+    rowCount: num(pick(t, "rowCount", "row_count")),
+    qtyKg: str(pick(t, "qtyKg", "qty_kg")),
+    oldValue: str(pick(t, "oldValue", "old_value")),
+    newValue: str(pick(t, "newValue", "new_value")),
+    delta: str(t.delta),
+    notCoveredCount: num(pick(t, "notCoveredCount", "not_covered_count")),
+    rateGt20Count: num(pick(t, "rateGt20Count", "rate_gt20_count")),
+    postedCount: num(pick(t, "postedCount", "posted_count")),
+  }
+}
+
+export function normalizeErpAdjControlReport(raw: Loose | null | undefined): ErpAdjControlReport {
+  return {
+    rows: objList(raw?.data).map(normalizeErpAdjControlRow),
+    totals: normalizeErpAdjControlTotals(raw?.totals as Loose | undefined),
   }
 }

@@ -1,6 +1,7 @@
 // CostProductMaster — list + create (auto-generated product_code).
 import { NextRequest, NextResponse } from "next/server"
 import { getCostProductMasterClient, createMetadataFromRequest, isGrpcError, handleGrpcError } from "@/lib/grpc"
+import { CreateCostProductMasterRequest } from "@/types/generated/finance/v1/cost_product_master"
 
 /** Parses a CSV of product type ids (e.g. "1,2,3") into a positive-int array; empty = no filter. */
 function parseProductTypeIds(raw: string): number[] {
@@ -46,7 +47,10 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const metadata = createMetadataFromRequest(request)
     const client = getCostProductMasterClient()
-    const response = await client.createCostProductMaster(body, metadata)
+    // fromPartial fills every omitted field with its proto default (""/0). Without it an omitted
+    // string (e.g. erpPrdPerDay from the minimal POY create flow) is encoded as "undefined" and
+    // fails the buf.validate pattern -> "Validation failed".
+    const response = await client.createCostProductMaster(CreateCostProductMasterRequest.fromPartial(body), metadata)
     return NextResponse.json({ base: response.base, data: response.data })
   } catch (error) {
     if (isGrpcError(error)) return handleGrpcError(error)

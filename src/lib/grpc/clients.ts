@@ -19,6 +19,12 @@ import {
 } from "@/types/generated/iam/v1/organization"
 import { UOMServiceDefinition } from "@/types/generated/finance/v1/uom"
 import { ShadeServiceDefinition } from "@/types/generated/finance/v1/shade"
+import { CustomerServiceDefinition } from "@/types/generated/finance/v1/customer"
+import { TqmSampleMasterServiceDefinition } from "@/types/generated/finance/v1/tqm_sample_master"
+import { TqmSampleRequestServiceDefinition } from "@/types/generated/finance/v1/tqm_sample_request"
+import { TqmSampleLabServiceDefinition } from "@/types/generated/finance/v1/tqm_sample_lab"
+import { TqmSampleShipmentServiceDefinition } from "@/types/generated/finance/v1/tqm_sample_shipment"
+import { TqmSampleAttachmentServiceDefinition } from "@/types/generated/finance/v1/tqm_sample_attachment"
 import { SuperbaCostSpServiceDefinition } from "@/types/generated/finance/v1/superba_cost_sp"
 import {
   DashboardServiceDefinition,
@@ -80,6 +86,7 @@ import { CostAuditLogServiceDefinition } from "@/types/generated/finance/v1/cost
 import { CostNotificationServiceDefinition } from "@/types/generated/finance/v1/cost_notification"
 import { CostProductParameterServiceDefinition } from "@/types/generated/finance/v1/cost_product_parameter"
 import { CostProductParamBulkServiceDefinition } from "@/types/generated/finance/v1/cost_product_param_bulk"
+import { CostProductLookupSyncServiceDefinition } from "@/types/generated/finance/v1/cost_product_lookup_sync"
 import { CostCalcServiceDefinition } from "@/types/generated/finance/v1/cost_calc"
 import {
   CostLevelAssignmentConfigServiceDefinition,
@@ -215,6 +222,42 @@ export function getUomClient() {
 export function getShadeClient() {
   return getOrCreate("shade", () =>
     createServiceClient(ShadeServiceDefinition, SERVICE_ADDRESSES.finance, insecure, CHANNEL_OPTIONS)
+  )
+}
+
+export function getCustomerClient() {
+  return getOrCreate("customer", () =>
+    createServiceClient(CustomerServiceDefinition, SERVICE_ADDRESSES.finance, insecure, CHANNEL_OPTIONS)
+  )
+}
+
+export function getTqmSampleMasterClient() {
+  return getOrCreate("tqmSampleMaster", () =>
+    createServiceClient(TqmSampleMasterServiceDefinition, SERVICE_ADDRESSES.finance, insecure, CHANNEL_OPTIONS)
+  )
+}
+
+export function getTqmSampleRequestClient() {
+  return getOrCreate("tqmSampleRequest", () =>
+    createServiceClient(TqmSampleRequestServiceDefinition, SERVICE_ADDRESSES.finance, insecure, CHANNEL_OPTIONS)
+  )
+}
+
+export function getTqmSampleLabClient() {
+  return getOrCreate("tqmSampleLab", () =>
+    createServiceClient(TqmSampleLabServiceDefinition, SERVICE_ADDRESSES.finance, insecure, CHANNEL_OPTIONS)
+  )
+}
+
+export function getTqmSampleShipmentClient() {
+  return getOrCreate("tqmSampleShipment", () =>
+    createServiceClient(TqmSampleShipmentServiceDefinition, SERVICE_ADDRESSES.finance, insecure, CHANNEL_OPTIONS)
+  )
+}
+
+export function getTqmSampleAttachmentClient() {
+  return getOrCreate("tqmSampleAttachment", () =>
+    createServiceClient(TqmSampleAttachmentServiceDefinition, SERVICE_ADDRESSES.finance, insecure, CHANNEL_OPTIONS)
   )
 }
 
@@ -467,6 +510,14 @@ export function getCostProductParameterClient() {
 export function getCostProductParamBulkClient() {
   return getOrCreate("costProductParamBulk", () =>
     createServiceClient(CostProductParamBulkServiceDefinition, SERVICE_ADDRESSES.finance, insecure, CHANNEL_OPTIONS)
+  )
+}
+
+// CostProductLookupSyncService — re-sync product params derived from master
+// lookups (usage count, preview plan, apply job, job status/failures).
+export function getCostProductLookupSyncClient() {
+  return getOrCreate("costProductLookupSync", () =>
+    createServiceClient(CostProductLookupSyncServiceDefinition, SERVICE_ADDRESSES.finance, insecure, CHANNEL_OPTIONS)
   )
 }
 

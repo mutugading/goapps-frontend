@@ -1,13 +1,19 @@
 "use client"
 
 import { useState } from "react"
-import { Plus } from "lucide-react"
+import { DatabaseZap, Plus, RefreshCw } from "lucide-react"
 
 import { PageHeader } from "@/components/common/page-header"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { usePermission } from "@/lib/hooks/use-permission"
 import { useUrlState } from "@/lib/hooks"
-import { useErpBatches } from "@/hooks/finance/use-erp-integration"
+import { useErpBatches, useRunErpAttributeBackfill, useRunErpMasterSync } from "@/hooks/finance/use-erp-integration"
 
 import { CreateBatchDialog } from "./create-batch-dialog"
 import { ErpBacktestPanel } from "./erp-backtest-panel"
@@ -30,6 +36,10 @@ const defaultFilters: Filters = { period: "", status: "", page: 1, pageSize: 20 
 export function ErpIntegrationPageClient() {
   const { hasPermission } = usePermission()
   const canTrigger = hasPermission("finance.cost.erpintegration.trigger")
+  const canSync = hasPermission("finance.cost.erpintegration.sync")
+  const masterSync = useRunErpMasterSync()
+  const canBackfill = hasPermission("finance.cost.erpintegration.update")
+  const attrBackfill = useRunErpAttributeBackfill()
   const [open, setOpen] = useState(false)
   const [reportBatchId, setReportBatchId] = useState<number | null>(null)
   const [filters, setFilters] = useUrlState<Filters>({ defaultValues: defaultFilters })
@@ -47,6 +57,31 @@ export function ErpIntegrationPageClient() {
         title="ERP Integration"
         subtitle="Load demand, validate, and push standard cost to the ERP — step by step."
       >
+        {canSync && (
+          // Read-only Oracle replica sync (OM_ITEM, OM_GRADE_CODE_1) + grade-group seed apply.
+          <Button variant="outline" onClick={() => masterSync.mutate({})} disabled={masterSync.isPending}>
+            <RefreshCw className="mr-2 h-4 w-4" /> Sync ERP master
+          </Button>
+        )}
+        {canBackfill && (
+          // P3-T6: fill empty cpm_erp_* attributes (FG type, CHP item, ...) of linked AX
+          // products from legacy OT_STD_COST_PRODUCTS_MGT. Never overwrites; Oracle read-only.
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" disabled={attrBackfill.isPending}>
+                <DatabaseZap className="mr-2 h-4 w-4" /> Backfill ERP attributes
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => attrBackfill.mutate({ dryRun: true })}>
+                Dry run (report only)
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => attrBackfill.mutate({ dryRun: false })}>
+                Apply (fill empty only)
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
         {canTrigger && (
           <Button onClick={() => setOpen(true)}>
             <Plus className="mr-2 h-4 w-4" /> Create batch
