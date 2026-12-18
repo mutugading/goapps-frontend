@@ -254,3 +254,73 @@ export function applyFlowMove<S extends Pick<KypEditorState, "materials" | "step
   const { positions } = resolveFlowPositions(s)
   return applyFlowPositions(s, { ...positions, ...moved })
 }
+
+// ---- Wrapped layout for print (K018) -------------------------------------------------------------------------
+// A long chain (VELOURA: 12 layers, 4700 px wide) would be drawn at ~0.2 of its size on one page width, too small to
+// read. For print the layers are cut into rows of `perRow` layers, stacked top to bottom, so the chart fills the page.
+// Columns share one pitch in every row, so the gap between two columns is a free corridor for lines that change row.
+
+export const WRAP_COL_W = FLOW_SIZE.step.w
+export const WRAP_PITCH = WRAP_COL_W + FLOW_GAP_X
+/** Free space between two rows: the lanes of the lines that change row run here. */
+export const WRAP_ROW_GAP = 76
+
+export interface WrappedLayout {
+  boxes: FlowBox[]
+  /** Row of every node id. */
+  rows: Map<string, number>
+  /** `lanes[r]` = y of the top of the free band above row r (r >= 1), `laneH` its height. */
+  gutters: number[]
+  laneH: number
+  width: number
+  height: number
+  perRow: number
+}
+
+/** Re-places auto-layout boxes in rows of `perRow` layers. */
+export function wrapFlowLayout(boxes: FlowBox[], perRow: number): WrappedLayout {
+  const layers = Math.max(...boxes.map((b) => b.layer)) + 1
+  const k = Math.max(1, Math.min(perRow, layers))
+  const byLayer = Array.from({ length: layers }, () => [] as FlowBox[])
+  for (const b of boxes) byLayer[b.layer].push(b)
+  const nRows = Math.ceil(layers / k)
+  const rowH: number[] = []
+  const colSpan = byLayer.map((col) => (col.length ? { top: Math.min(...col.map((b) => b.y)), bottom: Math.max(...col.map((b) => b.y + b.h)) } : { top: 0, bottom: 0 }))
+  for (let r = 0; r < nRows; r++) {
+    const cols = colSpan.slice(r * k, r * k + k)
+    rowH.push(Math.max(...cols.map((c) => c.bottom - c.top)))
+  }
+  const rows = new Map<string, number>()
+  const gutters: number[] = [0]
+  const out: FlowBox[] = []
+  let y0 = FLOW_ORIGIN_Y
+  for (let r = 0; r < nRows; r++) {
+    if (r > 0) gutters.push(y0 - WRAP_ROW_GAP)
+    for (let c = 0; c < k; c++) {
+      const layer = r * k + c
+      if (layer >= layers) break
+      const span = colSpan[layer]
+      const off = y0 + (rowH[r] - (span.bottom - span.top)) / 2 - span.top
+      for (const b of byLayer[layer]) {
+        rows.set(b.id, r)
+        out.push({ ...b, x: FLOW_ORIGIN_X + c * WRAP_PITCH, y: Math.round(b.y + off) })
+      }
+    }
+    y0 += rowH[r] + WRAP_ROW_GAP
+  }
+  const width = FLOW_ORIGIN_X * 2 + (k - 1) * WRAP_PITCH + WRAP_COL_W
+  const height = y0 - WRAP_ROW_GAP + FLOW_ORIGIN_Y
+  return { boxes: out, rows, gutters, laneH: WRAP_ROW_GAP, width, height, perRow: k }
+}
+
+/** Best `perRow` for a page of `pageW` x `pageH` (same unit as the layout): the largest drawing scale wins, fewer rows on a tie. */
+export function bestWrap(boxes: FlowBox[], pageW: number, pageH: number): WrappedLayout {
+  const layers = Math.max(...boxes.map((b) => b.layer)) + 1
+  let best: { w: WrappedLayout; scale: number } | undefined
+  for (let k = 1; k <= layers; k++) {
+    const w = wrapFlowLayout(boxes, k)
+    const scale = Math.min(pageW / w.width, pageH / w.height)
+    if (!best || scale > best.scale + 0.005) best = { w, scale }
+  }
+  return best!.w
+}

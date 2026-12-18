@@ -13,7 +13,8 @@ import {
   type KypStepSourceData,
 } from "@/types/finance/kyp"
 import type { KypMaterialType, KypProcessType } from "@/types/generated/finance/v1/kyp_master"
-import { PACKING_NODE_ID, materialNodeId, resolveFlowPositions, stepNodeId, validInputs, type FlowBox } from "./kyp-flow-layout"
+import { PACKING_NODE_ID, bestWrap, isUnpositioned, materialNodeId, resolveFlowPositions, stepNodeId, validInputs, type FlowBox } from "./kyp-flow-layout"
+import { routeKypEdges, type EdgeRoute, type RouteOptions } from "./kyp-flow-route"
 
 export interface KypFlowNodeData {
   kind: "material" | "step" | "packing"
@@ -99,13 +100,28 @@ export interface BuildFlowOptions {
   processTypes: KypProcessType[]
   /** Server-generated material names by ref_key (used when the revision is read-only). */
   serverNames?: Map<string, string>
+  /**
+   * Print only (K018): lay a never-positioned chart out in rows that fit a page of this size (same unit as the layout).
+   * A chart with saved positions keeps them (F4.3).
+   */
+  wrap?: { pageW: number; pageH: number }
 }
 
 export function buildKypFlow(
   s: Pick<KypEditorState, "materials" | "steps" | "packing">,
   opt: BuildFlowOptions,
-): { nodes: KypFlowNode[]; edges: KypFlowEdge[]; boxes: FlowBox[] } {
-  const { boxes, positions } = resolveFlowPositions(s)
+): { nodes: KypFlowNode[]; edges: KypFlowEdge[]; boxes: FlowBox[]; routes: Map<string, EdgeRoute> } {
+  let { boxes, positions } = resolveFlowPositions(s)
+  let routeOpt: RouteOptions | undefined
+  if (opt.wrap) {
+    const all = [...s.materials, ...s.steps, s.packing]
+    if (all.every(isUnpositioned)) {
+      const w = bestWrap(boxes, opt.wrap.pageW, opt.wrap.pageH)
+      boxes = w.boxes
+      positions = Object.fromEntries(w.boxes.map((b) => [b.id, { x: b.x, y: b.y }]))
+      routeOpt = { rowOf: w.rows, bandTop: w.gutters, bandH: w.laneH }
+    }
+  }
   const data = new Map<string, KypFlowNodeData>()
   for (const m of s.materials) {
     data.set(materialNodeId(m.refKey), {
@@ -178,5 +194,7 @@ export function buildKypFlow(
       edges.push({ id: `e:${id}>${PACKING_NODE_ID}`, source: id, target: PACKING_NODE_ID })
     }
   }
-  return { nodes, edges, boxes }
+  // K018: where every line runs (a line that jumps over a layer goes around the nodes in between).
+  const routes = routeKypEdges(new Map(nodes.map((n) => [n.id, { x: n.position.x, y: n.position.y, w: n.width, h: n.height }])), edges, routeOpt)
+  return { nodes, edges, boxes, routes }
 }

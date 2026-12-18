@@ -11,6 +11,7 @@ import path from "node:path"
 import { KypPrintSheet, formatKypDate, wrapText } from "@/components/finance/kyp/print"
 import { KypRevisionStatus } from "@/types/finance/kyp"
 import { helios2, printClassifications, printMaterialTypes, printProcessTypes, stage } from "../fixtures/kyp-print-fixtures"
+import { realKyp } from "../fixtures/kyp-real-fixtures"
 
 const props = { classifications: printClassifications, materialTypes: printMaterialTypes, processTypes: printProcessTypes }
 
@@ -96,6 +97,33 @@ describe("KypPrintSheet", () => {
     expect(screen.getAllByTestId(/^kyp-print-node-/)).toHaveLength(4 + 5 + 1)
   })
 
+  it("K018: every field stays on the sheet; processes are numbered with a type chip; flow nodes are tinted per kind", () => {
+    render(<KypPrintSheet revision={stage()} {...props} />)
+    const sheet = screen.getByTestId("kyp-print-sheet")
+    for (const t of ["Product name", "Classification", "Development date", "Product descriptions", "Product descriptions display", "Customer ref.", "SR.No", "Notes", "Melange Dopedyed", "17 September 2026", "TCM 1800 STAGE", "BROTHER", "Raw material -1", "Raw material -2", "Final / packing", "PACKING 2.5 KG"]) {
+      expect(sheet, t).toHaveTextContent(new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"))
+    }
+    expect(screen.getAllByTestId("kyp-print-step-no").map((n) => n.textContent)).toEqual(["1", "2", "3", "4", "5"])
+    expect(screen.getAllByTestId("kyp-print-step-type").map((n) => n.textContent)).toEqual(["Autoclave", "Ply", "Ply", "Cabling", "Meerabah Heatset"])
+    const fills = (kind: string) => screen.getAllByTestId(`kyp-print-node-${kind}`).map((g) => g.querySelector("rect")!.getAttribute("fill"))
+    expect(new Set(fills("material")).size).toBe(1)
+    expect(new Set([fills("material")[0], fills("step")[0], fills("packing")[0]]).size).toBe(3)
+  })
+
+  it("K018: VELOURA draws A1 -> C as a detour and puts the flow chart on its own page; HELIOS-2 and STAGE keep it on page 1", () => {
+    const { unmount } = render(<KypPrintSheet revision={realKyp("veloura")} {...props} />)
+    expect(screen.getByTestId("kyp-print-flow-block")).toHaveAttribute("data-own-page", "true")
+    expect(document.querySelectorAll('[data-testid="kyp-print-edge"][data-route="detour"]').length).toBeGreaterThanOrEqual(1)
+    // C has two inputs (B and A1): both lines are drawn
+    expect(document.querySelectorAll('[data-testid="kyp-print-edge"]')).toHaveLength(12)
+    unmount()
+    for (const r of [realKyp("helios2"), realKyp("stage")]) {
+      const u = render(<KypPrintSheet revision={r} {...props} />)
+      expect(screen.getByTestId("kyp-print-flow-block")).toHaveAttribute("data-own-page", "false")
+      u.unmount()
+    }
+  })
+
   it("helpers: date format and wrapping", () => {
     expect(formatKypDate("2026-11-02")).toBe("2 November 2026")
     expect(formatKypDate("")).toBe("")
@@ -128,5 +156,10 @@ ${body}
     writeFileSync(path.join(out, "helios-2-draft-print.html"), page("KYP HELIOS-2 rev 1 (DRAFT)",
       render1(helios2({ revNo: 1, status: KypRevisionStatus.KYP_REVISION_STATUS_DRAFT, releasedAt: "", releasedBy: "" }))))
     writeFileSync(path.join(out, "stage-print.html"), page("KYP STAGE rev 0", render1(stage())))
+    // K018: the real KYPs of the local database (long chains put the flow chart on page 2)
+    for (const n of ["veloura", "sparta", "belmont", "stage", "helios2"] as const) {
+      const r = realKyp(n)
+      writeFileSync(path.join(out, `real-${n}-print.html`), page(`KYP ${r.kypName} rev ${r.revNo}`, render1(r)))
+    }
   })
 })

@@ -8,6 +8,12 @@ import type { KypEditorState } from "@/types/finance/kyp"
 import type { KypMaterialType, KypProcessType } from "@/types/generated/finance/v1/kyp_master"
 
 const PAD = 36
+/** Node colours (K018): tinted fills for the colour print, a dark outline + shape per kind so a black-and-white copy still reads. */
+const TONE = {
+  material: { fill: "#fdf0d0", stroke: "#8a5a00" },
+  step: { fill: "#e3edfb", stroke: "#1e4a8f" },
+  packing: { fill: "#dcf3e4", stroke: "#1b6b3a" },
+} as const
 const FONT = 10
 const CHAR_W = 5.6
 
@@ -40,59 +46,80 @@ export function wrapText(text: string, max: number, lines: number): string[] {
   return cut
 }
 
+/** viewBox of the chart: every node, tag circle, route point and label, plus padding. */
+function flowBounds(flow: ReturnType<typeof buildKypFlow>) {
+  const routePts = [...flow.routes.values()].flatMap((r) => r.points)
+  const minX = Math.min(...flow.nodes.map((n) => n.position.x), ...routePts.map((p) => p.x)) - PAD
+  const minY = Math.min(...flow.nodes.map((n) => n.position.y - 24), ...routePts.map((p) => p.y - 14)) - PAD / 2
+  const maxX = Math.max(...flow.nodes.map((n) => n.position.x + n.width), ...routePts.map((p) => p.x)) + PAD
+  const maxY = Math.max(...flow.nodes.map((n) => n.position.y + n.height), ...routePts.map((p) => p.y + 14)) + PAD / 2
+  return { minX, minY, w: maxX - minX, h: maxY - minY }
+}
+
+/** Width of the printable area of the sheet (A4 landscape 297 mm minus 8 mm margins) in CSS px. */
+export const PRINT_CONTENT_PX = ((297 - 16) / 25.4) * 96
+/**
+ * The chart moves to its own page (K018) when it would be drawn at less than this fraction of its natural size on one
+ * page width. Measured on the real KYPs: VELOURA 0.23, SPARTA 0.19, BELMONT 0.21 (10-14 processes, always >= 8) against
+ * STAGE 0.40 and HELIOS-2 0.47 (6-7 processes).
+ */
+export const FLOW_OWN_PAGE_SCALE = 0.3
+
+/** Drawing area of the chart page in layout px: A4 landscape minus margins (281 x 194 mm) minus the title bar (170 mm drawing height). */
+export const FLOW_PAGE = { pageW: PRINT_CONTENT_PX, pageH: (170 / 25.4) * 96 }
+
+/** Size of the print chart and the scale it gets on one page width (1 = natural size). */
+export function measureKypPrintFlow(
+  state: KypPrintFlowProps["state"],
+  materialTypes: KypPrintFlowProps["materialTypes"],
+  processTypes: KypPrintFlowProps["processTypes"],
+  serverNames?: Map<string, string>,
+): { width: number; height: number; scale: number; ownPage: boolean } {
+  const flow = buildKypFlow(state, { materialTypes: materialTypes as KypMaterialType[], processTypes: processTypes as KypProcessType[], serverNames })
+  const { w, h } = flowBounds(flow)
+  const scale = PRINT_CONTENT_PX / w
+  return { width: w, height: h, scale, ownPage: scale < FLOW_OWN_PAGE_SCALE }
+}
+
 export interface KypPrintFlowProps {
   state: Pick<KypEditorState, "materials" | "steps" | "packing">
   materialTypes: Pick<KypMaterialType, "code" | "name">[]
   processTypes: Pick<KypProcessType, "code" | "name">[]
   serverNames?: Map<string, string>
+  /** The chart has its own page: a never-positioned chart is laid out in rows that fill the page (K018). */
+  ownPage?: boolean
 }
 
-export function KypPrintFlow({ state, materialTypes, processTypes, serverNames }: KypPrintFlowProps) {
+export function KypPrintFlow({ state, materialTypes, processTypes, serverNames, ownPage }: KypPrintFlowProps) {
   const flow = buildKypFlow(state, {
     materialTypes: materialTypes as KypMaterialType[],
     processTypes: processTypes as KypProcessType[],
     serverNames,
+    wrap: ownPage ? FLOW_PAGE : undefined,
   })
   // Material nodes read like the legacy sheet ("RM-1 BASE POY" over the rest of the name); the K008 tag/title is the fallback.
   const matByNode = new Map(state.materials.map((m) => [materialNodeId(m.refKey), m]))
-  const box = new Map(flow.nodes.map((n) => [n.id, { x: n.position.x, y: n.position.y, w: n.width, h: n.height }]))
-  const minX = Math.min(...flow.nodes.map((n) => n.position.x)) - PAD
-  const minY = Math.min(...flow.nodes.map((n) => n.position.y)) - PAD
-  const maxX = Math.max(...flow.nodes.map((n) => n.position.x + n.width)) + PAD
-  const maxY = Math.max(...flow.nodes.map((n) => n.position.y + n.height)) + PAD
-  const w = maxX - minX
-  const h = maxY - minY
+  const { minX, minY, w, h } = flowBounds(flow)
 
   return (
     <svg viewBox={`${minX} ${minY} ${w} ${h}`} role="img" aria-label="Flow chart process" data-testid="kyp-print-flow"
-      xmlns="http://www.w3.org/2000/svg" fontSize={FONT}>
+      xmlns="http://www.w3.org/2000/svg" fontSize={FONT} data-own-page={ownPage ? "true" : undefined}>
       <defs>
         <marker id="kyp-print-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-          <path d="M0,0 L10,5 L0,10 z" fill="#000" />
+          <path d="M0,0 L10,5 L0,10 z" fill="#1f2937" />
         </marker>
       </defs>
       {flow.edges.map((e) => {
-        const s = box.get(e.source)
-        const t = box.get(e.target)
-        if (!s || !t) return null
-        const x1 = s.x + s.w
-        const y1 = s.y + s.h / 2
-        const x2 = t.x
-        const y2 = t.y + t.h / 2
-        const dx = Math.max(30, Math.abs(x2 - x1) / 2)
-        // Label sits on the middle of the curve.
-        const u = 0.5
-        const k = 1 - u
-        const lx = k ** 3 * x1 + 3 * k * k * u * (x1 + dx) + 3 * k * u * u * (x2 - dx) + u ** 3 * x2
-        const ly = k ** 3 * y1 + 3 * k * k * u * y1 + 3 * k * u * u * y2 + u ** 3 * y2
+        // K018: the route comes from the shared router, so a line that jumps over a layer goes around the nodes in between.
+        const r = flow.routes.get(e.id)
+        if (!r) return null
         return (
-          <g key={e.id} data-testid="kyp-print-edge">
-            <path d={`M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`} fill="none" stroke="#000" strokeWidth={1.6}
-              markerEnd="url(#kyp-print-arrow)" />
+          <g key={e.id} data-testid="kyp-print-edge" data-route={r.kind}>
+            <path d={r.d} fill="none" stroke="#1f2937" strokeWidth={1.6} strokeLinejoin="round" markerEnd="url(#kyp-print-arrow)" />
             {e.label && (
               <g>
-                <rect x={lx - e.label.length * 3.4 - 3} y={ly - 8} width={e.label.length * 6.8 + 6} height={14} fill="#fff" />
-                <text x={lx} y={ly + 3} textAnchor="middle" fontWeight={700} fontSize={12} fill="#d00000">{e.label}</text>
+                <rect x={r.labelX - e.label.length * 3.4 - 3} y={r.labelY - 8} width={e.label.length * 6.8 + 6} height={14} rx={3} fill="#fff" stroke="#d00000" strokeWidth={0.6} />
+                <text x={r.labelX} y={r.labelY + 3} textAnchor="middle" fontWeight={700} fontSize={12} fill="#d00000">{e.label}</text>
               </g>
             )}
           </g>
@@ -113,15 +140,18 @@ export function KypPrintFlow({ state, materialTypes, processTypes, serverNames }
         const top = n.position.y + n.height / 2 - (lines.length * 12) / 2 + 9
         return (
           <g key={n.id} data-testid={`kyp-print-node-${d.kind}`}>
-            <rect x={n.position.x} y={n.position.y} width={n.width} height={n.height} rx={isStep ? 12 : 8} fill="#fff" stroke="#000"
-              strokeWidth={1.4} />
+            <rect x={n.position.x} y={n.position.y} width={n.width} height={n.height} rx={isStep ? 12 : 6} fill={TONE[d.kind].fill}
+              stroke={TONE[d.kind].stroke} strokeWidth={d.kind === "packing" ? 2.2 : 1.5} />
+            {d.kind === "packing" && (
+              <rect x={n.position.x + 3} y={n.position.y + 3} width={n.width - 6} height={n.height - 6} rx={4} fill="none" stroke={TONE.packing.stroke} strokeWidth={0.8} />
+            )}
             {lines.map((l, i) => (
               <text key={i} x={cx} y={top + i * 12} textAnchor="middle" fontWeight={i === 0 ? 700 : 400} fontSize={i === 0 ? 10.5 : FONT}>{l}</text>
             ))}
             {isStep && (
               <g data-testid="kyp-print-step-tag">
-                <circle cx={cx} cy={n.position.y - 13} r={10} fill="#fff" stroke="#d00000" strokeWidth={1.2} />
-                <text x={cx} y={n.position.y - 9.5} textAnchor="middle" fontSize={d.tag.length > 2 ? 8 : 10}>{d.tag}</text>
+                <circle cx={cx} cy={n.position.y - 13} r={10} fill="#fff" stroke="#1e4a8f" strokeWidth={1.4} />
+                <text x={cx} y={n.position.y - 9.5} textAnchor="middle" fontWeight={700} fontSize={d.tag.length > 2 ? 8 : 10}>{d.tag}</text>
               </g>
             )}
           </g>

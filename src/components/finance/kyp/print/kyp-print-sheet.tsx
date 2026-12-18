@@ -1,7 +1,10 @@
 // KYP print sheet (K009, KD-06): one revision laid out like the legacy KYP sheet, for A4 landscape.
 // Pure presentational (no hooks, no theme), so the page, the tests and the static preview render identical markup.
-// Layout: header + raw materials + processes + final/packing on the left, SR.No and notes on the right,
-// the flow chart below. A DRAFT is marked with a watermark and a banner.
+// Layout (K018): title strip, big product name + info grid, raw materials, numbered processes with a type chip,
+// final/packing on the left; SR.No and notes on the right; the flow chart below. A long process chain (see
+// measureKypPrintFlow) puts the flow chart on its own page 2. A DRAFT is marked with a watermark and a banner.
+// Colour code (same as the flow chart nodes): raw material = amber, process = blue, packing = green; every block also
+// has its own outline, so a black-and-white copy reads the same.
 
 import type { ReactNode } from "react"
 
@@ -17,7 +20,7 @@ import {
   type KypRevision,
 } from "@/types/finance/kyp"
 import type { KypClassification, KypMaterialType, KypProcessType } from "@/types/generated/finance/v1/kyp_master"
-import { KypPrintFlow } from "./kyp-print-flow"
+import { KypPrintFlow, measureKypPrintFlow } from "./kyp-print-flow"
 
 export interface KypPrintSheetProps {
   revision: KypRevision
@@ -89,6 +92,16 @@ function Kv({ label, value }: { label: string; value: string }) {
   )
 }
 
+/** One cell of the header info grid: small label over a bold value. */
+function Cell({ label, value, wide }: { label: string; value: string; wide?: boolean }) {
+  return (
+    <div className={`kyp-cell${wide ? " is-wide" : ""}`}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  )
+}
+
 function Bar({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={`kyp-bar${className ? ` ${className}` : ""}`}>{children}</div>
 }
@@ -111,6 +124,9 @@ export function KypPrintSheet({ revision: r, classifications = [], materialTypes
   const steps = [...r.steps].sort((a, b) => a.sortOrder - b.sortOrder)
   const kg = r.packing?.packingWeightKg?.trim() ?? ""
   const finalText = r.packing?.finalDescription?.trim() ?? ""
+  // K018: a long chain would shrink the chart to nothing on the first page, so it gets page 2 to itself.
+  const flowState = revisionToEditorState(r)
+  const ownPage = measureKypPrintFlow(flowState, materialTypes, processTypes, names).ownPage
 
   return (
     <div className="kyp-print-sheet" data-testid="kyp-print-sheet" data-status={statusCode}>
@@ -119,24 +135,27 @@ export function KypPrintSheet({ revision: r, classifications = [], materialTypes
 
       <div className="kyp-top">
         <div className="kyp-left">
-          <div className="kyp-box">
+          <div className="kyp-box kyp-head">
             <div className="kyp-title">
               <span>KNOW YOUR PRODUCT (KYP)</span>
               <span className={`kyp-rev${isDraft ? " is-draft" : ""}`} data-testid="kyp-print-rev">REV {r.revNo} · {statusCode}</span>
             </div>
-            <div className="kyp-head-body">
-              <dl className="kyp-kv">
-                <Kv label="Product name" value={r.kypName} />
-                <Kv label="Classification" value={classification} />
-                <Kv label="Development date" value={formatKypDate(h?.developmentDate ?? "")} />
-                <Kv label="Product descriptions" value={h?.productDescription ?? ""} />
-                <Kv label="Product descriptions display" value={h?.productDescDisplay ?? ""} />
-              </dl>
-              <div className="kyp-head-right">
+            <div className="kyp-hero">
+              <div className="kyp-hero-name">
+                <div className="kyp-label">Product name</div>
                 <div className="kyp-name" data-testid="kyp-print-name">{r.kypName}</div>
-                <div className="kyp-cust"><u>Customer ref.</u><b data-testid="kyp-print-customer">{h?.customerName ?? ""}</b></div>
+              </div>
+              <div className="kyp-cust">
+                <div className="kyp-label">Customer ref.</div>
+                <b data-testid="kyp-print-customer">{h?.customerName ?? ""}</b>
               </div>
             </div>
+            <dl className="kyp-kv">
+              <Cell label="Classification" value={classification} />
+              <Cell label="Development date" value={formatKypDate(h?.developmentDate ?? "")} />
+              <Cell label="Product descriptions" value={h?.productDescription ?? ""} wide />
+              <Cell label="Product descriptions display" value={h?.productDescDisplay ?? ""} wide />
+            </dl>
           </div>
 
           {groups.map((g) => (
@@ -168,7 +187,7 @@ export function KypPrintSheet({ revision: r, classifications = [], materialTypes
             </div>
           ))}
 
-          {steps.map((s) => {
+          {steps.map((s, si) => {
             const typeName = s.processTypeName || processTypes.find((p) => p.code === s.processTypeCode)?.name || s.processTypeCode.replaceAll("_", " ")
             const inputs = [...s.inputs].sort((a, b) => a.sortOrder - b.sortOrder)
             const twist = s.twistDirection === KypTwistDirection.KYP_TWIST_DIRECTION_S ? "S" : s.twistDirection === KypTwistDirection.KYP_TWIST_DIRECTION_Z ? "Z" : ""
@@ -180,7 +199,10 @@ export function KypPrintSheet({ revision: r, classifications = [], materialTypes
             const params = [...s.params].sort((a, b) => a.sortOrder - b.sortOrder)
             return (
               <div className="kyp-step" key={s.label} data-testid="kyp-print-step">
-                <Bar>Process - {s.label} : {typeName}</Bar>
+                <Bar className="kyp-step-bar">
+                  <span className="kyp-step-no" data-testid="kyp-print-step-no">{si + 1}</span>
+                  <span className="kyp-step-title">Process - {s.label} : <span className="kyp-chip" data-testid="kyp-print-step-type">{typeName}</span></span>
+                </Bar>
                 <div className="kyp-step-body">
                   {shown.length > 0 && (
                     <div className="kyp-io">
@@ -221,7 +243,7 @@ export function KypPrintSheet({ revision: r, classifications = [], materialTypes
           })}
 
           <div className="kyp-final" data-testid="kyp-print-final">
-            <Bar>Final / packing</Bar>
+            <Bar className="kyp-final-bar">Final / packing</Bar>
             <div className="kyp-final-body">
               <span>{finalText ? `FINAL: ${finalText}` : "FINAL"}</span>
               <span>PACKING {kg ? `${kg} KG` : "-"}</span>
@@ -241,10 +263,15 @@ export function KypPrintSheet({ revision: r, classifications = [], materialTypes
         </div>
       </div>
 
-      <div className="kyp-flow">
-        <Bar>Flow chart process</Bar>
-        <KypPrintFlow state={revisionToEditorState(r)} materialTypes={materialTypes} processTypes={processTypes}
-          serverNames={names} />
+      <div className={`kyp-flow${ownPage ? " is-own-page" : ""}`} data-testid="kyp-print-flow-block" data-own-page={ownPage ? "true" : "false"}>
+        <Bar>Flow chart process · {r.kypName}</Bar>
+        <KypPrintFlow state={flowState} materialTypes={materialTypes} processTypes={processTypes}
+          serverNames={names} ownPage={ownPage} />
+        <div className="kyp-legend" aria-hidden="true">
+          <span><i className="kyp-sw is-material" />Raw material</span>
+          <span><i className="kyp-sw is-step" />Process</span>
+          <span><i className="kyp-sw is-packing" />Packing</span>
+        </div>
       </div>
 
       <div className="kyp-foot">

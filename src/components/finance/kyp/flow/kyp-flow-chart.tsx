@@ -8,16 +8,18 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTheme } from "next-themes"
 import {
+  BaseEdge,
   Background,
   Controls,
+  EdgeLabelRenderer,
   Handle,
   MarkerType,
   Panel,
   Position,
   ReactFlow,
-  useEdgesState,
   useNodesState,
   type Edge,
+  type EdgeProps,
   type Node,
   type NodeProps,
 } from "@xyflow/react"
@@ -30,6 +32,7 @@ import type { KypEditorState } from "@/types/finance/kyp"
 import type { KypMaterialType, KypProcessType } from "@/types/generated/finance/v1/kyp_master"
 import { buildKypFlow, type KypFlowEdge, type KypFlowNode, type KypFlowNodeData } from "./kyp-flow-graph"
 import { autoArrangePositions, type FlowPositions } from "./kyp-flow-layout"
+import { routeKypEdges, type EdgeRoute } from "./kyp-flow-route"
 
 export interface KypFlowChartProps {
   state: Pick<KypEditorState, "materials" | "steps" | "packing">
@@ -67,6 +70,34 @@ function KypFlowNodeView({ data }: NodeProps<KypNode>) {
 }
 
 const nodeTypes = { kyp: KypFlowNodeView }
+
+type KypEdge = Edge<{ route?: EdgeRoute; text?: string }, "kyp">
+
+/**
+ * Edge drawn along its computed route (K018): a line that jumps over a layer goes around the nodes in between,
+ * and lines to one node end at different points. The route is recomputed while a node is dragged.
+ */
+function KypFlowEdgeView({ id, data, markerEnd }: EdgeProps<KypEdge>) {
+  const route = data?.route
+  if (!route) return null
+  return (
+    <>
+      <BaseEdge id={id} path={route.d} markerEnd={markerEnd} data-testid={`kyp-edge-${route.kind}`} />
+      {data?.text && (
+        <EdgeLabelRenderer>
+          <div
+            className="nodrag nopan pointer-events-none absolute rounded bg-background px-1 text-[11px] font-semibold"
+            style={{ transform: `translate(-50%, -50%) translate(${route.labelX}px, ${route.labelY}px)` }}
+          >
+            {data.text}
+          </div>
+        </EdgeLabelRenderer>
+      )}
+    </>
+  )
+}
+
+const edgeTypes = { kyp: KypFlowEdgeView }
 
 /** The value after it stayed unchanged for `ms` (the first value is returned at once). */
 function useSettled<T>(value: T, ms: number): T {
@@ -112,17 +143,22 @@ const KypFlowCanvas = memo(function KypFlowCanvas({ nodes: flowNodes, edges: flo
       id: n.id, type: "kyp", position: n.position, data: n.data, width: n.width, height: n.height,
       draggable: !readOnly, connectable: false, deletable: false,
     }))
-    const edges: Edge[] = flowEdges.map((e) => ({
-      id: e.id, source: e.source, target: e.target, label: e.label, type: "smoothstep", selectable: false,
-      markerEnd: { type: MarkerType.ArrowClosed },
-      labelStyle: { fontSize: 11, fontWeight: 600 },
-      labelBgPadding: [4, 2], labelBgBorderRadius: 4,
-    }))
-    return { nodes, edges }
-  }, [flowNodes, flowEdges, readOnly])
+    return { nodes }
+  }, [flowNodes, readOnly])
 
   const [nodes, setNodes, onNodesChange] = useNodesState<KypNode>(built.nodes)
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(built.edges)
+  // Routes follow the live node positions, so a dragged node takes its lines along.
+  const edges = useMemo(() => {
+    const rects = new Map(
+      nodes.map((n) => [n.id, { x: n.position.x, y: n.position.y, w: n.width ?? n.measured?.width ?? 0, h: n.height ?? n.measured?.height ?? 0 }]),
+    )
+    const routes = routeKypEdges(rects, flowEdges)
+    return flowEdges.map<KypEdge>((e) => ({
+      id: e.id, source: e.source, target: e.target, type: "kyp", selectable: false,
+      markerEnd: { type: MarkerType.ArrowClosed },
+      data: { route: routes.get(e.id), text: e.label },
+    }))
+  }, [nodes, flowEdges])
   const first = useRef(true)
   useEffect(() => {
     if (first.current) {
@@ -130,8 +166,7 @@ const KypFlowCanvas = memo(function KypFlowCanvas({ nodes: flowNodes, edges: flo
       return
     }
     setNodes(built.nodes)
-    setEdges(built.edges)
-  }, [built, setNodes, setEdges])
+  }, [built, setNodes])
 
   const onDragStop = useCallback(
     (_e: unknown, node: Node) => {
@@ -146,8 +181,8 @@ const KypFlowCanvas = memo(function KypFlowCanvas({ nodes: flowNodes, edges: flo
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
         onNodeDragStop={onDragStop}
         colorMode={resolvedTheme === "dark" ? "dark" : "light"}
         fitView

@@ -3,6 +3,8 @@ import { describe, it, expect, vi } from "vitest"
 import { fireEvent, render, screen } from "@testing-library/react"
 
 import { KypFlowChart } from "@/components/finance/kyp/flow"
+import { buildKypFlow } from "@/components/finance/kyp/flow/kyp-flow-graph"
+import { realKypState } from "../fixtures/kyp-real-fixtures"
 import { autoArrangePositions, stepNodeId } from "@/components/finance/kyp/flow/kyp-flow-layout"
 import { KypSourceType, newMaterial, newStep, type KypEditorState } from "@/types/finance/kyp"
 
@@ -30,5 +32,13 @@ describe("KypFlowChart", () => {
     render(<KypFlowChart state={state()} materialTypes={[]} processTypes={[]} readOnly onPositionsChange={vi.fn()} />)
     expect(screen.getByTestId("kyp-flow-chart")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /auto arrange/i })).not.toBeInTheDocument()
+  })
+
+  it("VELOURA: the A1 -> C line is rendered as a detour next to the direct lines (K018)", () => {
+    const { container } = render(<KypFlowChart state={realKypState("veloura")} materialTypes={[]} processTypes={[]} readOnly />)
+    // the canvas has no layout size in jsdom, so check the model the canvas draws from
+    expect(container.querySelector('[data-testid="kyp-flow-chart"]')).toBeInTheDocument()
+    const flow = buildKypFlow(realKypState("veloura"), { materialTypes: [], processTypes: [] })
+    expect([...flow.routes.values()].filter((r) => r.kind === "detour")).toHaveLength(1)
   })
 })
