@@ -100,7 +100,7 @@ describe("KypPrintSheet", () => {
   it("K018: every field stays on the sheet; processes are numbered with a type chip; flow nodes are tinted per kind", () => {
     render(<KypPrintSheet revision={stage()} {...props} />)
     const sheet = screen.getByTestId("kyp-print-sheet")
-    for (const t of ["Product name", "Classification", "Development date", "Product descriptions", "Product descriptions display", "Customer ref.", "SR.No", "Notes", "Melange Dopedyed", "17 September 2026", "TCM 1800 STAGE", "BROTHER", "Raw material -1", "Raw material -2", "Final / packing", "PACKING 2.5 KG"]) {
+    for (const t of ["Product name", "Classification", "Development date", "Product descriptions", "Product descriptions display", "Customer ref.", "SR.No", "Melange Dopedyed", "17 September 2026", "TCM 1800 STAGE", "BROTHER", "Raw material -1", "Raw material -2", "Final / packing", "PACKING 2.5 KG"]) {
       expect(sheet, t).toHaveTextContent(new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"))
     }
     expect(screen.getAllByTestId("kyp-print-step-no").map((n) => n.textContent)).toEqual(["1", "2", "3", "4", "5"])
@@ -122,6 +122,26 @@ describe("KypPrintSheet", () => {
       expect(screen.getByTestId("kyp-print-flow-block")).toHaveAttribute("data-own-page", "false")
       u.unmount()
     }
+  })
+
+  it("K019: no side column; SR.No is a header cell (filled or empty); Notes is one block between the info grid and the raw material, only when there is text", () => {
+    const u = render(<KypPrintSheet revision={helios2()} {...props} />)
+    expect(document.querySelector(".kyp-right, .kyp-left, .kyp-sr")).toBeNull()
+    expect(screen.getByTestId("kyp-print-srno").closest(".kyp-kv")).not.toBeNull()
+    expect(screen.getByTestId("kyp-print-srno")).toHaveTextContent("")
+    const notes = screen.getByTestId("kyp-print-notes-block")
+    expect(notes).toHaveTextContent("TRIAL WE USED POY 250/36 WITH DOUBLE CREAL PROCESS")
+    const sheet = screen.getByTestId("kyp-print-sheet")
+    const pos = (el: Element) => Array.from(sheet.querySelectorAll("*")).indexOf(el)
+    expect(pos(sheet.querySelector(".kyp-kv")!)).toBeLessThan(pos(notes))
+    expect(pos(notes)).toBeLessThan(pos(screen.getAllByTestId("kyp-print-rm-group")[0]))
+    u.unmount()
+
+    const filled = helios2()
+    render(<KypPrintSheet revision={{ ...filled, notes: "", header: { ...filled.header!, srNo: "SR-0042" } }} {...props} />)
+    expect(screen.getByTestId("kyp-print-srno")).toHaveTextContent("SR-0042")
+    expect(screen.queryByTestId("kyp-print-notes-block")).toBeNull()
+    expect(screen.queryByTestId("kyp-print-notes")).toBeNull()
   })
 
   it("helpers: date format and wrapping", () => {

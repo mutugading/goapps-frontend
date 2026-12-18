@@ -1,8 +1,9 @@
 // KYP print sheet (K009, KD-06): one revision laid out like the legacy KYP sheet, for A4 landscape.
 // Pure presentational (no hooks, no theme), so the page, the tests and the static preview render identical markup.
-// Layout (K018): title strip, big product name + info grid, raw materials, numbered processes with a type chip,
-// final/packing on the left; SR.No and notes on the right; the flow chart below. A long process chain (see
-// measureKypPrintFlow) puts the flow chart on its own page 2. A DRAFT is marked with a watermark and a banner.
+// Layout (K018, K019): everything runs the full A4 landscape width, top to bottom: title strip, big product name + info
+// grid (SR.No is one of its cells), the revision notes block (only when there is text), raw materials, numbered processes
+// with a type chip, final/packing, then the flow chart. A long process chain (see measureKypPrintFlow) puts the flow chart
+// on its own page 2. A DRAFT is marked with a watermark and a banner.
 // Colour code (same as the flow chart nodes): raw material = amber, process = blue, packing = green; every block also
 // has its own outline, so a black-and-white copy reads the same.
 
@@ -93,11 +94,11 @@ function Kv({ label, value }: { label: string; value: string }) {
 }
 
 /** One cell of the header info grid: small label over a bold value. */
-function Cell({ label, value, wide }: { label: string; value: string; wide?: boolean }) {
+function Cell({ label, value, wide, testId }: { label: string; value: string; wide?: boolean; testId?: string }) {
   return (
     <div className={`kyp-cell${wide ? " is-wide" : ""}`}>
       <dt>{label}</dt>
-      <dd>{value}</dd>
+      <dd data-testid={testId}>{value}</dd>
     </div>
   )
 }
@@ -134,131 +135,126 @@ export function KypPrintSheet({ revision: r, classifications = [], materialTypes
       {isDraft && <div className="kyp-draft-banner" data-testid="kyp-print-draft-banner">DRAFT - not released, not valid as a production document</div>}
 
       <div className="kyp-top">
-        <div className="kyp-left">
-          <div className="kyp-box kyp-head">
-            <div className="kyp-title">
-              <span>KNOW YOUR PRODUCT (KYP)</span>
-              <span className={`kyp-rev${isDraft ? " is-draft" : ""}`} data-testid="kyp-print-rev">REV {r.revNo} · {statusCode}</span>
-            </div>
-            <div className="kyp-hero">
-              <div className="kyp-hero-name">
-                <div className="kyp-label">Product name</div>
-                <div className="kyp-name" data-testid="kyp-print-name">{r.kypName}</div>
-              </div>
-              <div className="kyp-cust">
-                <div className="kyp-label">Customer ref.</div>
-                <b data-testid="kyp-print-customer">{h?.customerName ?? ""}</b>
-              </div>
-            </div>
-            <dl className="kyp-kv">
-              <Cell label="Classification" value={classification} />
-              <Cell label="Development date" value={formatKypDate(h?.developmentDate ?? "")} />
-              <Cell label="Product descriptions" value={h?.productDescription ?? ""} wide />
-              <Cell label="Product descriptions display" value={h?.productDescDisplay ?? ""} wide />
-            </dl>
+        <div className="kyp-box kyp-head">
+          <div className="kyp-title">
+            <span>KNOW YOUR PRODUCT (KYP)</span>
+            <span className={`kyp-rev${isDraft ? " is-draft" : ""}`} data-testid="kyp-print-rev">REV {r.revNo} · {statusCode}</span>
           </div>
-
-          {groups.map((g) => (
-            <div className="kyp-rm" key={g} data-testid="kyp-print-rm-group">
-              <div className="kyp-vert">{groups.length > 1 ? `Raw material -${g}` : "Raw material"}</div>
-              <div className="kyp-rm-types">
-                {runsOf(materialsOf(g), materialTypes).map((run, i) => (
-                  <div className="kyp-rm-type" key={`${run.typeCode}-${i}`}>
-                    <div className="kyp-vert">{run.typeLabel}</div>
-                    <table className="kyp-mt">
-                      <thead>
-                        <tr>
-                          <th>Material</th>
-                          {run.fields.map((f) => <th key={f}>{COLUMN[f].head}</th>)}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {run.rows.map((m) => (
-                          <tr key={m.refKey} data-testid="kyp-print-material">
-                            <td className="kyp-mt-name">{names.get(m.refKey) || kypMaterialName(m, materialTypes)}</td>
-                            {run.fields.map((f) => <td key={f}>{COLUMN[f].value(m)}</td>)}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ))}
-              </div>
+          <div className="kyp-hero">
+            <div className="kyp-hero-name">
+              <div className="kyp-label">Product name</div>
+              <div className="kyp-name" data-testid="kyp-print-name">{r.kypName}</div>
             </div>
-          ))}
-
-          {steps.map((s, si) => {
-            const typeName = s.processTypeName || processTypes.find((p) => p.code === s.processTypeCode)?.name || s.processTypeCode.replaceAll("_", " ")
-            const inputs = [...s.inputs].sort((a, b) => a.sortOrder - b.sortOrder)
-            const twist = s.twistDirection === KypTwistDirection.KYP_TWIST_DIRECTION_S ? "S" : s.twistDirection === KypTwistDirection.KYP_TWIST_DIRECTION_Z ? "Z" : ""
-            const output = s.outputText.trim() || [s.tpm && `TPM ${s.tpm}`, twist && `"${twist}"`].filter(Boolean).join(" ")
-            // A lone, plain output of the previous process (one end, no TOP/BOTTOM) is implied by the chain: the legacy sheet leaves it out.
-            const implied = inputs.length === 1 && inputs[0].sourceType === KypSourceType.KYP_SOURCE_TYPE_STEP && inputs[0].ends <= 1 &&
-              inputs[0].position === KypInputPosition.KYP_INPUT_POSITION_UNSPECIFIED
-            const shown = implied ? [] : inputs
-            const params = [...s.params].sort((a, b) => a.sortOrder - b.sortOrder)
-            return (
-              <div className="kyp-step" key={s.label} data-testid="kyp-print-step">
-                <Bar className="kyp-step-bar">
-                  <span className="kyp-step-no" data-testid="kyp-print-step-no">{si + 1}</span>
-                  <span className="kyp-step-title">Process - {s.label} : <span className="kyp-chip" data-testid="kyp-print-step-type">{typeName}</span></span>
-                </Bar>
-                <div className="kyp-step-body">
-                  {shown.length > 0 && (
-                    <div className="kyp-io">
-                      <div>
-                        {shown.map((x, i) => {
-                          const fromStep = x.sourceType === KypSourceType.KYP_SOURCE_TYPE_STEP
-                          const src = fromStep ? stepByLabel.get(x.sourceRef.toUpperCase()) : undefined
-                          const text = fromStep ? (src?.outputText.trim() || `Process ${x.sourceRef}`) : matName(x.sourceRef)
-                          const pos = x.position === KypInputPosition.KYP_INPUT_POSITION_TOP ? "TOP" : x.position === KypInputPosition.KYP_INPUT_POSITION_BOTTOM ? "BOTTOM" : ""
-                          return (
-                            <div className="kyp-in" key={i} data-testid="kyp-print-input">
-                              <span className="kyp-pos">{pos}</span>
-                              <span>{pos ? ": " : ""}{text}</span>
-                              <span className="kyp-ends">{x.ends > 1 ? `X${x.ends}` : ""}</span>
-                            </div>
-                          )
-                        })}
-                      </div>
-                      <div className="kyp-brace" aria-hidden="true" />
-                      <div className="kyp-out" data-testid="kyp-print-output">{output}</div>
-                    </div>
-                  )}
-                  {shown.length === 0 && output && <div className="kyp-out" data-testid="kyp-print-output">{output}</div>}
-                  {s.machines.length > 0 && (
-                    <div className="kyp-machines" data-testid="kyp-print-machines">{s.machines.map((m) => m.machineCode || m.machineName).join(", ")}</div>
-                  )}
-                  {params.length > 0 && (
-                    <dl className="kyp-params" data-testid="kyp-print-params">
-                      {params.map((p, i) => (
-                        <Kv key={i} label={p.label} value={[p.value, p.unit].filter(Boolean).join(" ")} />
-                      ))}
-                    </dl>
-                  )}
-                  {s.notes.trim() && <div className="kyp-step-note">{s.notes}</div>}
-                </div>
-              </div>
-            )
-          })}
-
-          <div className="kyp-final" data-testid="kyp-print-final">
-            <Bar className="kyp-final-bar">Final / packing</Bar>
-            <div className="kyp-final-body">
-              <span>{finalText ? `FINAL: ${finalText}` : "FINAL"}</span>
-              <span>PACKING {kg ? `${kg} KG` : "-"}</span>
+            <div className="kyp-cust">
+              <div className="kyp-label">Customer ref.</div>
+              <b data-testid="kyp-print-customer">{h?.customerName ?? ""}</b>
             </div>
           </div>
+          <dl className="kyp-kv">
+            <Cell label="Classification" value={classification} />
+            <Cell label="Development date" value={formatKypDate(h?.developmentDate ?? "")} />
+            <Cell label="SR.No" value={h?.srNo ?? ""} testId="kyp-print-srno" />
+            <Cell label="Product descriptions" value={h?.productDescription ?? ""} wide />
+            <Cell label="Product descriptions display" value={h?.productDescDisplay ?? ""} wide />
+          </dl>
         </div>
 
-        <div className="kyp-right">
-          <div className="kyp-sr">
-            <div className="kyp-sr-label">SR.No</div>
-            <div className="kyp-sr-value" data-testid="kyp-print-srno">{h?.srNo ?? ""}</div>
-          </div>
-          <div className="kyp-notes">
+        {r.notes.trim() && (
+          <div className="kyp-notes" data-testid="kyp-print-notes-block">
             <div className="kyp-notes-label">Notes</div>
             <div className="kyp-notes-text" data-testid="kyp-print-notes">{r.notes}</div>
+          </div>
+        )}
+
+        {groups.map((g) => (
+          <div className="kyp-rm" key={g} data-testid="kyp-print-rm-group">
+            <div className="kyp-vert">{groups.length > 1 ? `Raw material -${g}` : "Raw material"}</div>
+            <div className="kyp-rm-types">
+              {runsOf(materialsOf(g), materialTypes).map((run, i) => (
+                <div className="kyp-rm-type" key={`${run.typeCode}-${i}`}>
+                  <div className="kyp-vert">{run.typeLabel}</div>
+                  <table className="kyp-mt">
+                    <thead>
+                      <tr>
+                        <th>Material</th>
+                        {run.fields.map((f) => <th key={f}>{COLUMN[f].head}</th>)}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {run.rows.map((m) => (
+                        <tr key={m.refKey} data-testid="kyp-print-material">
+                          <td className="kyp-mt-name">{names.get(m.refKey) || kypMaterialName(m, materialTypes)}</td>
+                          {run.fields.map((f) => <td key={f}>{COLUMN[f].value(m)}</td>)}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+
+        {steps.map((s, si) => {
+          const typeName = s.processTypeName || processTypes.find((p) => p.code === s.processTypeCode)?.name || s.processTypeCode.replaceAll("_", " ")
+          const inputs = [...s.inputs].sort((a, b) => a.sortOrder - b.sortOrder)
+          const twist = s.twistDirection === KypTwistDirection.KYP_TWIST_DIRECTION_S ? "S" : s.twistDirection === KypTwistDirection.KYP_TWIST_DIRECTION_Z ? "Z" : ""
+          const output = s.outputText.trim() || [s.tpm && `TPM ${s.tpm}`, twist && `"${twist}"`].filter(Boolean).join(" ")
+          // A lone, plain output of the previous process (one end, no TOP/BOTTOM) is implied by the chain: the legacy sheet leaves it out.
+          const implied = inputs.length === 1 && inputs[0].sourceType === KypSourceType.KYP_SOURCE_TYPE_STEP && inputs[0].ends <= 1 &&
+            inputs[0].position === KypInputPosition.KYP_INPUT_POSITION_UNSPECIFIED
+          const shown = implied ? [] : inputs
+          const params = [...s.params].sort((a, b) => a.sortOrder - b.sortOrder)
+          return (
+            <div className="kyp-step" key={s.label} data-testid="kyp-print-step">
+              <Bar className="kyp-step-bar">
+                <span className="kyp-step-no" data-testid="kyp-print-step-no">{si + 1}</span>
+                <span className="kyp-step-title">Process - {s.label} : <span className="kyp-chip" data-testid="kyp-print-step-type">{typeName}</span></span>
+              </Bar>
+              <div className="kyp-step-body">
+                {shown.length > 0 && (
+                  <div className="kyp-io">
+                    <div>
+                      {shown.map((x, i) => {
+                        const fromStep = x.sourceType === KypSourceType.KYP_SOURCE_TYPE_STEP
+                        const src = fromStep ? stepByLabel.get(x.sourceRef.toUpperCase()) : undefined
+                        const text = fromStep ? (src?.outputText.trim() || `Process ${x.sourceRef}`) : matName(x.sourceRef)
+                        const pos = x.position === KypInputPosition.KYP_INPUT_POSITION_TOP ? "TOP" : x.position === KypInputPosition.KYP_INPUT_POSITION_BOTTOM ? "BOTTOM" : ""
+                        return (
+                          <div className="kyp-in" key={i} data-testid="kyp-print-input">
+                            <span className="kyp-pos">{pos}</span>
+                            <span>{pos ? ": " : ""}{text}</span>
+                            <span className="kyp-ends">{x.ends > 1 ? `X${x.ends}` : ""}</span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                    <div className="kyp-brace" aria-hidden="true" />
+                    <div className="kyp-out" data-testid="kyp-print-output">{output}</div>
+                  </div>
+                )}
+                {shown.length === 0 && output && <div className="kyp-out" data-testid="kyp-print-output">{output}</div>}
+                {s.machines.length > 0 && (
+                  <div className="kyp-machines" data-testid="kyp-print-machines">{s.machines.map((m) => m.machineCode || m.machineName).join(", ")}</div>
+                )}
+                {params.length > 0 && (
+                  <dl className="kyp-params" data-testid="kyp-print-params">
+                    {params.map((p, i) => (
+                      <Kv key={i} label={p.label} value={[p.value, p.unit].filter(Boolean).join(" ")} />
+                    ))}
+                  </dl>
+                )}
+                {s.notes.trim() && <div className="kyp-step-note">{s.notes}</div>}
+              </div>
+            </div>
+          )
+        })}
+
+        <div className="kyp-final" data-testid="kyp-print-final">
+          <Bar className="kyp-final-bar">Final / packing</Bar>
+          <div className="kyp-final-body">
+            <span>{finalText ? `FINAL: ${finalText}` : "FINAL"}</span>
+            <span>PACKING {kg ? `${kg} KG` : "-"}</span>
           </div>
         </div>
       </div>
