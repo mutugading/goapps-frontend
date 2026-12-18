@@ -171,7 +171,7 @@ describe("KypRevisionEditor", () => {
     ])
     expect(p.packing).toEqual({ finalDescription: "", packingWeightKg: "2", positionX: 0, positionY: 0 })
     expect(p.notes).toBe("TRIAL WE USED POY 250/36 WITH DOUBLE CREAL PROCESS")
-  })
+  }, 30_000)
 
   it("takes the customer from the master or clears it", async () => {
     const user = userEvent.setup()

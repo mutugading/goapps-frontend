@@ -15,6 +15,8 @@ import { CustomerCombobox } from "@/components/finance/customer/customer-combobo
 import { KypField, KypSelect } from "./kyp-fields"
 import { KypMaterialsEditor } from "./kyp-materials-editor"
 import { KypStepsEditor } from "./kyp-steps-editor"
+import { KypFlowChart } from "../flow"
+import { applyFlowMove } from "../flow/kyp-flow-layout"
 import {
   KYP_MAX_CUSTOMER_NAME_LEN,
   buildSaveRevisionPayload,
@@ -160,6 +162,19 @@ export function KypRevisionEditor({
         <CardContent>
           <KypStepsEditor steps={state.steps} materials={state.materials} materialTypes={materialTypes} processTypes={processTypes} serverNames={serverNames}
             readOnly={readOnly} onChange={(steps) => setState((s) => ({ ...s, steps }))} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-sm font-semibold">Flow chart</CardTitle>
+          <CardDescription>
+            Built from the materials and processes above. {readOnly ? "Read-only." : "Drag a node to move it; positions are saved with the draft."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <KypFlowChart state={state} materialTypes={materialTypes} processTypes={processTypes} readOnly={readOnly} serverNames={serverNames}
+            onPositionsChange={(moved) => setState((s) => applyFlowMove(s, moved))} />
         </CardContent>
       </Card>
 
