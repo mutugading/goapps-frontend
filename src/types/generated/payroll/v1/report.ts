@@ -194,6 +194,19 @@ export interface ExportReportResponse {
    * kept apart from skipped_count, which means something else per kind.
    */
   skippedNoHeadCount: number;
+  /**
+   * BANK only: the employees counted in skipped_count, ordered by NIK, with the pre-check reasons (D-117). Never
+   * carries an account number, account name, or amount. Empty for the other kinds.
+   */
+  bankRejected: BankRejectedEmployee[];
+}
+
+/** BankRejectedEmployee is one employee left out of the bank file by the pre-check (D-117). */
+export interface BankRejectedEmployee {
+  nik: string;
+  name: string;
+  /** Reasons joined by "; ", e.g. "rekening kosong; bank bukan MANDIRI". */
+  reason: string;
 }
 
 function createBaseExportReportRequest(): ExportReportRequest {
@@ -368,6 +381,7 @@ function createBaseExportReportResponse(): ExportReportResponse {
     rowCount: 0,
     skippedCount: 0,
     skippedNoHeadCount: 0,
+    bankRejected: [],
   };
 }
 
@@ -390,6 +404,9 @@ export const ExportReportResponse: MessageFns<ExportReportResponse> = {
     }
     if (message.skippedNoHeadCount !== 0) {
       writer.uint32(48).int32(message.skippedNoHeadCount);
+    }
+    for (const v of message.bankRejected) {
+      BankRejectedEmployee.encode(v!, writer.uint32(58).fork()).join();
     }
     return writer;
   },
@@ -449,6 +466,14 @@ export const ExportReportResponse: MessageFns<ExportReportResponse> = {
           message.skippedNoHeadCount = reader.int32();
           continue;
         }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.bankRejected.push(BankRejectedEmployee.decode(reader, reader.uint32()));
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -486,6 +511,11 @@ export const ExportReportResponse: MessageFns<ExportReportResponse> = {
         : isSet(object.skipped_no_head_count)
         ? globalThis.Number(object.skipped_no_head_count)
         : 0,
+      bankRejected: globalThis.Array.isArray(object?.bankRejected)
+        ? object.bankRejected.map((e: any) => BankRejectedEmployee.fromJSON(e))
+        : globalThis.Array.isArray(object?.bank_rejected)
+        ? object.bank_rejected.map((e: any) => BankRejectedEmployee.fromJSON(e))
+        : [],
     };
   },
 
@@ -509,6 +539,9 @@ export const ExportReportResponse: MessageFns<ExportReportResponse> = {
     if (message.skippedNoHeadCount !== 0) {
       obj.skippedNoHeadCount = Math.round(message.skippedNoHeadCount);
     }
+    if (message.bankRejected?.length) {
+      obj.bankRejected = message.bankRejected.map((e) => BankRejectedEmployee.toJSON(e));
+    }
     return obj;
   },
 
@@ -525,6 +558,99 @@ export const ExportReportResponse: MessageFns<ExportReportResponse> = {
     message.rowCount = object.rowCount ?? 0;
     message.skippedCount = object.skippedCount ?? 0;
     message.skippedNoHeadCount = object.skippedNoHeadCount ?? 0;
+    message.bankRejected = object.bankRejected?.map((e) => BankRejectedEmployee.fromPartial(e)) || [];
+    return message;
+  },
+};
+
+function createBaseBankRejectedEmployee(): BankRejectedEmployee {
+  return { nik: "", name: "", reason: "" };
+}
+
+export const BankRejectedEmployee: MessageFns<BankRejectedEmployee> = {
+  encode(message: BankRejectedEmployee, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.nik !== "") {
+      writer.uint32(10).string(message.nik);
+    }
+    if (message.name !== "") {
+      writer.uint32(18).string(message.name);
+    }
+    if (message.reason !== "") {
+      writer.uint32(26).string(message.reason);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): BankRejectedEmployee {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseBankRejectedEmployee();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.nik = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.name = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.reason = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): BankRejectedEmployee {
+    return {
+      nik: isSet(object.nik) ? globalThis.String(object.nik) : "",
+      name: isSet(object.name) ? globalThis.String(object.name) : "",
+      reason: isSet(object.reason) ? globalThis.String(object.reason) : "",
+    };
+  },
+
+  toJSON(message: BankRejectedEmployee): unknown {
+    const obj: any = {};
+    if (message.nik !== "") {
+      obj.nik = message.nik;
+    }
+    if (message.name !== "") {
+      obj.name = message.name;
+    }
+    if (message.reason !== "") {
+      obj.reason = message.reason;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<BankRejectedEmployee>): BankRejectedEmployee {
+    return BankRejectedEmployee.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<BankRejectedEmployee>): BankRejectedEmployee {
+    const message = createBaseBankRejectedEmployee();
+    message.nik = object.nik ?? "";
+    message.name = object.name ?? "";
+    message.reason = object.reason ?? "";
     return message;
   },
 };

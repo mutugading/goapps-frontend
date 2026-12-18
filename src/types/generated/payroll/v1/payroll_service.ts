@@ -18,6 +18,18 @@ import {
 } from "./attendance";
 import { ListAuditLogsRequest, ListAuditLogsResponse } from "./audit";
 import {
+  CreateHolidayRequest,
+  CreateHolidayResponse,
+  DeleteHolidayRequest,
+  DeleteHolidayResponse,
+  GetWorkdaysRequest,
+  GetWorkdaysResponse,
+  ListHolidaysRequest,
+  ListHolidaysResponse,
+  UpdateHolidayRequest,
+  UpdateHolidayResponse,
+} from "./calendar";
+import {
   CreateComponentRequest,
   CreateComponentResponse,
   GetComponentRequest,
@@ -732,6 +744,52 @@ export const PayrollServiceDefinition = {
       requestType: GetEmployeeSyncRunRequest,
       requestStream: false,
       responseType: GetEmployeeSyncRunResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ---------------------------------------------------------------------------
+     * Company holiday calendar + system work days (D-116, T207): read payroll.master.company.view, write
+     * payroll.master.company.update
+     * ---------------------------------------------------------------------------
+     */
+    listHolidays: {
+      name: "ListHolidays",
+      requestType: ListHolidaysRequest,
+      requestStream: false,
+      responseType: ListHolidaysResponse,
+      responseStream: false,
+      options: {},
+    },
+    createHoliday: {
+      name: "CreateHoliday",
+      requestType: CreateHolidayRequest,
+      requestStream: false,
+      responseType: CreateHolidayResponse,
+      responseStream: false,
+      options: {},
+    },
+    updateHoliday: {
+      name: "UpdateHoliday",
+      requestType: UpdateHolidayRequest,
+      requestStream: false,
+      responseType: UpdateHolidayResponse,
+      responseStream: false,
+      options: {},
+    },
+    deleteHoliday: {
+      name: "DeleteHoliday",
+      requestType: DeleteHolidayRequest,
+      requestStream: false,
+      responseType: DeleteHolidayResponse,
+      responseStream: false,
+      options: {},
+    },
+    getWorkdays: {
+      name: "GetWorkdays",
+      requestType: GetWorkdaysRequest,
+      requestStream: false,
+      responseType: GetWorkdaysResponse,
       responseStream: false,
       options: {},
     },

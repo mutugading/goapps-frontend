@@ -119,7 +119,7 @@ export interface Period {
   dateFrom: string;
   /** YYYY-MM-DD */
   dateTo: string;
-  /** OPEN | APPROVED | CLOSED. */
+  /** OPEN | DRAFT | APPROVED | CLOSED. */
   status: string;
   /** 0 = none. */
   activeRunId: number;

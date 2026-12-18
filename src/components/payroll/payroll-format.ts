@@ -79,6 +79,8 @@ export const PERM_SALARY_AMOUNT = "payroll.salary.amount.view"
 export const PERM_GL_EXPORT = "payroll.gl.export.execute"
 /** Add/edit/close GL setup and put/delete group map (T136, D-98 (2)). */
 export const PERM_GL_SETUP_UPDATE = "payroll.gl.setup.update"
+/** Add/edit/delete a holiday of the company calendar (T208, D-116 (1)); reading needs payroll.master.company.view. */
+export const PERM_CALENDAR_UPDATE = "payroll.master.company.update"
 
 /** Diff categories (07§4, T030c) shown in the Diff tab filter. */
 export const DIFF_CATEGORIES = [

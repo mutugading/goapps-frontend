@@ -74,3 +74,6 @@ export { SubsidyRulesTable, formatSubsidyBasis, formatSubsidyValidity, subsidySt
 export { SubsidyOverridesTable } from "./subsidy-overrides-table"
 export { AdditionsTable, AdditionTotalsTable, formatAdditionType } from "./addition-table"
 export { SyncRunsTable, SyncItemsTable, formatSyncCounts, syncRunMode } from "./empsync-tables"
+export { HolidaysTable } from "./holidays-table"
+export { HolidayFormDialog, type HolidayDialogMode } from "./holiday-form-dialog"
+export { WorkdaysCard, workdaysSourceLabel } from "./workdays-card"
