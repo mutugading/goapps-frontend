@@ -69,6 +69,8 @@ import {
   useGrantUnlockMBHead,
   useRejectUnlockMBHead,
 } from "@/hooks/finance/use-mb-head"
+import { isSupersedeConfirmationRequiredError } from "@/services/finance/mb-head-api"
+import { MbSupersedeConfirmDialog } from "@/components/finance/mb-recipe/mb-supersede-confirm-dialog"
 import { exceedsMbCompositionTotal } from "@/lib/finance/mb-composition-total"
 import type { MBHead, MBHeadEntryStatus } from "@/types/finance/mb-head"
 
@@ -92,11 +94,16 @@ export function MbRecipeActionBar({ mbHead, compositionTotalPct }: Props) {
     "reject" | "return-to-draft" | "unrevoke" | "request-unlock" | "reject-unlock" | null
   >(null)
 
+  const [supersedeOpen, setSupersedeOpen] = useState(false)
+
   const { hasPermission } = usePermissionContext()
   const canRejectPerm = hasPermission("finance.mb.head.reject")
   // K-30 (option A): Return to Draft reuses the existing submit permission — it hands the
   // MB Head back to whoever submits it. Deliberately NOT finance.mb.head.reject and NOT a new code.
   const canSubmitPerm = hasPermission("finance.mb.head.submit")
+  // Approve maps to its own code (SubmitMBHead / ApproveMBHead in auth_interceptor.go),
+  // so a drafter never sees an Approve button the backend would reject with 403.
+  const canApprovePerm = hasPermission("finance.mb.head.approve")
   // P10 (REVISED): the unlock RPCs no longer share ONE code. The user decided that a
   // requester must not be able to approve their own request, so the backend split the
   // interceptor mapping (auth_interceptor.go):
@@ -123,7 +130,7 @@ export function MbRecipeActionBar({ mbHead, compositionTotalPct }: Props) {
   const grantUnlockM = useGrantUnlockMBHead()
   const rejectUnlockM = useRejectUnlockMBHead()
 
-  const canSubmit = status === "DRAFT"
+  const canSubmit = status === "DRAFT" && canSubmitPerm
 
   // [R22] Block Submit in the UI when the composition total exceeds 100%. This is
   // a UI-side early warning, not a relaxation or replacement of the backend rule
@@ -147,7 +154,7 @@ export function MbRecipeActionBar({ mbHead, compositionTotalPct }: Props) {
   // Offering Approve on APPROVED would work technically (the backend accepts that origin),
   // but it is a NEW affordance, not part of the "remove the Validate button" decision, so
   // it is left for the user to decide rather than invented here.
-  const canApprove = status === "SUBMITTED" || status === "UN_APPROVED"
+  const canApprove = (status === "SUBMITTED" || status === "UN_APPROVED") && canApprovePerm
   // 2026-08-26: ~~canUnApprove~~ and ~~canRevoke~~ removed — both features are gone.
   // K-2/K-25: Reject is only offered from SUBMITTED, and only to holders of
   // finance.mb.head.reject.
@@ -190,7 +197,14 @@ export function MbRecipeActionBar({ mbHead, compositionTotalPct }: Props) {
         </Button>
       )}
       {canApprove && (
-        <Button size="sm" disabled={approveM.isPending} onClick={() => approveM.mutate(mbHead.mbhId)}>
+        <Button size="sm" disabled={approveM.isPending} onClick={() =>
+            approveM.mutate(mbHead.mbhId, {
+              onError: (err) => {
+                if (isSupersedeConfirmationRequiredError(err)) setSupersedeOpen(true)
+              },
+            })
+          }
+        >
           {approveM.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Approve
         </Button>
@@ -236,6 +250,17 @@ export function MbRecipeActionBar({ mbHead, compositionTotalPct }: Props) {
         </Button>
       )}
     </div>
+      {!mbHead.mbhIsActive && (canSubmit || canApprove) && (
+        // Inactive heads are skipped by MB batch, the re-validate recompute and push to head,
+        // so approving one never refreshes its cost snapshots (export keeps the old RM lines).
+        <Alert className="w-full min-w-[240px] sm:min-w-[380px] md:min-w-[460px] border-amber-500/50">
+          <AlertDescription className="text-xs sm:text-sm break-words">
+            This recipe is inactive. Approving it saves the recipe, but MB batch, the automatic
+            cost recompute and push to head skip inactive recipes, so its cost snapshots and
+            the cost-calc export stay unchanged. Activate it (Edit → Active) first if it is used.
+          </AlertDescription>
+        </Alert>
+      )}
       {submitBlockedByTotal && (
         // [P8-T1] Rendered as its own row below the button group (a sibling of the
         // flex-wrap button row above, not a child of it) so the button group's width
@@ -254,6 +279,10 @@ export function MbRecipeActionBar({ mbHead, compositionTotalPct }: Props) {
             the composition before submitting.
           </AlertDescription>
         </Alert>
+      )}
+
+      {supersedeOpen && (
+        <MbSupersedeConfirmDialog open mbhId={mbHead.mbhId} onOpenChange={setSupersedeOpen} />
       )}
 
       <ReasonDialog

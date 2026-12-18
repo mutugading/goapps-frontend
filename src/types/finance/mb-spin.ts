@@ -63,7 +63,7 @@ export type { MBSpinRecalcSkipped } from "@/types/generated/finance/v1/yarn_mast
 // ============================================================================
 
 import { ActiveFilter } from "@/types/generated/finance/v1/uom"
-import type { MBSpinRecalcSkipped } from "@/types/generated/finance/v1/yarn_master"
+import type { MBSpin, MBSpinRecalcSkipped } from "@/types/generated/finance/v1/yarn_master"
 import {
   normalizeDozingImpactRow,
   type NormalizedDozingImpactRow,
@@ -85,10 +85,16 @@ export interface ListMBSpinsParams {
   activeFilter?: ActiveFilter
   sortBy?: string
   sortOrder?: string
+  // P7 — FG (POY) filter, free-text FG search (≤200 chars), and superseded-spin visibility.
+  fgProductId?: number
+  fgSearch?: string
+  includeSuperseded?: boolean
+  // Shade filter, loose match (case, spaces, dashes ignored). Empty = no filter.
+  shadeCode?: string
 }
 
 export interface ExportMBSpinsParams {
-  mbhId?: number
+  mbhId?: string | number
   activeFilter?: ActiveFilter
 }
 
@@ -221,4 +227,173 @@ export function normalizeMBSpinDuplicateImpact(
     impactTotalLocked: Number(raw.impactTotalLocked ?? raw.impact_total_locked ?? 0),
     impactTruncated: raw.impactTruncated ?? raw.impact_truncated ?? false,
   }
+}
+
+// ============================================================================
+// P7 — Un-supersede (revert a supersede of a legacy spin)
+// ============================================================================
+
+export type {
+  UnsupersedeMBSpinRequest,
+  UnsupersedeMBSpinResponse,
+  MBUnsupersedeSkippedParam,
+} from "@/types/generated/finance/v1/yarn_master"
+
+import { rawNumbers, rawRecords, rawStrings, toBoolean, toNumber, toStringValue, type RawRecord } from "@/types/finance/raw-coerce"
+
+export interface NormalizedUnsupersedeSkippedParam {
+  cppValueId: number
+  productSysId: number
+  productCode: string
+  paramCode: string
+  reason: string
+}
+
+export interface NormalizedUnsupersedeResult {
+  /** Restored spin as returned by the backend (null when the BFF sent none). */
+  spin: MBSpin | null
+  paramsReverted: number
+  skipped: NormalizedUnsupersedeSkippedParam[]
+}
+
+/** Normalizes the un-supersede envelope (BFF forwards data / paramsReverted / skipped). */
+export function normalizeUnsupersedeResult(raw: RawRecord | undefined | null): NormalizedUnsupersedeResult {
+  const r = (raw ?? {}) as RawRecord
+  return {
+    spin: (r.data ?? null) as MBSpin | null,
+    paramsReverted: toNumber(r.paramsReverted ?? r.params_reverted),
+    skipped: rawRecords(r.skipped).map((s) => ({
+      cppValueId: toNumber(s.cppValueId ?? s.cpp_value_id),
+      productSysId: toNumber(s.productSysId ?? s.product_sys_id),
+      productCode: toStringValue(s.productCode ?? s.product_code),
+      paramCode: toStringValue(s.paramCode ?? s.param_code),
+      reason: toStringValue(s.reason),
+    })),
+  }
+}
+
+// ============================================================================
+// Replace spin (RPC PreviewReplaceMBSpin / ReplaceMBSpin)
+// ============================================================================
+
+export interface NormalizedReplaceSpinInfo {
+  spinId: string
+  spinCode: string
+  shadeCode: string
+  headId: string
+  headCode: string
+}
+
+export interface NormalizedReplaceAffectedProduct {
+  productSysId: number
+  productCode: string
+  productName: string
+  paramRows: number
+  locked: boolean
+}
+
+export interface NormalizedReplacePreview {
+  oldSpin: NormalizedReplaceSpinInfo
+  newSpin: NormalizedReplaceSpinInfo
+  affectedProducts: NormalizedReplaceAffectedProduct[]
+  totalParamRows: number
+  willDeactivateHead: boolean
+  willDeactivateProduct: boolean
+  warnings: string[]
+}
+
+export interface NormalizedReplaceResult {
+  batchId: string
+  repointedRows: number
+  affectedProductIds: number[]
+  deactivatedHeadIds: string[]
+  deactivatedProductIds: number[]
+  warnings: string[]
+}
+
+function normalizeReplaceSpinInfo(raw: unknown): NormalizedReplaceSpinInfo {
+  const r = (raw ?? {}) as RawRecord
+  return {
+    spinId: toStringValue(r.spinId ?? r.spin_id),
+    spinCode: toStringValue(r.spinCode ?? r.spin_code),
+    shadeCode: toStringValue(r.shadeCode ?? r.shade_code),
+    headId: toStringValue(r.headId ?? r.head_id),
+    headCode: toStringValue(r.headCode ?? r.head_code),
+  }
+}
+
+/** Normalizes MBReplacePreview (camelCase or snake_case). */
+export function normalizeReplacePreview(raw: RawRecord | undefined | null): NormalizedReplacePreview {
+  const r = (raw ?? {}) as RawRecord
+  return {
+    oldSpin: normalizeReplaceSpinInfo(r.oldSpin ?? r.old_spin),
+    newSpin: normalizeReplaceSpinInfo(r.newSpin ?? r.new_spin),
+    affectedProducts: rawRecords(r.affectedProducts ?? r.affected_products).map((p) => ({
+      productSysId: toNumber(p.productSysId ?? p.product_sys_id),
+      productCode: toStringValue(p.productCode ?? p.product_code),
+      productName: toStringValue(p.productName ?? p.product_name),
+      paramRows: toNumber(p.paramRows ?? p.param_rows),
+      locked: toBoolean(p.locked),
+    })),
+    totalParamRows: toNumber(r.totalParamRows ?? r.total_param_rows),
+    willDeactivateHead: toBoolean(r.willDeactivateHead ?? r.will_deactivate_head),
+    willDeactivateProduct: toBoolean(r.willDeactivateProduct ?? r.will_deactivate_product),
+    warnings: rawStrings(r.warnings),
+  }
+}
+
+/** Normalizes MBReplaceResult. */
+export function normalizeReplaceResult(raw: RawRecord | undefined | null): NormalizedReplaceResult {
+  const r = (raw ?? {}) as RawRecord
+  return {
+    batchId: toStringValue(r.batchId ?? r.batch_id),
+    repointedRows: toNumber(r.repointedRows ?? r.repointed_rows),
+    affectedProductIds: rawNumbers(r.affectedProductIds ?? r.affected_product_ids),
+    deactivatedHeadIds: rawStrings(r.deactivatedHeadIds ?? r.deactivated_head_ids),
+    deactivatedProductIds: rawNumbers(r.deactivatedProductIds ?? r.deactivated_product_ids),
+    warnings: rawStrings(r.warnings),
+  }
+}
+
+/**
+ * Builds the error message for a failed BFF envelope: validationErrors
+ * ("field: message", joined by "; ") win over base.message, then the fallback.
+ */
+export function buildBaseErrorMessage(
+  base: { message?: string; validationErrors?: unknown } | undefined | null,
+  fallback: string
+): string {
+  const parts = rawRecords(base?.validationErrors)
+    .map((v) => {
+      const field = toStringValue(v.field)
+      const msg = toStringValue(v.message)
+      return field && msg ? `${field}: ${msg}` : msg || field
+    })
+    .filter(Boolean)
+  if (parts.length > 0) return parts.join("; ")
+  return base?.message || fallback
+}
+
+/**
+ * Reads MBSpin.fg_follows_recipe (read-only; true when the backend would reject
+ * a manual FG edit with ErrFgFollowsRecipe). Accepts camelCase and snake_case,
+ * defaults to false for older responses.
+ */
+export function normalizeFgFollowsRecipe(raw: unknown): boolean {
+  const r = (raw ?? {}) as RawRecord
+  return (r.fgFollowsRecipe ?? r.fg_follows_recipe) === true
+}
+
+/**
+ * LDR Final = run LDR when present, else calculated + adjustment (adjustment null = 0).
+ * Null when there is neither. Mirrors the backend cost reader `mbs_ldr_final`.
+ */
+export function ldrFinal(s: {
+  mbsRunLdrPct?: number | null
+  mbsLdrCalculatedPct?: number | null
+  mbsLdrAdjustmentPct?: number | null
+}): number | null {
+  if (s.mbsRunLdrPct != null) return s.mbsRunLdrPct
+  if (s.mbsLdrCalculatedPct == null) return null
+  return s.mbsLdrCalculatedPct + (s.mbsLdrAdjustmentPct ?? 0)
 }

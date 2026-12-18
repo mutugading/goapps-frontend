@@ -43,6 +43,33 @@ vi.mock("@/hooks/finance/use-mb-dozing", () => ({
   }),
 }))
 
+// P7: FG (POY) required; stubbed as a number input (real picker: fg-poy-combobox.test.tsx).
+vi.mock("@/components/finance/comboboxes/fg-poy-combobox", () => ({
+  FgPoyCombobox: ({
+    value,
+    shadeCode,
+    onChange,
+  }: {
+    value?: number
+    shadeCode?: string
+    onChange: (id: number) => void
+  }) => (
+    <input
+      data-testid="fg-input"
+      data-shade={shadeCode ?? ""}
+      aria-label="FG picker"
+      value={value ?? ""}
+      onChange={(e) => onChange(Number(e.target.value))}
+    />
+  ),
+}))
+
+vi.mock("@/components/finance/mb-recipe/fields/mb-cross-section-select", () => ({
+  MBCrossSectionSelect: ({ value, onChange }: { value?: string; onChange: (v: string) => void }) => (
+    <input data-testid="cs-input" aria-label="Cross Section" value={value ?? ""} onChange={(e) => onChange(e.target.value)} />
+  ),
+}))
+
 import { MBSpinDuplicateDialog } from "@/components/finance/mb-spin/mb-spin-duplicate-dialog"
 import type { MBSpin } from "@/types/finance/mb-spin"
 
@@ -53,6 +80,8 @@ const spin = {
   mbsDenier: 150,
   mbsFilament: 48,
   mbsIsActive: true,
+  mbsShadeCode: "SH-1",
+  fgProductId: 42,
 } as MBSpin
 
 beforeEach(() => {
@@ -68,11 +97,13 @@ beforeEach(() => {
 })
 
 describe("MBSpinDuplicateDialog — P4-T5 editable name/denier/filament override", () => {
-  it("prefills Name as a SUFFIX '<source> (copy)', not a prefix", () => {
+  it("prefills Name with the parent name, read-only, no ' (copy)' suffix", () => {
     render(<MBSpinDuplicateDialog open onOpenChange={() => {}} mbSpin={spin} />)
 
-    expect(screen.getByLabelText(/^name/i)).toHaveValue("Sample Spin (copy)")
-    expect(screen.queryByDisplayValue("(copy) Sample Spin")).not.toBeInTheDocument()
+    const name = screen.getByLabelText(/^name/i)
+    expect(name).toHaveValue("Sample Spin")
+    expect(name).toHaveAttribute("readonly")
+    expect(screen.queryByDisplayValue(/\(copy\)/)).not.toBeInTheDocument()
   })
 
   it("prefills Denier and Filament from the source spin's current values", () => {
@@ -86,9 +117,7 @@ describe("MBSpinDuplicateDialog — P4-T5 editable name/denier/filament override
     const user = userEvent.setup()
     render(<MBSpinDuplicateDialog open onOpenChange={() => {}} mbSpin={spin} />)
 
-    const name = screen.getByLabelText(/^name/i)
-    await user.clear(name)
-    await user.type(name, "Edited Spin Name")
+    await user.type(screen.getByLabelText(/^name/i), " edited") // read-only: ignored
 
     const denier = screen.getByLabelText(/denier/i)
     await user.clear(denier)
@@ -98,6 +127,9 @@ describe("MBSpinDuplicateDialog — P4-T5 editable name/denier/filament override
     await user.clear(filament)
     await user.type(filament, "72")
 
+    await user.clear(screen.getByTestId("fg-input"))
+    await user.type(screen.getByTestId("fg-input"), "42")
+
     await user.click(screen.getByRole("button", { name: /^duplicate$/i }))
 
     await waitFor(() => expect(duplicateMutateAsync).toHaveBeenCalledTimes(1))
@@ -105,10 +137,46 @@ describe("MBSpinDuplicateDialog — P4-T5 editable name/denier/filament override
     expect(payload).toEqual({
       mbhId: spin.mbsMbhId,
       mbsId: spin.mbsId,
-      mbsMgtName: "Edited Spin Name",
+      mbsMgtName: "Sample Spin",
       mbsDenier: 300,
       mbsFilament: 72,
+      fgProductId: 42,
     })
+  })
+})
+
+describe("MBSpinDuplicateDialog — optional LDR", () => {
+  async function submitWithLdr(ldr?: string) {
+    const user = userEvent.setup()
+    render(<MBSpinDuplicateDialog open onOpenChange={() => {}} mbSpin={spin} />)
+    await user.clear(screen.getByTestId("fg-input"))
+    await user.type(screen.getByTestId("fg-input"), "42")
+    if (ldr !== undefined) await user.type(screen.getByLabelText(/ldr \(optional\)/i), ldr)
+    await user.click(screen.getByRole("button", { name: /^duplicate$/i }))
+  }
+
+  it("omits mbsRunLdrPct when the LDR field is empty", async () => {
+    await submitWithLdr()
+    await waitFor(() => expect(duplicateMutateAsync).toHaveBeenCalledTimes(1))
+    expect(duplicateMutateAsync.mock.calls[0][0].mbsRunLdrPct).toBeUndefined()
+  })
+
+  it("sends the LDR as a number when set", async () => {
+    await submitWithLdr("0.1234")
+    await waitFor(() => expect(duplicateMutateAsync).toHaveBeenCalledTimes(1))
+    expect(duplicateMutateAsync.mock.calls[0][0].mbsRunLdrPct).toBe(0.1234)
+  })
+
+  it("rejects zero and more than 4 decimals", async () => {
+    await submitWithLdr("0")
+    expect(await screen.findByText(/greater than zero/i, { selector: "p" })).toBeInTheDocument()
+    expect(duplicateMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it("rejects 5 decimals", async () => {
+    await submitWithLdr("0.12345")
+    await waitFor(() => expect(document.body.textContent).toMatch(/at most 4 decimals/i))
+    expect(duplicateMutateAsync).not.toHaveBeenCalled()
   })
 })
 
@@ -139,6 +207,8 @@ describe("MBSpinDuplicateDialog — P7-T6 skip/impact summary", () => {
     const user = userEvent.setup()
     render(<MBSpinDuplicateDialog open onOpenChange={() => {}} mbSpin={spin} />)
 
+    await user.clear(screen.getByTestId("fg-input"))
+    await user.type(screen.getByTestId("fg-input"), "42")
     await user.click(screen.getByRole("button", { name: /^duplicate$/i }))
 
     expect(await screen.findByTestId("duplicate-impact-summary")).toBeInTheDocument()
@@ -171,6 +241,8 @@ describe("MBSpinDuplicateDialog — P7-T6 skip/impact summary", () => {
     const user = userEvent.setup()
     render(<MBSpinDuplicateDialog open onOpenChange={onOpenChange} mbSpin={spin} />)
 
+    await user.clear(screen.getByTestId("fg-input"))
+    await user.type(screen.getByTestId("fg-input"), "42")
     await user.click(screen.getByRole("button", { name: /^duplicate$/i }))
 
     await waitFor(() => expect(duplicateMutateAsync).toHaveBeenCalledTimes(1))
@@ -186,6 +258,8 @@ describe("MBSpinDuplicateDialog — P7-T6 skip/impact summary", () => {
     const user = userEvent.setup()
     render(<MBSpinDuplicateDialog open onOpenChange={onOpenChange} mbSpin={spin} />)
 
+    await user.clear(screen.getByTestId("fg-input"))
+    await user.type(screen.getByTestId("fg-input"), "42")
     await user.click(screen.getByRole("button", { name: /^duplicate$/i }))
 
     await waitFor(() => expect(duplicateMutateAsync).toHaveBeenCalledTimes(1))
@@ -274,5 +348,116 @@ describe("MBSpinDuplicateDialog — P7-T3 live LDR preview", () => {
     await new Promise((resolve) => setTimeout(resolve, 600))
     expect(calculatePreviewMutate).not.toHaveBeenCalled()
     expect(screen.queryByTestId("duplicate-ldr-preview")).not.toBeInTheDocument()
+  })
+
+  it("does not preview from run LDR / LDR Rencana when calculated is empty (backend scales calc only)", async () => {
+    const user = userEvent.setup()
+    render(<MBSpinDuplicateDialog open onOpenChange={() => {}} mbSpin={{ ...spin, mbsRunLdrPct: 2, mbsLdrPrsn: 2 }} />)
+
+    const denier = screen.getByLabelText(/denier/i)
+    await user.clear(denier)
+    await user.type(denier, "300")
+
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(calculatePreviewMutate).not.toHaveBeenCalled()
+    expect(screen.queryByTestId("duplicate-ldr-preview")).not.toBeInTheDocument()
+  })
+})
+
+describe("MBSpinDuplicateDialog — P7 FG (POY) required, shade locked", () => {
+  it("blocks submit without FG and locks the shade to the source spin", async () => {
+    const user = userEvent.setup()
+    render(<MBSpinDuplicateDialog open onOpenChange={() => {}} mbSpin={{ ...spin, fgProductId: 0 }} />)
+    expect(screen.getByTestId("fg-input")).toHaveAttribute("data-shade", "SH-1")
+    expect(screen.getByText(/locked from source/i)).toHaveTextContent("SH-1")
+    await user.click(screen.getByRole("button", { name: /^duplicate$/i }))
+    expect(await screen.findByText(/FG Product \(POY\) is required/i)).toBeInTheDocument()
+    expect(duplicateMutateAsync).not.toHaveBeenCalled()
+  })
+})
+
+describe("MBSpinDuplicateDialog — FG is not pre-filled from the source (P7-R1)", () => {
+  it("starts with an empty FG even when the source has one, and blocks submit", async () => {
+    const user = userEvent.setup()
+    render(<MBSpinDuplicateDialog open onOpenChange={() => {}} mbSpin={spin} />)
+    expect(screen.getByTestId("fg-input")).toHaveValue("")
+    await user.click(screen.getByRole("button", { name: /^duplicate$/i }))
+    expect(await screen.findByText(/FG Product \(POY\) is required/i)).toBeInTheDocument()
+    expect(duplicateMutateAsync).not.toHaveBeenCalled()
+  })
+})
+
+describe("MBSpinDuplicateDialog — replace hint", () => {
+  it("shows the Replace hint on a live-spin conflict, and the raw message otherwise", async () => {
+    const user = userEvent.setup()
+    for (const [msg, expected] of [
+      ["a live spin already exists for this shade", /use Replace with/i],
+      ["fg_product_id: must be greater than 0", null],
+    ] as const) {
+      duplicateMutateAsync.mockRejectedValueOnce(new Error(msg))
+      const { unmount } = render(<MBSpinDuplicateDialog open onOpenChange={() => {}} mbSpin={spin} />)
+      await user.type(screen.getByTestId("fg-input"), "42")
+      await user.click(screen.getByRole("button", { name: /^duplicate$/i }))
+      if (expected) expect(await screen.findByTestId("duplicate-submit-error")).toHaveTextContent(expected)
+      else await waitFor(() => expect(screen.queryByTestId("duplicate-submit-error")).toBeNull())
+      unmount()
+    }
+  })
+})
+
+describe("MBSpinDuplicateDialog — cross section", () => {
+  const csSpin = { ...spin, mbsCrossSection: "RND", mbsLdrCalculatedPct: 10 } as MBSpin
+
+  async function submit(user: ReturnType<typeof userEvent.setup>) {
+    await user.clear(screen.getByTestId("fg-input"))
+    await user.type(screen.getByTestId("fg-input"), "42")
+    await user.click(screen.getByRole("button", { name: /^duplicate$/i }))
+    await waitFor(() => expect(duplicateMutateAsync).toHaveBeenCalledTimes(1))
+    return duplicateMutateAsync.mock.calls[0][0]
+  }
+
+  it("defaults to the source cross section and omits it when unchanged", async () => {
+    const user = userEvent.setup()
+    render(<MBSpinDuplicateDialog open onOpenChange={() => {}} mbSpin={csSpin} />)
+    expect(screen.getByTestId("cs-input")).toHaveValue("RND")
+    expect((await submit(user)).mbsCrossSection).toBeUndefined()
+  })
+
+  it("sends mbsCrossSection when changed and shows the cross-section LDR as the main number", async () => {
+    calculatePreviewMutate.mockImplementation((payload: unknown, opts?: { onSuccess?: (r: unknown) => void }) => {
+      const p = payload as { mode: string }
+      opts?.onSuccess?.(p.mode === "XSECTION" ? { ...(calculatePreviewResult as object), resultLdr: 12 } : calculatePreviewResult)
+    })
+    const user = userEvent.setup()
+    render(<MBSpinDuplicateDialog open onOpenChange={() => {}} mbSpin={csSpin} />)
+    const cs = screen.getByTestId("cs-input")
+    await user.clear(cs)
+    await user.type(cs, "TBL")
+
+    const ref = await screen.findByTestId("duplicate-ldr-xsection-ref", undefined, { timeout: 2000 })
+    expect(ref).toHaveTextContent("12%")
+    expect(ref).toHaveClass("font-semibold")
+    expect(screen.getByText(/cross section TBL/i)).toBeInTheDocument()
+    // the non-converted value moves to the small secondary line
+    expect(screen.getByTestId("duplicate-ldr-preview-value")).toHaveClass("text-xs")
+    expect(screen.queryByTestId("duplicate-ldr-final")).not.toBeInTheDocument()
+    expect(calculatePreviewMutate.mock.calls.some(([p]) => (p as { mode: string }).mode === "XSECTION")).toBe(true)
+    expect((await submit(user)).mbsCrossSection).toBe("TBL")
+  })
+
+  it("'Use as LDR' saves the cross-section value as the clone LDR", async () => {
+    calculatePreviewMutate.mockImplementation((payload: unknown, opts?: { onSuccess?: (r: unknown) => void }) => {
+      const p = payload as { mode: string }
+      opts?.onSuccess?.(p.mode === "XSECTION" ? { ...(calculatePreviewResult as object), resultLdr: 1.76184089330828 } : calculatePreviewResult)
+    })
+    const user = userEvent.setup()
+    render(<MBSpinDuplicateDialog open onOpenChange={() => {}} mbSpin={csSpin} />)
+    const cs = screen.getByTestId("cs-input")
+    await user.clear(cs)
+    await user.type(cs, "TBL")
+    await screen.findByTestId("duplicate-ldr-xsection-ref", undefined, { timeout: 2000 })
+    await user.click(screen.getByRole("button", { name: /use as ldr/i }))
+    expect(screen.getByLabelText(/ldr \(optional\)/i)).toHaveValue(1.7618)
+    expect((await submit(user)).mbsRunLdrPct).toBe(1.7618)
   })
 })

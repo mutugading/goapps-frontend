@@ -20,19 +20,29 @@ import { CalculateButton } from "@/components/finance/calc-jobs/calculate-button
 import { ProductParametersTab } from "@/components/finance/cost-product-master/parameters-tab"
 import { ProductRoutingTab } from "@/components/finance/cost-product-master/routing-tab"
 import { ProductAuditTab } from "@/components/finance/cost-product-master/audit-tab"
+import { ProductRmUsageTab } from "@/components/finance/cost-product-master/product-rm-usage-tab"
+import { RmDenierOverrideTab } from "@/components/finance/cost-product-master/rm-denier-override-tab"
 import { CostHistoryTab } from "@/components/finance/cost-results/cost-history-tab"
 import { ProductTypeName } from "@/components/common/product-type-name"
 import { ProductMasterFormDialog } from "@/components/finance/cost-product-master/product-master-form-dialog"
 import { UnlockProductMasterDialog } from "@/components/finance/cost-product-master/unlock-dialog"
 import { MbRecipeLinkCard } from "@/components/finance/cost-product-master/mb-recipe-link-card"
+import { MbSpinLinkCard } from "@/components/finance/cost-product-master/mb-spin-link-card"
 import { exportBulkProductRouting } from "@/services/finance/cost-import-api"
 import type { CostProductMaster } from "@/types/finance/cost-product-master"
 
+const TAB_VALUES = ["parameters", "denier-rm", "used-as-rm", "routing", "cost-history", "audit"] as const
+
 interface Props {
   productSysId: number
+  /** Deep-link tab (`?tab=`); unknown values fall back to Parameters. */
+  initialTab?: string
+  /** Deep-link RM row for the Denier RM tab (`?rm=PRODUCT:<id>|GROUP:<code>`). */
+  highlightRm?: string
 }
 
-export default function ProductMasterDetailClient({ productSysId }: Props) {
+export default function ProductMasterDetailClient({ productSysId, initialTab, highlightRm }: Props) {
+  const defaultTab = (TAB_VALUES as readonly string[]).includes(initialTab ?? "") ? (initialTab as string) : "parameters"
   const { data: product, isLoading } = useCostProductMaster(productSysId)
   const router = useRouter()
   const [exporting, setExporting] = useState(false)
@@ -182,6 +192,19 @@ export default function ProductMasterDetailClient({ productSysId }: Props) {
             <Field label="Grade" value={product.gradeCode || "—"} />
             <Field label="Oracle Sys ID" value={product.flex02 || "—"} mono />
             <Field label="ERP Compound Key" value={product.flex01 || "—"} mono />
+            <div>
+              <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Mode Rasio RM</div>
+              <div className="text-sm flex items-center gap-2">
+                <span>{product.effectiveRmRatioMode || product.rmRatioModeOverride || "—"}</span>
+                <Badge variant="outline" className="text-[10px]">
+                  {product.rmRatioModeOverride ? "khusus product" : "ikut tipe"}
+                </Badge>
+              </div>
+            </div>
+            <Field
+              label="Min Fixed Cost Threshold (/kg)"
+              value={product.fixcostMinThreshold == null ? "Auto" : String(Number(product.fixcostMinThreshold.toFixed(6)))}
+            />
             {product.description && (
               <div className="col-span-full">
                 <Field label="Description" value={product.description} />
@@ -195,8 +218,9 @@ export default function ProductMasterDetailClient({ productSysId }: Props) {
           empty card) for products whose source is not "MB_RECIPE"; see mb-recipe-link-card.tsx
           for the honest handling of the "recipe not yet validated" ambiguous case. */}
       {product && <MbRecipeLinkCard productSysId={product.productSysId} source={product.source} />}
+      {product && <MbSpinLinkCard productSysId={product.productSysId} />}
 
-      <Tabs defaultValue="parameters">
+      <Tabs defaultValue={defaultTab}>
         {/* Sticky under the page header (z-20): tabs + Parameters toolbar stay visible.
             Opaque bg + z-10 keeps it above content but below header/dialogs/popovers. */}
         <div
@@ -205,6 +229,8 @@ export default function ProductMasterDetailClient({ productSysId }: Props) {
         >
           <TabsList className="h-auto flex-wrap justify-start">
             <TabsTrigger value="parameters">Parameters</TabsTrigger>
+            <TabsTrigger value="denier-rm">Denier RM</TabsTrigger>
+            <TabsTrigger value="used-as-rm">Used as RM</TabsTrigger>
             <TabsTrigger value="routing">Routing</TabsTrigger>
             <TabsTrigger value="cost-history">Cost history</TabsTrigger>
             <TabsTrigger value="audit">Audit</TabsTrigger>
@@ -213,6 +239,12 @@ export default function ProductMasterDetailClient({ productSysId }: Props) {
         </div>
         <TabsContent value="parameters" className="mt-4">
           <ProductParametersTab productSysId={productSysId} isLocked={!!product?.isLocked} toolbarSlot={toolbarSlot} />
+        </TabsContent>
+        <TabsContent value="denier-rm" className="mt-4">
+          <RmDenierOverrideTab productSysId={productSysId} highlightRm={highlightRm} />
+        </TabsContent>
+        <TabsContent value="used-as-rm" className="mt-4">
+          <ProductRmUsageTab productSysId={productSysId} />
         </TabsContent>
         <TabsContent value="routing" className="mt-4">
           <ProductRoutingTab productSysId={productSysId} />

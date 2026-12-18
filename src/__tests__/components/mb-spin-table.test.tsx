@@ -4,7 +4,7 @@
  * - "Cost Code" column is renamed to "Shade Code" (id `mbsCc` unchanged).
  * - New "Shade Name" column renders `mbsShadeName`.
  * - "Rate MKT" column (id `mbsCostRateMkt`) is removed entirely.
- * - "Final Product" column is untouched and still renders.
+ * - "FG from Recipe" column is untouched and still renders.
  *
  * Neither "Shade Code" nor "Shade Name" declare a `sortKey` — this table
  * doesn't wire DataTable's `onSort`/`sortBy` props at all (mirrors the
@@ -65,9 +65,9 @@ describe("MBSpinTable columns", () => {
     expect(screen.getByText("Midnight Blue")).toBeInTheDocument()
   })
 
-  it("still renders the untouched 'Final Product' column", () => {
+  it("still renders the untouched 'FG from Recipe' column", () => {
     renderTable()
-    expect(screen.getByText("Final Product")).toBeInTheDocument()
+    expect(screen.getByText("FG from Recipe")).toBeInTheDocument()
     expect(screen.getByText("Final Product X")).toBeInTheDocument()
   })
 })
@@ -89,5 +89,38 @@ describe("MBSpinTable row actions", () => {
     expect(mockPush).toHaveBeenCalledWith(
       "/finance/yarn-master/mb-spins/11111111-1111-1111-1111-111111111111"
     )
+  })
+})
+
+describe("MBSpinTable optional row actions", () => {
+  it("omits Edit and Delete when the caller does not pass their handlers (no permission)", () => {
+    render(<MBSpinTable data={items} />)
+    expect(screen.getByTitle("View")).toBeInTheDocument()
+    expect(screen.queryByTitle("Edit")).not.toBeInTheDocument()
+    expect(screen.queryByTitle("Delete")).not.toBeInTheDocument()
+  })
+})
+
+describe("MBSpinTable FG + superseded (P7-T4)", () => {
+  it("renders FG column and the superseded badge", () => {
+    render(
+      <MBSpinTable
+        data={[
+          {
+            ...items[0],
+            fgProductId: 5,
+            fgProductCode: "FG-1",
+            fgProductName: "POY One",
+            fgItemCode: "ORI-1",
+            supersededBySpinId: "33333333-3333-3333-3333-333333333333",
+            supersededBySpinCode: "MBS-NEW",
+          } as MBSpin,
+        ]}
+      />
+    )
+    expect(screen.getByText("FG (POY)")).toBeInTheDocument()
+    expect(screen.getByText(/FG-1/)).toBeInTheDocument()
+    expect(screen.getByText("ORI-1")).toBeInTheDocument()
+    expect(screen.getByText(/Superseded → MBS-NEW/)).toBeInTheDocument()
   })
 })

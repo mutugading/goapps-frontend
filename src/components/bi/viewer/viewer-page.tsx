@@ -2,7 +2,7 @@
 
 // ViewerPage — composes the full executive-dashboard viewer for one dashboard code.
 
-import { useRef, useCallback, useState } from "react"
+import { useRef, useCallback, useMemo, useState } from "react"
 import { RefreshCw } from "lucide-react"
 import { TREND_CHART_TYPES } from "@/hooks/bi/use-chart-data"
 
@@ -11,29 +11,59 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { PageHeader } from "@/components/common/page-header"
 import { useUrlState } from "@/lib/hooks"
+import { defaultDeserialize } from "@/lib/hooks/use-url-state"
 import { usePermission } from "@/lib/hooks/use-permission"
 import { useDashboardByCode } from "@/hooks/bi/use-dashboard"
 import { useDashboardData } from "@/hooks/bi/use-chart-data"
 import { useFactDistincts } from "@/hooks/bi/use-fact-distincts"
-import { chartTypeToString, periodeGrainToString, type ViewerState, DEFAULT_VIEWER_STATE, type CompareKey, type ViewModeConfig } from "@/types/bi"
-import { isEmpty } from "@/lib/bi/data-adapter"
+import { chartTypeToString, periodeGrainToString, type ViewerState, DEFAULT_VIEWER_STATE, presetsForGrain, type CompareKey, type ViewModeConfig } from "@/types/bi"
+import { isEmpty, toRechartsRows } from "@/lib/bi/data-adapter"
+import { viewerDefaultPeriod } from "@/lib/bi/default-period"
 
 import { ChartEngine } from "@/components/bi/chart-engine/chart-engine"
 import { ExportPngButton } from "@/components/bi/chart-engine/export-png-button"
 import { FullscreenButton } from "@/components/bi/chart-engine/fullscreen-button"
+import { DashboardTabs } from "./dashboard-tabs"
 import { FilterBar } from "./filter-bar"
 import { FilterChips } from "./filter-chips"
 import { KpiGrid } from "./kpi-grid"
 import { DrillBreadcrumb } from "./drill-breadcrumb"
 import { SecondaryGrid } from "./secondary-grid"
+import { OtOverMonthSection, type OtOverMonthConfig } from "./ot-over-month-section"
+import { EmployeeOTControls } from "./employee-ot-controls"
+import { EMPLOYEE_OT_MODE, EMPLOYEE_OT_PRESETS, readEmployeeOTBlock } from "@/lib/bi/employee-ot"
+import { derivePeriodOptions } from "@/lib/bi/period"
 import { ViewerEmptyState, ViewerErrorState, DataFreshnessBadge } from "./states"
+import { JobStatusBanner } from "./job-status-banner"
+
+// Optional string param defaults to undefined, so useUrlState cannot infer their type and would JSON.parse
+// "202608" into a number (crash at selectedPeriod.slice). Keep them as raw strings.
+const STRING_PARAMS: ReadonlySet<string> = new Set(["selectedPeriod"])
+export function deserializeViewerParam(
+  key: keyof ViewerState,
+  value: string | null,
+  defaultValue: ViewerState[keyof ViewerState],
+): ViewerState[keyof ViewerState] {
+  if (STRING_PARAMS.has(key)) return value ?? defaultValue
+  return defaultDeserialize(key, value, defaultValue)
+}
 
 export function ViewerPage({ code }: { code: string }) {
   const chartCardRef = useRef<HTMLDivElement>(null)
   const { hasPermission } = usePermission()
 
+  // Dashboard dimuat lebih dulu supaya defaultPeriod-nya jadi default URL state (nilai sama dengan
+  // default tidak ditulis ke URL, jadi memilih preset itu secara manual tetap berlaku).
+  const { data: dashboard, isLoading: dashLoading, isError: dashError } = useDashboardByCode(code)
+  const dashboardDefaultPeriod = dashboard?.defaultPeriod
+  const viewerDefaults = useMemo<ViewerState>(
+    () => ({ ...DEFAULT_VIEWER_STATE, period: viewerDefaultPeriod(dashboardDefaultPeriod, DEFAULT_VIEWER_STATE.period) }),
+    [dashboardDefaultPeriod],
+  )
+
   const [state, setState] = useUrlState<ViewerState>({
-    defaultValues: DEFAULT_VIEWER_STATE,
+    defaultValues: viewerDefaults,
+    deserialize: deserializeViewerParam,
     serialize: (key, value) => {
       // Suppress empty arrays so they don't pollute the URL.
       if (Array.isArray(value)) return value.length > 0 ? JSON.stringify(value) : undefined
@@ -42,8 +72,6 @@ export function ViewerPage({ code }: { code: string }) {
       return JSON.stringify(value)
     },
   })
-
-  const { data: dashboard, isLoading: dashLoading, isError: dashError } = useDashboardByCode(code)
 
   // Load distinct group values when the dashboard has filter_chips configured.
   // NOTE: dashboard.chartConfig (from the /by-code endpoint) may be a partial Struct and
@@ -86,7 +114,22 @@ export function ViewerPage({ code }: { code: string }) {
     isError: dataError,
     error,
     refetch,
-  } = useDashboardData(code, stateWithFilters, refreshMs, earlyIsTrend)
+    isPlaceholderData,
+  } = useDashboardData(code, stateWithFilters, refreshMs, earlyIsTrend, dashboard?.periodCalendar, Boolean(dashboard))
+
+  // NIK → name, remembered from employee rows (point meta __name) so the breadcrumb of a day drill
+  // can read "NIK — Nama" (HD-07). Names are only present when the user may see employee level.
+  // Merged while rendering when chartData changes (React "adjust state on prop change"), not in an effect.
+  const [nikNames, setNikNames] = useState<Record<string, string>>({})
+  const [namesFrom, setNamesFrom] = useState(chartData)
+  if (chartData !== namesFrom) {
+    setNamesFrom(chartData)
+    const found: Record<string, string> = {}
+    for (const r of chartData ? toRechartsRows(chartData) : []) {
+      if (typeof r.__name === "string" && r.__name) found[String(r.category)] = r.__name
+    }
+    if (Object.keys(found).length) setNikNames((prev) => ({ ...prev, ...found }))
+  }
 
   // Toggle helpers — use local state for immediate refetch.
   const toggleGroup1 = useCallback((v: string) => {
@@ -133,6 +176,12 @@ export function ViewerPage({ code }: { code: string }) {
   // Categories from chart data — used to drive the month selector in FilterBar.
   const categories = chartData?.categories ?? []
 
+  // Employee Overtime (HD-18): payroll-period presets only, no month selector (selected_month would
+  // turn the period into CUSTOM, which the backend rejects), group-by controls on the table level.
+  const isWorkforce = dashboard?.filterType?.startsWith("HR_") === true
+  const isEmployeeOT =
+    (dataConfig?.["table_mode"] ?? dashConfig?.["table_mode"] ?? dashConfig?.["tableMode"]) === EMPLOYEE_OT_MODE
+
   // Effective selected period: use URL state only when it's a valid YYYYMM string.
   // Ignore stale non-period values (e.g. group_2 names from a previous navigation).
   const periodCategories = categories.filter(c => /^\d{6}$/.test(c))
@@ -145,13 +194,14 @@ export function ViewerPage({ code }: { code: string }) {
   const derivedPeriodOptions = !isTrendChart
     ? derivePeriodOptions(
         chartData?.meta?.asOf ? new Date(chartData.meta.asOf) : undefined,
-        state.period ?? "L12M"
+        state.period ?? "L12M",
+        isWorkforce,
       )
     : []
 
   // Pass period list to FilterBar: trend charts use period-labelled categories from data;
   // categorical charts use the derived month list.
-  const monthSelectorCategories = isTrendChart ? periodCategories : derivedPeriodOptions
+  const monthSelectorCategories = isEmployeeOT ? [] : isTrendChart ? periodCategories : derivedPeriodOptions
 
   // effectiveSelectedPeriod is undefined when no month is explicitly selected
   // (default "All Months"). In that case the chart shows the full period range
@@ -193,6 +243,12 @@ export function ViewerPage({ code }: { code: string }) {
     return `${months[m - 1] ?? ""} ${yyyymm.slice(0, 4)}`
   }
 
+  // Over-limit trend section on top of Kepatuhan 14 Jam (H042, HD-22), declared in layout_config.top_section.
+  const topSection = (dashboard.layoutConfig as Record<string, unknown> | null)?.["top_section"] as
+    | (OtOverMonthConfig & { type?: string })
+    | undefined
+  const topOverMonth = topSection?.type === "ot_over_month" ? topSection : undefined
+
   const chartTitle = (activeViewConfig.titleTemplate
     ? activeViewConfig.titleTemplate.replace("{period}", formatPeriodLabel(effectiveSelectedPeriod ?? "")).trim()
     : "") || (dashboard.dashboardTitle ?? "")
@@ -203,14 +259,38 @@ export function ViewerPage({ code }: { code: string }) {
         <DataFreshnessBadge timestamp={chartData?.meta?.asOf} />
       </PageHeader>
 
+      {isWorkforce && <JobStatusBanner />}
+
+      <DashboardTabs code={code} />
+
+      {topOverMonth && (
+        <OtOverMonthSection
+          config={topOverMonth}
+          selectedPeriod={effectiveSelectedPeriod}
+          onSelectMonth={(p) => setState({ ...state, selectedPeriod: p })}
+        />
+      )}
+
       <FilterBar
         state={state}
         onChange={setState}
         compareModes={compareModes}
         primaryChartType={primaryChartType}
         availableChartTypes={availableChartTypes}
+        periodCalendar={dashboard.periodCalendar}
         categories={monthSelectorCategories}
+        allowedPresets={isEmployeeOT ? EMPLOYEE_OT_PRESETS : presetsForGrain(dashboard.periodeGrain)}
       />
+
+      {isEmployeeOT && state.drillPath.length === 0 && (
+        <EmployeeOTControls
+          state={state}
+          onChange={setState}
+          block={readEmployeeOTBlock(dataConfig)}
+          data={chartData}
+          stale={isPlaceholderData || dataLoading}
+        />
+      )}
 
       {(group1Values.length > 0 || group2Values.length > 0) && (
         <div className="flex flex-col gap-2 rounded-lg border bg-card px-4 py-3">
@@ -259,6 +339,7 @@ export function ViewerPage({ code }: { code: string }) {
             rootLabel={dashboard.dashboardTitle}
             path={state.drillPath}
             onJump={(newPath) => setState({ ...state, drillPath: newPath })}
+            labelFor={(seg) => (nikNames[seg] ? `${seg} — ${nikNames[seg]}` : seg)}
           />
 
           {dataError ? (
@@ -306,28 +387,6 @@ export function ViewerPage({ code }: { code: string }) {
       )}
     </div>
   )
-}
-
-/**
- * Derives YYYYMM period options for categorical charts (waterfall, bar, etc.) where
- * chart categories are group names, not period strings. Builds a list of the last N
- * months anchored at the data's as-of date (or today), oldest-first.
- */
-function derivePeriodOptions(asOfDate: Date | undefined, periodPreset: string): string[] {
-  const anchor = asOfDate ?? new Date()
-  const year = anchor.getFullYear()
-  const month = anchor.getMonth() // 0-indexed
-  const count = periodPreset === "L24M" ? 24 : 12 // default L12M
-  const result: string[] = []
-  // Start from the PREVIOUS month (last complete month), not the current month.
-  // The current month is excluded because ETL data is only available for completed months.
-  // e.g. June 4 2026 → start from May 2026 (i=1), show 12 months: May 2026 → Jun 2025.
-  for (let i = 1; i <= count; i++) {
-    const d = new Date(year, month - i, 1)
-    const yyyymm = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}`
-    result.push(yyyymm)
-  }
-  return result.reverse() // oldest first
 }
 
 /** Maps the proto CompareMode enum value to the FE CompareKey string. */

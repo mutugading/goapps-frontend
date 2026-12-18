@@ -738,6 +738,11 @@ If you have more than 2 buttons in PageHeader children, add `flex-wrap`:
 
 ---
 
+### Bug: Dialog form grows wider than the dialog after picking a long value
+
+**Cause**: `DialogContent` is a CSS grid; a child without `min-w-0` (combobox trigger, button, `<form>`) keeps the min-content width of its longest `whitespace-nowrap` text.
+**Fix**: `min-w-0 overflow-hidden` on the trigger, `min-w-0 flex-1 truncate` on its label span, `min-w-0` on the `<form>`. See RULES.md Mistake 14.
+
 ### Bug: Drawer footer not visible — content pushes it off-screen
 
 **Cause**: Drawer body has `overflow-y-auto` but no `flex-1`, or the body is not `flex-1`, so it expands past the viewport.

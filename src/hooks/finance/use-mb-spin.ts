@@ -35,6 +35,11 @@ import {
   type DuplicateMBSpinInput,
   updateMBSpin,
   type UpdateMBSpinInput,
+  unsupersedeMBSpin,
+  type UnsupersedeMBSpinInput,
+  previewReplaceMBSpin,
+  replaceMBSpin,
+  type ReplaceMBSpinInput,
 } from "@/services/finance/mb-spin-api"
 
 // ============================================================================
@@ -319,6 +324,9 @@ export function useUpdateMBSpinWithCascade() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: mbSpinKeys.detail(variables.mbsId) })
       queryClient.invalidateQueries({ queryKey: mbSpinKeys.lists() })
+      if (variables.fgProductId !== undefined) {
+        queryClient.invalidateQueries({ queryKey: ["finance", "mb-head"] })
+      }
       toast.success("MB Spin updated successfully")
     },
     onError: (error: Error) => {
@@ -347,6 +355,62 @@ export function useDownloadMBSpinTemplate() {
     },
     onError: (error: Error) => {
       toast.error(error.message || "Failed to download template")
+    },
+  })
+}
+
+// ============================================================================
+// Un-supersede Hook (P7)
+// ============================================================================
+
+// Reverts a supersede of a legacy spin (RPC UnsupersedeMBSpin, permission
+// finance.yarnmaster.mbspin.restore). Resolves with paramsReverted + skipped so the caller
+// can show the summary. Invalidates both the spin and the MB head caches (head state changes).
+export function useUnsupersedeMBSpin() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: UnsupersedeMBSpinInput) => unsupersedeMBSpin(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["finance", "mb-spin"] })
+      queryClient.invalidateQueries({ queryKey: ["finance", "mb-head"] })
+      queryClient.invalidateQueries({ queryKey: ["finance", "cost-product-parameter"] })
+      queryClient.invalidateQueries({ queryKey: ["finance", "cost-product-master"] })
+      toast.success("MB Spin un-superseded")
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to un-supersede MB Spin")
+    },
+  })
+}
+
+// ============================================================================
+// Replace Hooks
+// ============================================================================
+
+// Read-only preview; fetches only while enabled and both ids are set.
+export function usePreviewReplaceMBSpin(mbsId: string | undefined, newMbsId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ["finance", "mb-spin", "replace-preview", mbsId ?? "", newMbsId ?? ""] as const,
+    queryFn: () => previewReplaceMBSpin(mbsId as string, newMbsId as string),
+    enabled: enabled && !!mbsId && !!newMbsId,
+    staleTime: 0,
+    retry: false,
+  })
+}
+
+// Replace: newMbsId takes over all FG products of mbsId (RPC ReplaceMBSpin, permission mbspin.update).
+export function useReplaceMBSpin() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: ReplaceMBSpinInput) => replaceMBSpin(input),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ["finance", "mb-spin"] })
+      queryClient.invalidateQueries({ queryKey: ["finance", "mb-head"] })
+      queryClient.invalidateQueries({ queryKey: ["finance", "cost-product-master"] })
+      toast.success(`MB Spin replaced: ${res.repointedRows} param row(s) repointed`)
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to replace MB Spin")
     },
   })
 }

@@ -3,7 +3,7 @@
 // ERP Integration Hooks - TanStack Query hooks for the ERP cost integration workflow
 
 import { useEffect, useRef } from "react"
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import * as api from "@/services/finance/erp-integration-api"
@@ -26,6 +26,7 @@ export const erpIntegrationKeys = {
   batchDetail: (id: number) => [...erpIntegrationKeys.batches(), "detail", id] as const,
   coverage: (id: number, params?: Params) => [...erpIntegrationKeys.batchDetail(id), "coverage", params ?? {}] as const,
   stdCost: (id: number, params?: Params) => [...erpIntegrationKeys.batchDetail(id), "std-cost", params ?? {}] as const,
+  adjControl: (id: number, params?: Params) => [...erpIntegrationKeys.batchDetail(id), "adj-control", params ?? {}] as const,
   oracleCalls: (id: number) => [...erpIntegrationKeys.batchDetail(id), "oracle-calls"] as const,
   adjPreview: (previewId: string) => [...erpIntegrationKeys.all, "adj-preview", previewId] as const,
   backtestReport: (batchId: number) => [...erpIntegrationKeys.all, "backtest", batchId] as const,
@@ -61,6 +62,7 @@ export function useErpCoverage(batchId: number, params?: Params) {
   return useQuery({
     queryKey: erpIntegrationKeys.coverage(batchId, params),
     queryFn: () => api.listCoverage(batchId, params),
+    placeholderData: keepPreviousData,
     enabled: !!batchId,
     staleTime: 30_000,
   })
@@ -70,6 +72,17 @@ export function useErpStdCost(batchId: number, params?: Params) {
   return useQuery({
     queryKey: erpIntegrationKeys.stdCost(batchId, params),
     queryFn: () => api.listStdCost(batchId, params),
+    placeholderData: keepPreviousData,
+    enabled: !!batchId,
+    staleTime: 30_000,
+  })
+}
+
+export function useErpAdjControlReport(batchId: number, params?: Params) {
+  return useQuery({
+    queryKey: erpIntegrationKeys.adjControl(batchId, params),
+    queryFn: () => api.getAdjControlReport(batchId, params),
+    placeholderData: keepPreviousData,
     enabled: !!batchId,
     staleTime: 30_000,
   })
@@ -79,6 +92,7 @@ export function useErpOracleCalls(batchId: number, params?: Params) {
   return useQuery({
     queryKey: [...erpIntegrationKeys.oracleCalls(batchId), params ?? {}] as const,
     queryFn: () => api.listOracleCalls(batchId, params),
+    placeholderData: keepPreviousData,
     enabled: !!batchId,
     staleTime: 30_000,
   })
@@ -385,6 +399,15 @@ export function useExportErpCoverage() {
   return useMutation({
     mutationFn: async (v: { batchId: number; params?: Params }) => {
       downloadBlob(await api.exportCoverage(v.batchId, v.params), `erp_coverage_${v.batchId}.xlsx`)
+    },
+    onError: (error: Error) => toast.error(error.message || "Export failed"),
+  })
+}
+
+export function useExportErpAdjControlReport() {
+  return useMutation({
+    mutationFn: async (v: { batchId: number; params?: Params }) => {
+      downloadBlob(await api.exportAdjControlReport(v.batchId, v.params), `erp_adj_control_${v.batchId}.xlsx`)
     },
     onError: (error: Error) => toast.error(error.message || "Export failed"),
   })

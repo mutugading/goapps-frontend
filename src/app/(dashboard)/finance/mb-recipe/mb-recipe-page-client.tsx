@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { Plus, Download, Upload, Loader2, FileSpreadsheet } from "lucide-react"
 
 import { PageHeader } from "@/components/common/page-header"
+import { usePermissionContext } from "@/providers/permission-provider"
 import { DebouncedSearchInput } from "@/components/common/debounced-search-input"
 import { Button } from "@/components/ui/button"
 import {
@@ -28,6 +29,7 @@ import {
   MbRecipeBulkJobProgressDialog,
   BULK_REGENERATE_ELIGIBLE_STATUSES,
 } from "@/components/finance/mb-recipe"
+import { MbCostCalcExportDialog } from "@/components/finance/mb-recipe/mb-cost-calc-export-dialog"
 import { MBHeadImportDialog } from "@/components/finance/mb-head"
 import { ColumnVisibilityMenu, DataTablePagination } from "@/components/shared"
 import {
@@ -68,9 +70,20 @@ const CHECK_STATUS_CALC_EXPORT_OPTIONS: MBRecipeFullCheckStatusCalc[] = [
   "Rejected",
 ]
 
+const ENTRY_STATUS_FILTER_OPTIONS: { value: MBHeadEntryStatus; label: string }[] = [
+  { value: "DRAFT", label: "Draft" },
+  { value: "SUBMITTED", label: "Submitted" },
+  { value: "APPROVED", label: "Approved" },
+  { value: "VALIDATED", label: "Validated" },
+  { value: "UN_APPROVED", label: "Un-approved" },
+  { value: "REVOKED", label: "Revoked" },
+  { value: "REJECTED", label: "Rejected" },
+]
+
 const defaultFilters: ListMBHeadsParams = {
   search: "",
   activeFilter: ActiveFilter.ACTIVE_FILTER_UNSPECIFIED,
+  entryStatuses: undefined,
   sortBy: "",
   sortOrder: "",
   page: 1,
@@ -83,10 +96,14 @@ export default function MbRecipePageClient() {
   const { columns, visibility, toggle, setAll, reset } = useMbRecipeTableColumns()
   const [createOpen, setCreateOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [costCalcExportOpen, setCostCalcExportOpen] = useState(false)
   const exportMutation = useExportMBHeads()
   const exportFullMutation = useExportMBRecipeFull()
   const exportCostCalcDetailMutation = useExportMBCostCalcDetail()
   const queryClient = useQueryClient()
+  // Import and New both map to finance.mb.head.create (ImportMBHeads / CreateMBHead).
+  const { hasPermission } = usePermissionContext()
+  const canCreate = hasPermission("finance.mb.head.create")
 
   // Bulk MB Head lifecycle regenerate (Super Admin, Phase F) — selection lives here
   // (not inside MbRecipeTable) so both the table's checkboxes and the toolbar/dialog
@@ -237,27 +254,33 @@ export default function MbRecipePageClient() {
                 "Export Full Recipe (with Cost)" stays byte-for-byte unchanged.
               */}
               <DropdownMenuItem
-                onClick={() => exportCostCalcDetailMutation.mutate({ activeFilter: filters.activeFilter })}
+                onClick={() => setCostCalcExportOpen(true)}
                 disabled={exportCostCalcDetailMutation.isPending}
               >
                 <FileSpreadsheet className="mr-2 h-4 w-4" />
                 Export MB Cost Calc Detail
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => setImportOpen(true)}>
-                <Upload className="mr-2 h-4 w-4" />
-                Import from Excel
-              </DropdownMenuItem>
+              {canCreate && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setImportOpen(true)}>
+                    <Upload className="mr-2 h-4 w-4" />
+                    Import from Excel
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" /> New MB Recipe
-          </Button>
+          {canCreate && (
+            <Button onClick={() => setCreateOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" /> New MB Recipe
+            </Button>
+          )}
         </div>
       </PageHeader>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_170px_auto] lg:items-center">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_170px_170px_auto] lg:items-center">
         <DebouncedSearchInput
           value={filters.search || ""}
           onValueChange={(search) => setFilters({ ...filters, search, page: 1 })}
@@ -275,6 +298,22 @@ export default function MbRecipePageClient() {
           <SelectContent>
             {ACTIVE_FILTER_OPTIONS.map((o) => (
               <SelectItem key={o.value} value={String(o.value)}>{o.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={filters.entryStatuses?.[0] ?? "ALL"}
+          onValueChange={(v) =>
+            setFilters({ ...filters, entryStatuses: v === "ALL" ? undefined : [v as MBHeadEntryStatus], page: 1 })
+          }
+        >
+          <SelectTrigger className="h-9" aria-label="Entry status">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">All entry status</SelectItem>
+            {ENTRY_STATUS_FILTER_OPTIONS.map((o) => (
+              <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -321,6 +360,15 @@ export default function MbRecipePageClient() {
 
       <MBRecipeFormDialog open={createOpen} onOpenChange={setCreateOpen} />
       <MBHeadImportDialog open={importOpen} onOpenChange={setImportOpen} />
+      <MbCostCalcExportDialog
+        open={costCalcExportOpen}
+        onOpenChange={setCostCalcExportOpen}
+        isPending={exportCostCalcDetailMutation.isPending}
+        onConfirm={(period) => {
+          exportCostCalcDetailMutation.mutate({ activeFilter: filters.activeFilter, period })
+          setCostCalcExportOpen(false)
+        }}
+      />
       <MbRecipeBulkJobProgressDialog
         open={bulkProgressOpen}
         onOpenChange={setBulkProgressOpen}

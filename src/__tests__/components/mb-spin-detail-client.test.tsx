@@ -53,6 +53,7 @@ const BASE_SPIN: MbSpinStub = {
   mbsLdrAdjustmentPct: 0.5,
 }
 
+const unsupersedeMutate = vi.fn()
 const mockPush = vi.fn()
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush, replace: vi.fn(), refresh: vi.fn() }),
@@ -68,6 +69,16 @@ vi.mock("@/hooks/finance/use-mb-spin", () => ({
     isLoading: mbSpinState.isLoading,
   }),
   useMBSpinSiblings: () => ({ data: mbSpinState.siblings }),
+  useUnsupersedeMBSpin: () => ({
+    isPending: false,
+    mutate: (_in: unknown, opts?: { onSuccess?: (r: unknown) => void }) => {
+      unsupersedeMutate(_in)
+      opts?.onSuccess?.({
+        paramsReverted: 3,
+        skipped: [{ cppValueId: 1, productSysId: 9, productCode: "P-9", paramCode: "MB_SP_CODE", reason: "manually changed" }],
+      })
+    },
+  }),
 }))
 
 // Only the identity/lineage/action-bar rendering is under test — the dialogs'
@@ -84,6 +95,8 @@ vi.mock("@/components/finance/mb-spin", () => ({
       </div>
     ) : null,
   MBSpinDuplicateDialog: ({ open }: { open: boolean }) => (open ? <div>duplicate-dialog-open</div> : null),
+  MBSpinFgEditDialog: ({ open }: { open: boolean }) => (open ? <div>fg-edit-dialog-open</div> : null),
+  MBSpinReplaceDialog: ({ open }: { open: boolean }) => (open ? <div>replace-dialog-open</div> : null),
 }))
 
 import MbSpinDetailClient from "@/app/(dashboard)/finance/yarn-master/mb-spins/[id]/detail-client"
@@ -132,7 +145,7 @@ describe("MbSpinDetailClient", () => {
     // Status badge (generic type — free-text mbsStatus)
     expect(screen.getByText("Spinning")).toBeInTheDocument()
 
-    // LDR block: calculated 3.5 + adjustment 0.5 = effective 4
+    // LDR block: calculated 3.5 + adjustment 0.5 = LDR Final 4
     expect(screen.getByText("3.5%")).toBeInTheDocument()
     expect(screen.getByText("0.5%")).toBeInTheDocument()
     expect(screen.getByText("4%")).toBeInTheDocument()
@@ -145,11 +158,27 @@ describe("MbSpinDetailClient", () => {
     expect(screen.queryByText(/lusture/i)).not.toBeInTheDocument()
   })
 
-  it("omits Dozing — mbsDozing is retired from display (duplicate of LDR), per 2026-08-31 decision", () => {
-    mbSpinState.value = BASE_SPIN
+  it("shows LDR Final and no Dozing fields; run LDR wins over calc+adj", () => {
+    mbSpinState.value = { ...BASE_SPIN, mbsRunLdrPct: 7 }
     render(<MbSpinDetailClient id={SPIN_ID} />)
 
-    expect(screen.queryByText(/dozing/i)).not.toBeInTheDocument()
+    expect(screen.getByText("LDR Final")).toBeInTheDocument()
+    expect(screen.getByText("LDR Rencana")).toBeInTheDocument()
+    expect(screen.queryByText("Dozing", { exact: true })).not.toBeInTheDocument()
+    expect(screen.queryByText("Dozing Fixed")).not.toBeInTheDocument()
+    expect(screen.queryByText("Effective (result)")).not.toBeInTheDocument()
+    expect(screen.getAllByText("7%").length).toBe(2) // Run LDR + LDR Final
+  })
+
+  it("renders LDR fixed/actual states", () => {
+    mbSpinState.value = { ...BASE_SPIN, mbsLdrIsFixed: true }
+    const { unmount } = render(<MbSpinDetailClient id={SPIN_ID} />)
+    expect(screen.getByText(/^Fixed \//)).toBeInTheDocument()
+    unmount()
+
+    mbSpinState.value = { ...BASE_SPIN, mbsLdrIsFixed: false }
+    render(<MbSpinDetailClient id={SPIN_ID} />)
+    expect(screen.getByText(/^Computed \//)).toBeInTheDocument()
   })
 
   describe("Lineage section (P5-T2)", () => {
@@ -191,12 +220,22 @@ describe("MbSpinDetailClient", () => {
   })
 
   describe("Action buttons & permissions (P5-T3)", () => {
-    it("always shows Edit and Delete, regardless of permission", () => {
+    it("hides Edit and Delete when the user lacks mbspin.update / mbspin.delete", () => {
       permissionState.hasPermission = () => false
       mbSpinState.value = BASE_SPIN
       render(<MbSpinDetailClient id={SPIN_ID} />)
 
-      expect(screen.getByRole("button", { name: /edit/i })).toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: /^edit$/i })).not.toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: /delete/i })).not.toBeInTheDocument()
+    })
+
+    it("shows Edit and Delete when the user holds mbspin.update / mbspin.delete", () => {
+      permissionState.hasPermission = (code) =>
+        code === "finance.yarnmaster.mbspin.update" || code === "finance.yarnmaster.mbspin.delete"
+      mbSpinState.value = BASE_SPIN
+      render(<MbSpinDetailClient id={SPIN_ID} />)
+
+      expect(screen.getByRole("button", { name: /^edit$/i })).toBeInTheDocument()
       expect(screen.getByRole("button", { name: /delete/i })).toBeInTheDocument()
     })
 
@@ -221,7 +260,7 @@ describe("MbSpinDetailClient", () => {
       mbSpinState.value = BASE_SPIN
       render(<MbSpinDetailClient id={SPIN_ID} />)
 
-      await user.click(screen.getByRole("button", { name: /edit/i }))
+      await user.click(screen.getByRole("button", { name: /^edit$/i }))
       expect(screen.getByText("edit-dialog-open")).toBeInTheDocument()
     })
 
@@ -244,6 +283,123 @@ describe("MbSpinDetailClient", () => {
 
       await user.click(screen.getByText("confirm-delete"))
       expect(mockPush).toHaveBeenCalledWith("/finance/yarn-master/mb-spins")
+    })
+  })
+
+  describe("P7-T4 FG + supersede", () => {
+    const SUPERSEDED = {
+      ...BASE_SPIN,
+      fgProductId: 5,
+      fgProductCode: "FG-POY-1",
+      fgProductName: "POY One",
+      supersededBySpinId: "99999999-9999-9999-9999-999999999999",
+      supersededBySpinCode: "MBS-NEW",
+    }
+
+    it("shows FG and superseded info and the Un-supersede button", () => {
+      mbSpinState.value = SUPERSEDED
+      render(<MbSpinDetailClient id={SPIN_ID} />)
+      expect(screen.getByText(/FG-POY-1/)).toBeInTheDocument()
+      expect(screen.getAllByText(/Superseded → MBS-NEW/).length).toBeGreaterThan(0)
+      expect(screen.getByRole("button", { name: /un-supersede/i })).toBeInTheDocument()
+    })
+
+    it("hides Un-supersede when not superseded or without restore permission", () => {
+      mbSpinState.value = BASE_SPIN
+      const { unmount } = render(<MbSpinDetailClient id={SPIN_ID} />)
+      expect(screen.queryByRole("button", { name: /un-supersede/i })).not.toBeInTheDocument()
+      unmount()
+      mbSpinState.value = SUPERSEDED
+      permissionState.hasPermission = (c) => c !== "finance.yarnmaster.mbspin.restore"
+      render(<MbSpinDetailClient id={SPIN_ID} />)
+      expect(screen.queryByRole("button", { name: /un-supersede/i })).not.toBeInTheDocument()
+    })
+
+    it("confirms, then renders paramsReverted and skipped reasons", async () => {
+      mbSpinState.value = SUPERSEDED
+      const user = userEvent.setup()
+      render(<MbSpinDetailClient id={SPIN_ID} />)
+      await user.click(screen.getByRole("button", { name: /^un-supersede$/i }))
+      await user.click(await screen.findByRole("button", { name: /confirm un-supersede/i }))
+      expect(unsupersedeMutate).toHaveBeenCalledWith({ mbsId: SPIN_ID, mbhId: MBH_ID })
+      expect(await screen.findByText(/Params reverted: 3/)).toBeInTheDocument()
+      expect(screen.getByText(/manually changed/)).toBeInTheDocument()
+    })
+  })
+
+  describe("manual FG edit (P8)", () => {
+    it("shows Replace only for a live spin with update permission", async () => {
+      mbSpinState.value = { ...BASE_SPIN }
+      const { unmount } = render(<MbSpinDetailClient id={SPIN_ID} />)
+      await userEvent.setup().click(screen.getByRole("button", { name: /Replace with/ }))
+      expect(screen.getByText("replace-dialog-open")).toBeInTheDocument()
+      unmount()
+      for (const v of [{ mbsIsActive: false }, { supersededBySpinId: "x" }]) {
+        mbSpinState.value = { ...BASE_SPIN, ...v }
+        const r = render(<MbSpinDetailClient id={SPIN_ID} />)
+        expect(screen.queryByRole("button", { name: /Replace with/ })).toBeNull()
+        r.unmount()
+      }
+      mbSpinState.value = { ...BASE_SPIN }
+      permissionState.hasPermission = (c) => c !== "finance.yarnmaster.mbspin.update"
+      render(<MbSpinDetailClient id={SPIN_ID} />)
+      expect(screen.queryByRole("button", { name: /Replace with/ })).toBeNull()
+    })
+
+    it("shows Link/Change FG for a live legacy spin with update permission and opens the dialog", async () => {
+      mbSpinState.value = { ...BASE_SPIN, mbsIsActive: true, fgLinkSource: "MANUAL" }
+      render(<MbSpinDetailClient id={SPIN_ID} />)
+      await userEvent.click(screen.getByRole("button", { name: /^(Link|Change) FG$/ }))
+      expect(screen.getByText("fg-edit-dialog-open")).toBeInTheDocument()
+    })
+
+    it("hides Link/Change FG without the update permission", () => {
+      permissionState.hasPermission = (c) => c !== "finance.yarnmaster.mbspin.update"
+      mbSpinState.value = { ...BASE_SPIN, mbsIsActive: true }
+      render(<MbSpinDetailClient id={SPIN_ID} />)
+      expect(screen.queryByRole("button", { name: /^(Link|Change) FG$/ })).not.toBeInTheDocument()
+    })
+
+    it("shows Link/Change FG for a root spin even when fgFollowsRecipe is true or source is RECIPE", () => {
+      mbSpinState.value = {
+        ...BASE_SPIN,
+        mbsIsActive: true,
+        fgLinkSource: "RECIPE",
+        fgFollowsRecipe: true,
+      }
+      render(<MbSpinDetailClient id={SPIN_ID} />)
+      expect(screen.getByRole("button", { name: /^(Link|Change) FG$/ })).toBeInTheDocument()
+      expect(screen.queryByText("FG follows recipe")).not.toBeInTheDocument()
+    })
+
+    it("hides Link/Change FG for a superseded spin", () => {
+      mbSpinState.value = { ...BASE_SPIN, mbsIsActive: true, supersededBySpinId: "x" }
+      render(<MbSpinDetailClient id={SPIN_ID} />)
+      expect(screen.queryByRole("button", { name: /^(Link|Change) FG$/ })).not.toBeInTheDocument()
+    })
+
+    it("labels the FG button Link FG + Not linked badge when no FG, Change FG when linked", () => {
+      mbSpinState.value = { ...BASE_SPIN, mbsIsActive: true, fgProductId: 0 }
+      const r = render(<MbSpinDetailClient id={SPIN_ID} />)
+      expect(screen.getByRole("button", { name: "Link FG" })).toBeInTheDocument()
+      expect(screen.getByText("Not linked")).toBeInTheDocument()
+      r.unmount()
+      mbSpinState.value = { ...BASE_SPIN, mbsIsActive: true, fgProductId: 9, fgProductCode: "POY1" }
+      render(<MbSpinDetailClient id={SPIN_ID} />)
+      expect(screen.getByRole("button", { name: "Change FG" })).toBeInTheDocument()
+    })
+
+    it("shows a hint instead of a disabled button when the spin has no shade", () => {
+      mbSpinState.value = { ...BASE_SPIN, mbsIsActive: true, mbsShadeCode: "" }
+      render(<MbSpinDetailClient id={SPIN_ID} />)
+      expect(screen.queryByRole("button", { name: /^(Link|Change) FG$/ })).not.toBeInTheDocument()
+      expect(screen.getByText("Set a shade first to link FG")).toBeInTheDocument()
+    })
+
+    it("hides Link/Change FG for an inactive spin", () => {
+      mbSpinState.value = { ...BASE_SPIN, mbsIsActive: false }
+      render(<MbSpinDetailClient id={SPIN_ID} />)
+      expect(screen.queryByRole("button", { name: /^(Link|Change) FG$/ })).not.toBeInTheDocument()
     })
   })
 })

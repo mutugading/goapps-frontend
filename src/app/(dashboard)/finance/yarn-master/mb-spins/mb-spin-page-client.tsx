@@ -29,12 +29,16 @@ import {
 } from "@/components/finance/mb-spin"
 
 import { useMBSpins, useExportMBSpins } from "@/hooks/finance/use-mb-spin"
+import { useLookupSyncAfterSave } from "@/hooks/finance/use-lookup-sync-after-save"
 import { useUrlState } from "@/lib/hooks"
+import { usePermissionContext } from "@/providers/permission-provider"
 import type { MBSpin, ListMBSpinsParams } from "@/types/finance/mb-spin"
 import { ActiveFilter } from "@/types/finance/mb-spin"
 
 const defaultFilters: ListMBSpinsParams = {
   search: "",
+  fgSearch: "",
+  includeSuperseded: false,
   activeFilter: ActiveFilter.ACTIVE_FILTER_UNSPECIFIED,
   page: 1,
   pageSize: 20,
@@ -45,8 +49,14 @@ const defaultFilters: ListMBSpinsParams = {
 function MBSpinPageContent() {
   const [filters, setFilters] = useUrlState<ListMBSpinsParams>({ defaultValues: defaultFilters })
   const { data, isLoading } = useMBSpins(filters)
+  // Same codes as MBSpinService in auth_interceptor.go (Create/Import → .create).
+  const { hasPermission } = usePermissionContext()
+  const canCreate = hasPermission("finance.yarnmaster.mbspin.create")
+  const canUpdate = hasPermission("finance.yarnmaster.mbspin.update")
+  const canDelete = hasPermission("finance.yarnmaster.mbspin.delete")
   const exportMutation = useExportMBSpins()
 
+  const { onSaved: onLookupSaved, notice: lookupSyncNotice } = useLookupSyncAfterSave("MB_SPIN")
   const [selectedItem, setSelectedItem] = useState<MBSpin | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -103,18 +113,24 @@ function MBSpinPageContent() {
                 <Download className="mr-2 h-4 w-4" />
                 Export to Excel
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setImportOpen(true)}>
-                <Upload className="mr-2 h-4 w-4" />
-                Import from Excel
-              </DropdownMenuItem>
+              {canCreate && (
+                <DropdownMenuItem onClick={() => setImportOpen(true)}>
+                  <Upload className="mr-2 h-4 w-4" />
+                  Import from Excel
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <Button onClick={openCreate}>
-            <Plus className="mr-2 h-4 w-4" /> Add MB Spin
-          </Button>
+          {canCreate && (
+            <Button onClick={openCreate}>
+              <Plus className="mr-2 h-4 w-4" /> Add MB Spin
+            </Button>
+          )}
         </div>
       </PageHeader>
+
+      {lookupSyncNotice}
 
       <Card>
         <CardHeader>
@@ -128,8 +144,8 @@ function MBSpinPageContent() {
           <MBSpinTable
             data={items}
             isLoading={isLoading}
-            onEdit={openEdit}
-            onDelete={openDelete}
+            onEdit={canUpdate ? openEdit : undefined}
+            onDelete={canDelete ? openDelete : undefined}
             onDuplicate={openDuplicate}
           />
           <DataTablePagination
@@ -147,6 +163,9 @@ function MBSpinPageContent() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         mbSpin={selectedItem}
+        onSuccess={() => {
+          if (selectedItem) onLookupSaved(selectedItem.mbsId)
+        }}
       />
       <MBSpinDeleteDialog
         open={deleteDialogOpen}

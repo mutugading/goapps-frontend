@@ -1,8 +1,18 @@
 "use client"
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
+import { fetchCostProductRmUsages } from "@/services/finance/cost-product-rm-usage-api"
+import type { ListCostProductRmUsagesParams } from "@/types/finance/cost-product-rm-usage"
+import {
+  getMbLink,
+  relinkMb,
+  previewProductEtl,
+  applyProductEtl,
+  type PreviewProductEtlInput,
+  type ApplyProductEtlInput,
+} from "@/services/finance/cost-product-master-mb-api"
 import {
   type CreateCostProductMasterPayload,
   type ListCostProductMastersParams,
@@ -14,6 +24,8 @@ const KEYS = {
   all: ["finance", "cost-product-master"] as const,
   list: (params: ListCostProductMastersParams) => ["finance", "cost-product-master", "list", params] as const,
   detail: (id: number) => ["finance", "cost-product-master", "detail", id] as const,
+  rmUsages: (id: number, params: ListCostProductRmUsagesParams) =>
+    ["finance", "cost-product-master", "rm-usages", id, params] as const,
 }
 
 const CPP_KEY = ["finance", "cost-product-parameter"] as const
@@ -40,6 +52,16 @@ async function fetchList(params: ListCostProductMastersParams) {
     pagination: json.pagination,
     base: json.base,
   }
+}
+
+export function useCostProductRmUsages(productSysId: number | undefined, params: ListCostProductRmUsagesParams) {
+  return useQuery({
+    queryKey: KEYS.rmUsages(productSysId ?? 0, params),
+    enabled: !!productSysId,
+    queryFn: () => fetchCostProductRmUsages(productSysId as number, params),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  })
 }
 
 export function useCostProductMasters(params: ListCostProductMastersParams) {
@@ -176,3 +198,52 @@ export function useUnlockCostProductMaster() {
 }
 
 export const costProductMasterKeys = KEYS
+
+// ============================================================================
+// P7 — MB spin link + Oracle ETL
+// ============================================================================
+
+/** Resolved MB spin link for a product (read; permission finance.product.route.view). */
+export function useCostProductMbLink(productSysId: number | undefined) {
+  return useQuery({
+    queryKey: [...KEYS.all, "mb-link", productSysId ?? 0] as const,
+    queryFn: () => getMbLink(productSysId as number),
+    enabled: !!productSysId,
+  })
+}
+
+/** Forces MB autofill re-link for a product (permission finance.product.route.update). */
+export function useRelinkCostProductMb() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (productSysId: number) => relinkMb(productSysId),
+    onSuccess: (_, productSysId) => {
+      qc.invalidateQueries({ queryKey: [...KEYS.all, "mb-link", productSysId] })
+      qc.invalidateQueries({ queryKey: KEYS.detail(productSysId) })
+      qc.invalidateQueries({ queryKey: CPP_KEY })
+      toast.success("MB re-linked")
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to re-link MB")
+    },
+  })
+}
+
+/** Oracle legacy product preview (read-only). Errors surface as EtlError to the caller. */
+export function usePreviewProductEtl() {
+  return useMutation({
+    mutationFn: (input: PreviewProductEtlInput) => previewProductEtl(input),
+  })
+}
+
+/** Applies selected rows of a preview run (permission finance.product.master.sync). */
+export function useApplyProductEtl() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: ApplyProductEtlInput) => applyProductEtl(input),
+    onSuccess: (result) => {
+      qc.invalidateQueries({ queryKey: KEYS.all })
+      toast.success(`Oracle ETL applied: ${result.inserted} inserted, ${result.skipped} skipped, ${result.failed} failed`)
+    },
+  })
+}
