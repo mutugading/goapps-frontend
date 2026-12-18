@@ -9,6 +9,7 @@ import {
   KypTwistDirection,
   type KypHeaderData,
   type KypMaterialData,
+  type KypMaterialSourceData,
   type KypPackingData,
   type KypRevision,
   type KypStepMachine,
@@ -26,6 +27,7 @@ export type {
   KypRevisionSummary,
   KypHeaderData,
   KypMaterialData,
+  KypMaterialSourceData,
   KypPackingData,
   KypStepSourceData,
   KypStepParamData,
@@ -41,6 +43,7 @@ export const KYP_MAX_NAME_LEN = 100
 export const KYP_MAX_MATERIALS = 100
 export const KYP_MAX_STEPS = 100
 export const KYP_MAX_STEP_INPUTS = 20
+export const KYP_MAX_MATERIAL_SOURCES = 20
 export const KYP_MAX_STEP_MACHINES = 10
 export const KYP_MAX_STEP_PARAMS = 50
 export const KYP_MAX_GROUP_NO = 50
@@ -231,6 +234,9 @@ export function revisionToEditorState(r: KypRevision): KypEditorState {
         trialCode: m.trialCode,
         itemCode: m.itemCode,
         sortOrder: m.sortOrder,
+        sources: [...(m.sources ?? [])]
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+          .map((x) => ({ sourceRef: x.sourceRef, ends: x.ends, sortOrder: x.sortOrder })),
         positionX: m.positionX,
         positionY: m.positionY,
       })),
@@ -296,6 +302,7 @@ export function buildSaveRevisionPayload(kypId: number, revNo: number, s: KypEdi
       trialCode: m.trialCode.trim(),
       itemCode: m.itemCode.trim(),
       sortOrder: i,
+      sources: m.sources.map((x, j) => ({ sourceRef: x.sourceRef.trim(), ends: x.ends, sortOrder: j })),
     })),
     steps: s.steps.map((st, i) => ({
       label: st.label.trim().toUpperCase(),
@@ -363,9 +370,14 @@ export function newMaterial(materials: KypMaterialData[], groupNo: number, mater
     trialCode: "",
     itemCode: "",
     sortOrder: 0,
+    sources: [],
     positionX: 0,
     positionY: 0,
   }
+}
+
+export function newMaterialSource(): KypMaterialSourceData {
+  return { sourceRef: "", ends: 1, sortOrder: 0 }
 }
 
 /** uid -> normalized label of every step. */
@@ -423,17 +435,68 @@ export function renameStep(steps: KypEditorStep[], index: number, label: string)
   return steps.map((s, i) => (i === index ? { ...s, label: label.toUpperCase() } : s))
 }
 
-/** Removes a material and the step inputs that used it. */
+/** Removes a material and the step inputs and material sources (KD-11) that used it. */
 export function removeMaterial(s: KypEditorState, index: number): KypEditorState {
   const key = s.materials[index].refKey.toLowerCase()
   return {
     ...s,
-    materials: s.materials.filter((_, i) => i !== index),
+    materials: s.materials
+      .filter((_, i) => i !== index)
+      .map((m) => ({ ...m, sources: m.sources.filter((x) => x.sourceRef.toLowerCase() !== key) })),
     steps: s.steps.map((st) => ({
       ...st,
       inputs: st.inputs.filter((x) => !(x.sourceType === KypSourceType.KYP_SOURCE_TYPE_MATERIAL && x.sourceRef.toLowerCase() === key)),
     })),
   }
+}
+
+/** Changes a material ref_key; material sources and step inputs that point at it follow the new key. */
+export function renameMaterialRefKey(s: KypEditorState, index: number, refKey: string): KypEditorState {
+  const old = s.materials[index].refKey
+  const oldKey = old.toLowerCase()
+  const hit = (ref: string) => ref.toLowerCase() === oldKey
+  return {
+    ...s,
+    materials: s.materials.map((m, i) => ({
+      ...m,
+      refKey: i === index ? refKey : m.refKey,
+      sources: m.sources.map((x) => (hit(x.sourceRef) ? { ...x, sourceRef: refKey } : x)),
+    })),
+    steps: s.steps.map((st) => ({
+      ...st,
+      inputs: st.inputs.map((x) => (x.sourceType === KypSourceType.KYP_SOURCE_TYPE_MATERIAL && hit(x.sourceRef) ? { ...x, sourceRef: refKey } : x)),
+    })),
+  }
+}
+
+/** First cycle among material sources as ref_keys ("A -> B -> A"), or null (KD-11 graph rule). */
+export function findMaterialSourceCycle(materials: Pick<KypMaterialData, "refKey" | "sources">[]): string | null {
+  const byKey = new Map(materials.map((m, i) => [m.refKey.toLowerCase(), i]))
+  const state = new Array<number>(materials.length).fill(0) // 0 new, 1 on path, 2 done
+  const path: number[] = []
+  const visit = (i: number): string | null => {
+    state[i] = 1
+    path.push(i)
+    for (const x of materials[i].sources) {
+      const j = byKey.get(x.sourceRef.toLowerCase())
+      if (j === undefined) continue
+      if (state[j] === 1) return [...path.slice(path.indexOf(j)), j].map((k) => materials[k].refKey).join(" -> ")
+      if (state[j] === 0) {
+        const c = visit(j)
+        if (c) return c
+      }
+    }
+    path.pop()
+    state[i] = 2
+    return null
+  }
+  for (let i = 0; i < materials.length; i++) {
+    if (state[i] === 0) {
+      const c = visit(i)
+      if (c) return c
+    }
+  }
+  return null
 }
 
 /** Removes a step and the inputs of other steps that used it. */
@@ -509,6 +572,22 @@ export function validateKypEditor(s: KypEditorState): string | null {
     }
     keys.add(m.refKey.toLowerCase())
   }
+  for (const [i, m] of s.materials.entries()) {
+    const n = `Material ${i + 1}`
+    if (m.sources.length > KYP_MAX_MATERIAL_SOURCES) return `${n}: at most ${KYP_MAX_MATERIAL_SOURCES} sources`
+    const seen = new Set<string>()
+    for (const [j, x] of m.sources.entries()) {
+      const k = x.sourceRef.toLowerCase()
+      if (!k) return `${n}: source ${j + 1} has no material`
+      if (!keys.has(k)) return `${n}: source ${j + 1} refers to a removed material`
+      if (k === m.refKey.toLowerCase()) return `${n}: a material cannot be its own source`
+      if (seen.has(k)) return `${n}: the same source material is used twice`
+      seen.add(k)
+      if (!Number.isInteger(x.ends) || x.ends < 1 || x.ends > KYP_MAX_ENDS) return `${n}: source ends must be 1..${KYP_MAX_ENDS}`
+    }
+  }
+  const cycle = findMaterialSourceCycle(s.materials)
+  if (cycle) return `Material sources form a cycle: ${cycle}`
   if ([...h.customerName.trim()].length > KYP_MAX_CUSTOMER_NAME_LEN) return `Customer name must be at most ${KYP_MAX_CUSTOMER_NAME_LEN} characters`
   const labels = new Set<string>()
   const uids = new Set(s.steps.map((st) => st.uid))

@@ -16,6 +16,9 @@ import {
   nextStepLabel,
   removeMaterial,
   removeStep,
+  renameMaterialRefKey,
+  findMaterialSourceCycle,
+  newMaterial,
   renameStep,
   validateKypEditor,
   buildSaveRevisionPayload,
@@ -69,6 +72,59 @@ describe("kypMaterialDisplayName (KD-04)", () => {
   it("uses the master name, else the code with underscores as spaces", () => {
     expect(kypMaterialTypeLabel("BASE_POY", [{ code: "BASE_POY", name: "BASE POY" }])).toBe("BASE POY")
     expect(kypMaterialTypeLabel("CATIONIC_DTY", [])).toBe("CATIONIC DTY")
+  })
+})
+
+describe("material sources (KD-11)", () => {
+  const mat = (refKey: string, sources: [string, number][] = []) => ({
+    ...newMaterial([], 1, "ATY"),
+    refKey,
+    sources: sources.map(([sourceRef, ends], i) => ({ sourceRef, ends, sortOrder: i })),
+  })
+  const state = (materials: ReturnType<typeof mat>[], steps: KypEditorStep[] = []): KypEditorState => ({
+    header: emptyKypHeader(),
+    materials,
+    steps,
+    packing: { finalDescription: "", packingWeightKg: "", positionX: 0, positionY: 0 },
+    notes: "",
+  })
+
+  it("removing a material clears the sources that pointed at it", () => {
+    const r = removeMaterial(state([mat("M1"), mat("M2", [["m1", 3]]), mat("M3", [["M1", 2], ["M2", 1]])]), 0)
+    expect(r.materials.map((m) => m.sources.map((x) => x.sourceRef))).toEqual([[], [["M2"]].flat()])
+  })
+
+  it("renaming a ref_key updates material sources and step inputs", () => {
+    const M = KypSourceType.KYP_SOURCE_TYPE_MATERIAL
+    const r = renameMaterialRefKey(state([mat("M1"), mat("M2", [["M1", 3]])], [step("A", [[M, "M1"]])]), 0, "POY1")
+    expect(r.materials.map((m) => m.refKey)).toEqual(["POY1", "M2"])
+    expect(r.materials[1].sources[0].sourceRef).toBe("POY1")
+    expect(r.steps[0].inputs[0].sourceRef).toBe("POY1")
+  })
+
+  it("finds cycles case-insensitively and ignores a clean graph", () => {
+    expect(findMaterialSourceCycle([mat("M1"), mat("M2", [["M1", 1]])])).toBeNull()
+    expect(findMaterialSourceCycle([mat("M1", [["m2", 1]]), mat("M2", [["M3", 1]]), mat("M3", [["M1", 1]])])).toBe("M1 -> M2 -> M3 -> M1")
+  })
+
+  it("validates sources on the client", () => {
+    const v = (ms: ReturnType<typeof mat>[]) => validateKypEditor(state(ms))
+    expect(v([mat("M1"), mat("M2", [["M1", 3]])])).toBeNull()
+    expect(v([mat("M1", [["M1", 1]])])).toMatch(/own source/)
+    expect(v([mat("M1"), mat("M2", [["M1", 1], ["m1", 2]])])).toMatch(/used twice/)
+    expect(v([mat("M1"), mat("M2", [["M1", 0]])])).toMatch(/ends must be 1..999/)
+    expect(v([mat("M1"), mat("M2", [["M1", 1000]])])).toMatch(/ends must be 1..999/)
+    expect(v([mat("M1"), mat("M2", [["", 1]])])).toMatch(/has no material/)
+    expect(v([mat("M2", [["M9", 1]])])).toMatch(/removed material/)
+    expect(v([mat("M1", [["M2", 1]]), mat("M2", [["M1", 1]])])).toMatch(/cycle: M1 -> M2 -> M1/)
+    const many = Array.from({ length: 21 }, (_, i) => mat(`S${i}`))
+    expect(v([...many, mat("T", many.map((m) => [m.refKey, 1] as [string, number]))])).toMatch(/at most 20 sources/)
+  })
+
+  it("sends sources in the save payload, numbered by position", () => {
+    const p = buildSaveRevisionPayload(1, 0, state([mat("M1"), mat("M2", [["M1", 3], ["M1x", 2]])]))
+    expect(p.materials[0].sources).toEqual([])
+    expect(p.materials[1].sources).toEqual([{ sourceRef: "M1", ends: 3, sortOrder: 0 }, { sourceRef: "M1x", ends: 2, sortOrder: 1 }])
   })
 })
 

@@ -150,7 +150,7 @@ describe("KypRevisionEditor", () => {
     })
     expect(p.materials).toEqual(HELIOS_MATERIALS.map(([t, den, fil, lus, shade, trial, item], i) => ({
       refKey: `M${i + 1}`, groupNo: 1, materialTypeCode: t, suitableLine: "", denier: den, filament: fil, luster: lus,
-      shadeName: shade, crossSection: "RND", trialCode: trial, itemCode: item, sortOrder: i, positionX: 0, positionY: 0,
+      shadeName: shade, crossSection: "RND", trialCode: trial, itemCode: item, sortOrder: i, sources: [], positionX: 0, positionY: 0,
     })))
     const M = KypSourceType.KYP_SOURCE_TYPE_MATERIAL
     const S = KypSourceType.KYP_SOURCE_TYPE_STEP
@@ -227,12 +227,61 @@ describe("KypRevisionEditor", () => {
       status: KypRevisionStatus.KYP_REVISION_STATUS_RELEASED,
       materials: [{ materialId: 1, refKey: "ATY1", groupNo: 1, materialTypeCode: "ATY", materialTypeName: "ATY", suitableLine: "", denier: 1800,
         filament: 432, luster: "", shadeName: "JET BLACK", crossSection: "", trialCode: "", itemCode: "", sortOrder: 0,
-        materialDisplayName: "ATY 1800/432 JET BLACK (server)", positionX: 0, positionY: 0 }],
+        materialDisplayName: "ATY 1800/432 JET BLACK (server)", sources: [], positionX: 0, positionY: 0 }],
     }), vi.fn(), true)
     expect(screen.queryByRole("button", { name: /save draft/i })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /add process/i })).not.toBeInTheDocument()
     expect(screen.getByLabelText("Material 1 Denier")).toBeDisabled()
     // Read-only shows the server name (KD-04 response-only field), not a client recomputation.
     expect(screen.getByTestId("material-name-ATY1")).toHaveTextContent("ATY 1800/432 JET BLACK (server)")
+  })
+
+  it("edits material sources (POY -> ATY), saves them and cleans up on removal (KD-11)", () => {
+    const base = { suitableLine: "", denier: 500, filament: 72, luster: "", shadeName: "", crossSection: "", trialCode: "", itemCode: "", materialTypeName: "x",
+      positionX: 0, positionY: 0, groupNo: 1, materialDisplayName: "" }
+    const onSave = renderEditor(revision({
+      materials: [
+        { ...base, materialId: 1, refKey: "M1", materialTypeCode: "BASE_POY", sortOrder: 0, sources: [] },
+        { ...base, materialId: 2, refKey: "M2", materialTypeCode: "ATY", sortOrder: 1, sources: [{ sourceRef: "M1", ends: 3, sortOrder: 0 }] },
+      ],
+    }))
+    // Loaded sources are filled back in; a material cannot pick itself.
+    const sel = screen.getByLabelText("Material 2 source 1") as HTMLSelectElement
+    expect(sel.value).toBe("M1")
+    expect((screen.getByLabelText("Material 2 source 1 ends") as HTMLInputElement).value).toBe("3")
+    expect([...sel.options].map((o) => o.value)).toEqual(["", "M1"])
+    fireEvent.click(screen.getByRole("button", { name: /save draft/i }))
+    expect(onSave.mock.calls[0][0].materials[1].sources).toEqual([{ sourceRef: "M1", ends: 3, sortOrder: 0 }])
+
+    // Add a second source row, leave it empty -> client error; a cycle is also caught.
+    fireEvent.click(screen.getByRole("button", { name: "Add source to material 1" }))
+    type("Material 1 source 1", "M2")
+    fireEvent.click(screen.getByRole("button", { name: /save draft/i }))
+    expect(screen.getByRole("alert")).toHaveTextContent(/cycle/)
+    expect(onSave).toHaveBeenCalledTimes(1)
+    type("Material 2 source 1 ends", "0")
+    fireEvent.click(screen.getByRole("button", { name: "Remove source 1 of material 1" }))
+    fireEvent.click(screen.getByRole("button", { name: /save draft/i }))
+    expect(screen.getByRole("alert")).toHaveTextContent(/source ends must be 1..999/)
+
+    // Removing the source material drops the source row that pointed at it.
+    fireEvent.click(screen.getByRole("button", { name: "Remove material 1" }))
+    expect(screen.queryByLabelText("Material 1 source 1")).not.toBeInTheDocument()
+  })
+
+  it("shows sources of a RELEASED revision without editing", () => {
+    const base = { suitableLine: "", denier: 500, filament: 72, luster: "", shadeName: "", crossSection: "", trialCode: "", itemCode: "", materialTypeName: "x",
+      positionX: 0, positionY: 0, groupNo: 1, materialDisplayName: "" }
+    renderEditor(revision({
+      status: KypRevisionStatus.KYP_REVISION_STATUS_RELEASED,
+      materials: [
+        { ...base, materialId: 1, refKey: "M1", materialTypeCode: "BASE_POY", sortOrder: 0, sources: [], materialDisplayName: "BASE POY 500/72" },
+        { ...base, materialId: 2, refKey: "M2", materialTypeCode: "ATY", sortOrder: 1, sources: [{ sourceRef: "M1", ends: 3, sortOrder: 0 }] },
+      ],
+    }), vi.fn(), true)
+    expect(screen.getByLabelText("Material 2 source 1")).toBeDisabled()
+    expect(screen.getByLabelText("Material 2 source 1 ends")).toBeDisabled()
+    expect(screen.queryByRole("button", { name: /add source/i })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText("Material 1 source 1")).not.toBeInTheDocument()
   })
 })

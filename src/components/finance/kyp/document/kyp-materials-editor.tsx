@@ -3,16 +3,19 @@
 // Raw material tables, one per group (RAW MATERIAL-1, -2, ...). The name column is generated from the
 // attributes with the KD-04 formula as the user types; nobody types a product name (PRD F3.2).
 
+import { Fragment } from "react"
 import { Plus, Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { KypSelect, toInt } from "./kyp-fields"
+import { KypField, KypSelect, toInt } from "./kyp-fields"
 import {
   addMaterialToGroup,
   kypMaterialName,
   newMaterial,
+  newMaterialSource,
   KYP_MAX_GROUP_NO,
+  KYP_MAX_MATERIAL_SOURCES,
   KYP_MAX_MATERIALS,
   KYP_TEXT_LIMITS,
   type KypMaterialData,
@@ -64,6 +67,12 @@ export function KypMaterialsEditor({ materials, onChange, onRemove, materialType
 
   const patch = (i: number, p: Partial<KypMaterialData>) => onChange(materials.map((m, j) => (j === i ? { ...m, ...p } : m)))
 
+  // KD-11: a source is another material of the same revision (never the material itself).
+  const sourceOptions = (self: KypMaterialData) =>
+    materials
+      .filter((o) => o.refKey !== self.refKey)
+      .map((o) => ({ value: o.refKey, label: `RM-${o.groupNo}: ${nameOf(o) || o.refKey}` }))
+
   return (
     <div className="space-y-4">
       {groups.length === 0 && <p className="text-sm text-muted-foreground">No raw material yet.</p>}
@@ -95,7 +104,8 @@ export function KypMaterialsEditor({ materials, onChange, onRemove, materialType
                   const rel = relevant(m.materialTypeCode)
                   const row = i + 1
                   return (
-                    <tr key={m.refKey} className="border-t align-top">
+                    <Fragment key={m.refKey}>
+                    <tr className="border-t align-top">
                       <td className="px-2 py-1.5">
                         <KypSelect aria-label={`Material ${row} type`} value={m.materialTypeCode} placeholder="Select..."
                           options={typeOptions(m.materialTypeCode)} disabled={readOnly}
@@ -127,6 +137,43 @@ export function KypMaterialsEditor({ materials, onChange, onRemove, materialType
                         </td>
                       )}
                     </tr>
+                    {(!readOnly || m.sources.length > 0) && (
+                      <tr data-testid={`material-sources-${m.refKey}`} className="bg-muted/20">
+                        <td colSpan={COLUMNS.length + (readOnly ? 2 : 3)} className="px-2 py-2">
+                          <div className="space-y-2">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Made from (source materials)</p>
+                            {m.sources.length === 0 && <p className="text-xs text-muted-foreground">No source.</p>}
+                            {m.sources.map((x, j) => (
+                              <div key={j} className="grid grid-cols-6 items-end gap-2 md:grid-cols-12">
+                                <KypField label="Source material" className="col-span-4 md:col-span-6">
+                                  <KypSelect aria-label={`Material ${row} source ${j + 1}`} value={x.sourceRef} placeholder="Select material..."
+                                    options={sourceOptions(m)} disabled={readOnly}
+                                    onValueChange={(v) => patch(i, { sources: m.sources.map((y, k) => (k === j ? { ...y, sourceRef: v } : y)) })} />
+                                </KypField>
+                                <KypField label="Ends (X)" className="col-span-2 md:col-span-2">
+                                  <Input aria-label={`Material ${row} source ${j + 1} ends`} inputMode="numeric" value={x.ends ? String(x.ends) : ""} disabled={readOnly}
+                                    onChange={(e) => patch(i, { sources: m.sources.map((y, k) => (k === j ? { ...y, ends: toInt(e.target.value) } : y)) })} />
+                                </KypField>
+                                {!readOnly && (
+                                  <div className="col-span-1 flex justify-end">
+                                    <Button type="button" variant="ghost" size="icon" aria-label={`Remove source ${j + 1} of material ${row}`}
+                                      onClick={() => patch(i, { sources: m.sources.filter((_, k) => k !== j) })}><Trash2 className="h-4 w-4" /></Button>
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                            {!readOnly && (
+                              <Button type="button" variant="outline" size="sm" aria-label={`Add source to material ${row}`}
+                                disabled={m.sources.length >= KYP_MAX_MATERIAL_SOURCES || materials.length < 2}
+                                onClick={() => patch(i, { sources: [...m.sources, newMaterialSource()] })}>
+                                <Plus className="mr-1 h-3.5 w-3.5" /> Source
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   )
                 })}
               </tbody>

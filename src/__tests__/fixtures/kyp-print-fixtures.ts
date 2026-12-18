@@ -40,7 +40,7 @@ function materials(rows: Mat[]): KypRevision["materials"] {
     return {
       materialId: i + 1, refKey, groupNo, materialTypeCode: type, materialTypeName: typeName, suitableLine: "", denier, filament, luster, shadeName,
       crossSection, trialCode, itemCode, sortOrder: i, materialDisplayName: kypMaterialDisplayName(typeName, denier, filament, luster, shadeName),
-      positionX: 0, positionY: 0,
+      sources: [], positionX: 0, positionY: 0,
     }
   })
 }

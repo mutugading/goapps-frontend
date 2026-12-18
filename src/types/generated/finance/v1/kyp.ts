@@ -300,10 +300,22 @@ export interface KypMaterial {
    * Response-only: computed by the server, never stored, ignored on save.
    */
   materialDisplayName: string;
+  /** Materials this material is made from (KD-11, e.g. POY -> ATY). Empty for a raw material. */
+  sources: KypMaterialSource[];
   /** Flow chart node X position. */
   positionX: number;
   /** Flow chart node Y position. */
   positionY: number;
+}
+
+/** KypMaterialSource is one source material of a material (KD-11 kyp_material_source). */
+export interface KypMaterialSource {
+  /** ref_key of the source material (same revision). */
+  sourceRef: string;
+  /** Number of ends taken from the source (the "X3" of the flow chart). At least 1. */
+  ends: number;
+  /** Display order within the material. */
+  sortOrder: number;
 }
 
 /** KypStepSource is one input of a step (KD-02 kyp_step_input). */
@@ -467,10 +479,25 @@ export interface KypMaterialData {
   itemCode: string;
   /** Display order within the revision. */
   sortOrder: number;
+  /**
+   * Source materials (KD-11, max 20). Each must be another material of the same revision,
+   * and the material graph must have no cycle.
+   */
+  sources: KypMaterialSourceData[];
   /** Flow chart node X position. */
   positionX: number;
   /** Flow chart node Y position. */
   positionY: number;
+}
+
+/** KypMaterialSourceData is one writable source material of a material (KD-11). */
+export interface KypMaterialSourceData {
+  /** ref_key of the source material (same revision, not the material itself). */
+  sourceRef: string;
+  /** Number of ends taken from the source (1-999). */
+  ends: number;
+  /** Display order within the material. */
+  sortOrder: number;
 }
 
 /** KypStepSourceData is one writable step input. */
@@ -1572,6 +1599,7 @@ function createBaseKypMaterial(): KypMaterial {
     itemCode: "",
     sortOrder: 0,
     materialDisplayName: "",
+    sources: [],
     positionX: 0,
     positionY: 0,
   };
@@ -1623,6 +1651,9 @@ export const KypMaterial: MessageFns<KypMaterial> = {
     }
     if (message.materialDisplayName !== "") {
       writer.uint32(122).string(message.materialDisplayName);
+    }
+    for (const v of message.sources) {
+      KypMaterialSource.encode(v!, writer.uint32(130).fork()).join();
     }
     if (message.positionX !== 0) {
       writer.uint32(169).double(message.positionX);
@@ -1766,6 +1797,14 @@ export const KypMaterial: MessageFns<KypMaterial> = {
             message.materialDisplayName = reader.string();
             continue;
           }
+          case 16: {
+            if (tag !== 130) {
+              break;
+            }
+
+            message.sources.push(KypMaterialSource.decode(reader, reader.uint32()));
+            continue;
+          }
           case 21: {
             if (tag !== 169) {
               break;
@@ -1859,6 +1898,9 @@ export const KypMaterial: MessageFns<KypMaterial> = {
         : isSet(object.material_display_name)
         ? globalThis.String(object.material_display_name)
         : "",
+      sources: globalThis.Array.isArray(object?.sources)
+        ? object.sources.map((e: any) => KypMaterialSource.fromJSON(e))
+        : [],
       positionX: isSet(object.positionX)
         ? globalThis.Number(object.positionX)
         : isSet(object.position_x)
@@ -1919,6 +1961,9 @@ export const KypMaterial: MessageFns<KypMaterial> = {
     if (message.materialDisplayName !== "") {
       obj.materialDisplayName = message.materialDisplayName;
     }
+    if (message.sources?.length) {
+      obj.sources = message.sources.map((e) => KypMaterialSource.toJSON(e));
+    }
     if (message.positionX !== 0) {
       obj.positionX = floatToJson(message.positionX);
     }
@@ -1948,8 +1993,118 @@ export const KypMaterial: MessageFns<KypMaterial> = {
     message.itemCode = object.itemCode ?? "";
     message.sortOrder = object.sortOrder ?? 0;
     message.materialDisplayName = object.materialDisplayName ?? "";
+    message.sources = object.sources?.map((e) => KypMaterialSource.fromPartial(e)) || [];
     message.positionX = object.positionX ?? 0;
     message.positionY = object.positionY ?? 0;
+    return message;
+  },
+};
+
+function createBaseKypMaterialSource(): KypMaterialSource {
+  return { sourceRef: "", ends: 0, sortOrder: 0 };
+}
+
+export const KypMaterialSource: MessageFns<KypMaterialSource> = {
+  encode(message: KypMaterialSource, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.sourceRef !== "") {
+      writer.uint32(10).string(message.sourceRef);
+    }
+    if (message.ends !== 0) {
+      writer.uint32(16).int32(message.ends);
+    }
+    if (message.sortOrder !== 0) {
+      writer.uint32(24).int32(message.sortOrder);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): KypMaterialSource {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseKypMaterialSource();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.sourceRef = reader.string();
+            continue;
+          }
+          case 2: {
+            if (tag !== 16) {
+              break;
+            }
+
+            message.ends = reader.int32();
+            continue;
+          }
+          case 3: {
+            if (tag !== 24) {
+              break;
+            }
+
+            message.sortOrder = reader.int32();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): KypMaterialSource {
+    return {
+      sourceRef: isSet(object.sourceRef)
+        ? globalThis.String(object.sourceRef)
+        : isSet(object.source_ref)
+        ? globalThis.String(object.source_ref)
+        : "",
+      ends: isSet(object.ends) ? globalThis.Number(object.ends) : 0,
+      sortOrder: isSet(object.sortOrder)
+        ? globalThis.Number(object.sortOrder)
+        : isSet(object.sort_order)
+        ? globalThis.Number(object.sort_order)
+        : 0,
+    };
+  },
+
+  toJSON(message: KypMaterialSource): unknown {
+    const obj: any = {};
+    if (message.sourceRef !== "") {
+      obj.sourceRef = message.sourceRef;
+    }
+    if (message.ends !== 0) {
+      obj.ends = Math.round(message.ends);
+    }
+    if (message.sortOrder !== 0) {
+      obj.sortOrder = Math.round(message.sortOrder);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<KypMaterialSource>): KypMaterialSource {
+    return KypMaterialSource.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<KypMaterialSource>): KypMaterialSource {
+    const message = createBaseKypMaterialSource();
+    message.sourceRef = object.sourceRef ?? "";
+    message.ends = object.ends ?? 0;
+    message.sortOrder = object.sortOrder ?? 0;
     return message;
   },
 };
@@ -3318,6 +3473,7 @@ function createBaseKypMaterialData(): KypMaterialData {
     trialCode: "",
     itemCode: "",
     sortOrder: 0,
+    sources: [],
     positionX: 0,
     positionY: 0,
   };
@@ -3360,6 +3516,9 @@ export const KypMaterialData: MessageFns<KypMaterialData> = {
     }
     if (message.sortOrder !== 0) {
       writer.uint32(96).int32(message.sortOrder);
+    }
+    for (const v of message.sources) {
+      KypMaterialSourceData.encode(v!, writer.uint32(106).fork()).join();
     }
     if (message.positionX !== 0) {
       writer.uint32(169).double(message.positionX);
@@ -3479,6 +3638,14 @@ export const KypMaterialData: MessageFns<KypMaterialData> = {
             message.sortOrder = reader.int32();
             continue;
           }
+          case 13: {
+            if (tag !== 106) {
+              break;
+            }
+
+            message.sources.push(KypMaterialSourceData.decode(reader, reader.uint32()));
+            continue;
+          }
           case 21: {
             if (tag !== 169) {
               break;
@@ -3557,6 +3724,9 @@ export const KypMaterialData: MessageFns<KypMaterialData> = {
         : isSet(object.sort_order)
         ? globalThis.Number(object.sort_order)
         : 0,
+      sources: globalThis.Array.isArray(object?.sources)
+        ? object.sources.map((e: any) => KypMaterialSourceData.fromJSON(e))
+        : [],
       positionX: isSet(object.positionX)
         ? globalThis.Number(object.positionX)
         : isSet(object.position_x)
@@ -3608,6 +3778,9 @@ export const KypMaterialData: MessageFns<KypMaterialData> = {
     if (message.sortOrder !== 0) {
       obj.sortOrder = Math.round(message.sortOrder);
     }
+    if (message.sources?.length) {
+      obj.sources = message.sources.map((e) => KypMaterialSourceData.toJSON(e));
+    }
     if (message.positionX !== 0) {
       obj.positionX = floatToJson(message.positionX);
     }
@@ -3634,8 +3807,118 @@ export const KypMaterialData: MessageFns<KypMaterialData> = {
     message.trialCode = object.trialCode ?? "";
     message.itemCode = object.itemCode ?? "";
     message.sortOrder = object.sortOrder ?? 0;
+    message.sources = object.sources?.map((e) => KypMaterialSourceData.fromPartial(e)) || [];
     message.positionX = object.positionX ?? 0;
     message.positionY = object.positionY ?? 0;
+    return message;
+  },
+};
+
+function createBaseKypMaterialSourceData(): KypMaterialSourceData {
+  return { sourceRef: "", ends: 0, sortOrder: 0 };
+}
+
+export const KypMaterialSourceData: MessageFns<KypMaterialSourceData> = {
+  encode(message: KypMaterialSourceData, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.sourceRef !== "") {
+      writer.uint32(10).string(message.sourceRef);
+    }
+    if (message.ends !== 0) {
+      writer.uint32(16).int32(message.ends);
+    }
+    if (message.sortOrder !== 0) {
+      writer.uint32(24).int32(message.sortOrder);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): KypMaterialSourceData {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseKypMaterialSourceData();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.sourceRef = reader.string();
+            continue;
+          }
+          case 2: {
+            if (tag !== 16) {
+              break;
+            }
+
+            message.ends = reader.int32();
+            continue;
+          }
+          case 3: {
+            if (tag !== 24) {
+              break;
+            }
+
+            message.sortOrder = reader.int32();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  fromJSON(object: any): KypMaterialSourceData {
+    return {
+      sourceRef: isSet(object.sourceRef)
+        ? globalThis.String(object.sourceRef)
+        : isSet(object.source_ref)
+        ? globalThis.String(object.source_ref)
+        : "",
+      ends: isSet(object.ends) ? globalThis.Number(object.ends) : 0,
+      sortOrder: isSet(object.sortOrder)
+        ? globalThis.Number(object.sortOrder)
+        : isSet(object.sort_order)
+        ? globalThis.Number(object.sort_order)
+        : 0,
+    };
+  },
+
+  toJSON(message: KypMaterialSourceData): unknown {
+    const obj: any = {};
+    if (message.sourceRef !== "") {
+      obj.sourceRef = message.sourceRef;
+    }
+    if (message.ends !== 0) {
+      obj.ends = Math.round(message.ends);
+    }
+    if (message.sortOrder !== 0) {
+      obj.sortOrder = Math.round(message.sortOrder);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<KypMaterialSourceData>): KypMaterialSourceData {
+    return KypMaterialSourceData.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<KypMaterialSourceData>): KypMaterialSourceData {
+    const message = createBaseKypMaterialSourceData();
+    message.sourceRef = object.sourceRef ?? "";
+    message.ends = object.ends ?? 0;
+    message.sortOrder = object.sortOrder ?? 0;
     return message;
   },
 };
