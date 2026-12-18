@@ -1,11 +1,12 @@
 "use client"
 
-// Company + division master (T117, D-94 (1)(2)): read-only. Opening a company row lists its divisions.
+// Company + division master (T117, D-94 (1)(2)): read-only. Opening a company row lists its divisions and, below them, the bank report
+// text per division (T217, D-121 (5)), which is editable only with payroll.master.company.update.
 
 import { useState } from "react"
 
 import { PageHeader } from "@/components/common/page-header"
-import { CompaniesTable, DivisionsTable } from "@/components/payroll"
+import { CompaniesTable, DivisionsTable, ReportDivisionsCard } from "@/components/payroll"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { usePayrollCompanies, usePayrollDivisions } from "@/hooks/payroll"
 import { ApiError } from "@/lib/api"
@@ -27,7 +28,7 @@ export default function CompaniesPageClient() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Payroll Companies" subtitle="Companies and their divisions (read-only)" />
+      <PageHeader title="Payroll Companies" subtitle="Companies and their divisions" />
       <Card>
         <CardHeader>
           <CardTitle>Companies</CardTitle>
@@ -72,6 +73,7 @@ export default function CompaniesPageClient() {
           </CardContent>
         </Card>
       )}
+      {selectedId > 0 && <ReportDivisionsCard companyId={selectedId} companyCode={selected?.code} />}
     </div>
   )
 }

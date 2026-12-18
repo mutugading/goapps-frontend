@@ -79,3 +79,4 @@ export { SyncRunsTable, SyncItemsTable, formatSyncCounts, syncRunMode } from "./
 export { HolidaysTable } from "./holidays-table"
 export { HolidayFormDialog, type HolidayDialogMode } from "./holiday-form-dialog"
 export { WorkdaysCard, workdaysSourceLabel } from "./workdays-card"
+export { ReportDivisionsCard, mergeReportRows } from "./report-divisions-card"

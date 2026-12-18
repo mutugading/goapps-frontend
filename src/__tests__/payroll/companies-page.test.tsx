@@ -10,6 +10,11 @@ vi.mock("@/lib/api", async (importOriginal) => {
   return { ...actual, apiClient: { get: (...a: unknown[]) => apiGet(...a) } }
 })
 
+const perms = vi.hoisted(() => ({ list: [] as string[] }))
+vi.mock("@/lib/hooks/use-permission", () => ({
+  usePermission: () => ({ hasPermission: (c: string) => perms.list.includes(c) }),
+}))
+
 import { ApiError } from "@/lib/api"
 import CompaniesPageClient from "@/app/(dashboard)/hr/payroll/companies/companies-page-client"
 
@@ -27,6 +32,7 @@ function wrap(ui: React.ReactElement) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  perms.list = []
 })
 
 describe("CompaniesPageClient", () => {
@@ -47,7 +53,9 @@ describe("CompaniesPageClient", () => {
     apiGet.mockImplementation(async (path: string) =>
       path === "/api/v1/payroll/companies"
         ? { base: OK, data: companies }
-        : { base: OK, data: [{ companyId: 1, code: "SOLO", name: "Divisi Solo", etag: "d1" }] }
+        : path.endsWith("/report-divisions")
+          ? { base: OK, data: [] }
+          : { base: OK, data: [{ companyId: 1, code: "SOLO", name: "Divisi Solo", etag: "d1" }] }
     )
     const user = userEvent.setup()
     wrap(<CompaniesPageClient />)
@@ -79,6 +87,7 @@ describe("CompaniesPageClient", () => {
 
     apiGet.mockImplementation(async (path: string) => {
       if (path === "/api/v1/payroll/companies") return { base: OK, data: companies }
+      if (path.endsWith("/report-divisions")) return { base: OK, data: [] }
       throw new ApiError("forbidden", 403)
     })
     const user = userEvent.setup()

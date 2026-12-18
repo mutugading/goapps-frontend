@@ -136,6 +136,12 @@ import {
   UpdateEmployeeResponse,
 } from "./master";
 import { ExportReportRequest, ExportReportResponse } from "./report";
+import {
+  ListReportDivisionsRequest,
+  ListReportDivisionsResponse,
+  UpsertReportDivisionRequest,
+  UpsertReportDivisionResponse,
+} from "./report_division";
 import { GetRuleSetRequest, GetRuleSetResponse, ListRuleSetsRequest, ListRuleSetsResponse } from "./ruleset";
 import {
   ApprovePeriodRequest,
@@ -816,6 +822,28 @@ export const PayrollServiceDefinition = {
       requestType: GetWorkdaysRequest,
       requestStream: false,
       responseType: GetWorkdaysResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ---------------------------------------------------------------------------
+     * Bank report text per division (D-121, T216): read payroll.master.company.view, write
+     * payroll.master.company.update
+     * ---------------------------------------------------------------------------
+     */
+    listReportDivisions: {
+      name: "ListReportDivisions",
+      requestType: ListReportDivisionsRequest,
+      requestStream: false,
+      responseType: ListReportDivisionsResponse,
+      responseStream: false,
+      options: {},
+    },
+    upsertReportDivision: {
+      name: "UpsertReportDivision",
+      requestType: UpsertReportDivisionRequest,
+      requestStream: false,
+      responseType: UpsertReportDivisionResponse,
       responseStream: false,
       options: {},
     },
