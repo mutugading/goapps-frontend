@@ -212,6 +212,14 @@ import {
   UpdateWasteCategoryMasterResponse,
 } from "./master";
 import {
+  ListMlrEntriesRequest,
+  ListMlrEntriesResponse,
+  PinMlrEntryRequest,
+  PinMlrEntryResponse,
+  UnpinMlrEntryRequest,
+  UnpinMlrEntryResponse,
+} from "./mlr_match";
+import {
   CreateCommonLotRequest,
   CreateCommonLotResponse,
   ExportDailyPerformanceRequest,
@@ -1558,6 +1566,36 @@ export const PPCServiceDefinition = {
       requestType: ListPpcShiftsRequest as typeof ListPpcShiftsRequest,
       requestStream: false,
       responseType: ListPpcShiftsResponse as typeof ListPpcShiftsResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ── MLR match (PL008) ──────────────────────────────────────────────────────
+     * ListMlrEntries lists MLR entries with their plan item match result.
+     */
+    listMlrEntries: {
+      name: "ListMlrEntries",
+      requestType: ListMlrEntriesRequest as typeof ListMlrEntriesRequest,
+      requestStream: false,
+      responseType: ListMlrEntriesResponse as typeof ListMlrEntriesResponse,
+      responseStream: false,
+      options: {},
+    },
+    /** PinMlrEntry links an MLR entry to a plan item by hand. */
+    pinMlrEntry: {
+      name: "PinMlrEntry",
+      requestType: PinMlrEntryRequest as typeof PinMlrEntryRequest,
+      requestStream: false,
+      responseType: PinMlrEntryResponse as typeof PinMlrEntryResponse,
+      responseStream: false,
+      options: {},
+    },
+    /** UnpinMlrEntry removes a manual link; the matcher evaluates the entry again. */
+    unpinMlrEntry: {
+      name: "UnpinMlrEntry",
+      requestType: UnpinMlrEntryRequest as typeof UnpinMlrEntryRequest,
+      requestStream: false,
+      responseType: UnpinMlrEntryResponse as typeof UnpinMlrEntryResponse,
       responseStream: false,
       options: {},
     },
