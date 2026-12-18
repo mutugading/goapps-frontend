@@ -7,7 +7,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { ArrowLeft, CopyPlus, FilePlus2, Loader2, Rocket, Trash2 } from "lucide-react"
+import { ArrowLeft, CopyPlus, FilePlus2, Loader2, Printer, Rocket, Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -41,6 +41,7 @@ export function KypDetail({ kypId }: { kypId: number }) {
   const canUpdate = hasPermission("finance.kyp.document.update")
   const canCreate = hasPermission("finance.kyp.document.create")
   const canDelete = hasPermission("finance.kyp.document.delete")
+  const canView = hasPermission("finance.kyp.document.view")
 
   const kypQ = useKyp(kypId)
   const kyp = kypQ.data?.data
@@ -110,6 +111,14 @@ export function KypDetail({ kypId }: { kypId: number }) {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {canView && rev && (
+            // Opens the print page (KD-06) for the shown revision; the page has the window.print() button.
+            <Button asChild variant="outline">
+              <Link href={`/finance/kyp/${kypId}/revisions/${rev.revNo}/print`} target="_blank">
+                <Printer className="mr-2 h-4 w-4" /> Cetak
+              </Link>
+            </Button>
+          )}
           {isDraft && canUpdate && (
             <Button disabled={busy || dirty} title={dirty ? "Save the draft first" : undefined} onClick={() => setConfirm("release")}>
               <Rocket className="mr-2 h-4 w-4" /> Release
