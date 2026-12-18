@@ -246,9 +246,18 @@ export interface ExportReportVars {
   dept?: string
   /** Employee number; payslip, pph-monthly, pph-dec-settle, pph-annual only (T107, T112). Empty = the whole division (zip, or xlsx for pph-annual). */
   nik?: string
+  /** "json" = bank only: the BFF returns the file as base64 plus the pre-check rejections (T215, D-120). */
+  format?: "json"
 }
 
-export function reportExportPath({ kind, yymm, division, transferDate, yymmBefore, dept, nik }: ExportReportVars): string {
+/** One employee left out of the bank file by the pre-check; never carries account or amount (D-117, D-120). */
+export interface BankRejection {
+  nik: string
+  name: string
+  reason: string
+}
+
+export function reportExportPath({ kind, yymm, division, transferDate, yymmBefore, dept, nik, format }: ExportReportVars): string {
   return `/api/v1/payroll/reports/export${buildQueryString({
     kind,
     yymm,
@@ -257,6 +266,7 @@ export function reportExportPath({ kind, yymm, division, transferDate, yymmBefor
     yymmBefore: kind === "salary-recon" ? yymmBefore : undefined,
     dept: kind === "overtime" ? dept : undefined,
     nik: exportAcceptsNik(kind) ? nik || undefined : undefined,
+    format: kind === "bank" && format === "json" ? "json" : undefined,
   })}`
 }
 
@@ -287,6 +297,46 @@ export function exportErrorMessage(status: number): string {
   return "Failed to export report"
 }
 
+/** Message of a failed export response: the BFF body's base.message, else the friendly fallback for the status (T073). */
+async function exportFailure(res: Response): Promise<Error> {
+  let message = exportErrorMessage(res.status)
+  try {
+    const json = (await res.json()) as { base?: { message?: string } }
+    message = json.base?.message || message
+  } catch {
+    // non-JSON body: keep the default message
+  }
+  return new Error(message)
+}
+
+/** Saves a blob through a temporary link (browser download). */
+function saveBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = fileName
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
+
+interface BankJsonResponse {
+  fileName?: string
+  contentType?: string
+  fileBase64?: string
+  skippedCount?: number
+  skippedNoHead?: number
+  rejected?: Array<{ nik?: string; name?: string; reason?: string }>
+}
+
+function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
+  const bin = atob(b64)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return bytes
+}
+
 /** Downloads the reco / bank / overtime / salary-recon / pph-annual xlsx or the payslip / pph pdf/zip of a period (T030d2, T073, T112). Own pending state; resolves true on success. */
 export function useExportPayrollReport() {
   const [isDownloading, setIsDownloading] = useState(false)
@@ -295,27 +345,11 @@ export function useExportPayrollReport() {
     setIsDownloading(true)
     try {
       const res = await fetch(reportExportPath(vars))
-      if (!res.ok) {
-        let message = exportErrorMessage(res.status)
-        try {
-          const json = (await res.json()) as { base?: { message?: string } }
-          message = json.base?.message || message
-        } catch {
-          // non-JSON body: keep the default message
-        }
-        throw new Error(message)
-      }
+      if (!res.ok) throw await exportFailure(res)
       const blob = await res.blob()
       const match = /filename="?([^"]+)"?/.exec(res.headers.get("Content-Disposition") ?? "")
       const fileName = match?.[1] ?? `${vars.kind.replaceAll("-", "_")}_${vars.division}_${vars.yymm}.${exportFallbackExt(vars.kind, vars.nik)}`
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement("a")
-      link.href = url
-      link.download = fileName
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      URL.revokeObjectURL(url)
+      saveBlob(blob, fileName)
       toast.success(
         exportSuccessMessage(
           vars.kind,
@@ -332,5 +366,29 @@ export function useExportPayrollReport() {
     }
   }
 
-  return { download, isDownloading }
+  /**
+   * Bank file via `format=json` (T215, D-120): saves the file from base64 and returns the employees the pre-check left
+   * out (NIK, name, reason; empty when none). Resolves null on failure (toast shown), so callers can tell it from "none".
+   */
+  const downloadBank = async (vars: Omit<ExportReportVars, "kind" | "format">): Promise<BankRejection[] | null> => {
+    setIsDownloading(true)
+    try {
+      const res = await fetch(reportExportPath({ ...vars, kind: "bank", format: "json" }))
+      if (!res.ok) throw await exportFailure(res)
+      const json = (await res.json()) as BankJsonResponse
+      if (!json.fileBase64) throw new Error(exportErrorMessage(500))
+      const fileName = json.fileName || `bank_${vars.division}_${vars.yymm}.xlsx`
+      saveBlob(new Blob([base64ToBytes(json.fileBase64)], { type: json.contentType || "application/octet-stream" }), fileName)
+      const rejected: BankRejection[] = (json.rejected ?? []).map((r) => ({ nik: r.nik ?? "", name: r.name ?? "", reason: r.reason ?? "" }))
+      toast.success(exportSuccessMessage("bank", json.skippedCount ?? rejected.length, json.skippedNoHead ?? 0))
+      return rejected
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to export report")
+      return null
+    } finally {
+      setIsDownloading(false)
+    }
+  }
+
+  return { download, downloadBank, isDownloading }
 }

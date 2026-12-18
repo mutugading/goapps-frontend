@@ -89,6 +89,43 @@ describe("useExportPayrollReport success toast", () => {
   })
 })
 
+describe("useExportPayrollReport.downloadBank (T215, D-120)", () => {
+  const setup = (body: unknown, ok = true) => {
+    const fetchMock = vi.fn(() => Promise.resolve({ ok, status: ok ? 200 : 404, json: async () => body } as unknown as Response))
+    vi.stubGlobal("fetch", fetchMock)
+    URL.createObjectURL = vi.fn(() => "blob:x")
+    URL.revokeObjectURL = vi.fn()
+    toastSuccess.mockClear()
+    toastError.mockClear()
+    return { fetchMock, hook: renderHook(() => useExportPayrollReport()) }
+  }
+
+  it("requests format=json, saves the file from base64 and returns the rejected list", async () => {
+    const { fetchMock, hook } = setup({
+      fileName: "bank_SOLO_202611.xlsx", contentType: "application/x", fileBase64: btoa("PK"), skippedCount: 1, skippedNoHead: 0,
+      rejected: [{ nik: "A1", name: "Ani", reason: "rekening kosong" }],
+    })
+    let out: unknown
+    await act(async () => {
+      out = await hook.result.current.downloadBank({ yymm: 202611, division: "SOLO", transferDate: "2026-11-26" })
+    })
+    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toContain("format=json")
+    expect(out).toEqual([{ nik: "A1", name: "Ani", reason: "rekening kosong" }])
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1)
+    expect(toastSuccess).toHaveBeenCalledWith("Report downloaded (1 employee(s) skipped)")
+  })
+
+  it("returns null and a toast when the BFF fails", async () => {
+    const { hook } = setup({ base: { message: "tidak ada run" } }, false)
+    let out: unknown
+    await act(async () => {
+      out = await hook.result.current.downloadBank({ yymm: 202611, division: "SOLO", transferDate: "2026-11-26" })
+    })
+    expect(out).toBeNull()
+    expect(toastError).toHaveBeenCalledWith("tidak ada run")
+  })
+})
+
 // T030h: 4xx answers are definitive; only 5xx/network errors get (at most 2) retries.
 describe("exportSuccessMessage", () => {
   it("stays plain without skips", () => {

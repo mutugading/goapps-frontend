@@ -4,6 +4,8 @@
 //   kind=gl (GL journal xlsx, always a PREVIEW export; nik is not accepted: 400) (T120, D-95)
 //   kind=gl-csv (the same journal as the Orion import CSV, 13 columns; same rules as gl) (T123, D-96)
 //   kind=pph-annual &nik= (optional: one PPHSLIP01 PDF; empty: the division workbook xlsx) (T107, T112, D-93 (4))
+//   kind=bank &format=json: JSON { fileName, contentType, fileBase64, rowCount, skippedCount, skippedNoHead, rejected: [{nik,name,reason}] }
+//     instead of the download; `rejected` never carries an account number or amount (T215, D-120, D-117). Without format the download stays.
 // Relays the bytes of ExportReport (T030d) as a download; Content-Disposition and Content-Type come from file_name.
 // Permission checks (report.data.view + salary.amount.view) are enforced by the backend.
 
@@ -74,6 +76,9 @@ export async function GET(request: NextRequest) {
   }
   if (nik !== "" && !NIK_RE.test(nik)) return badRequest("nik must be at most 15 letters or digits")
 
+  // Only BANK has a JSON form (D-120 (1)); for other kinds the param is ignored so their download is unchanged.
+  const bankJson = kind === ReportKind.REPORT_KIND_BANK && qStr(sp, "format").toLowerCase() === "json"
+
   try {
     const res = await getPayrollClient().exportReport(
       {
@@ -93,6 +98,18 @@ export async function GET(request: NextRequest) {
       ? (nik ? "pdf" : "zip")
       : kind === ReportKind.REPORT_KIND_PPH_ANNUAL && nik ? "pdf" : "xlsx"
     const fileName = (res.fileName || `${kindStr.replaceAll("-", "_")}_${division}_${yymm}.${fallbackExt}`).replace(/["\r\n\\]/g, "_")
+    if (bankJson) {
+      return NextResponse.json({
+        fileName,
+        contentType: contentTypeFor(fileName),
+        fileBase64: Buffer.from(res.fileContent).toString("base64"),
+        rowCount: res.rowCount,
+        skippedCount: res.skippedCount,
+        skippedNoHead: res.skippedNoHeadCount,
+        // Same order as the backend (by NIK); deliberately copies only these three fields (D-117 (1)).
+        rejected: (res.bankRejected ?? []).map((r) => ({ nik: r.nik, name: r.name, reason: r.reason })),
+      })
+    }
     return new NextResponse(Buffer.from(res.fileContent), {
       headers: {
         "Content-Type": contentTypeFor(fileName),

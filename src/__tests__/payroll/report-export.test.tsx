@@ -7,6 +7,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 const exportReport = vi.fn()
 const download = vi.fn()
+const downloadBank = vi.fn()
 let perms: string[] = []
 
 vi.mock("@/lib/grpc", async (importOriginal) => {
@@ -17,7 +18,7 @@ vi.mock("@/lib/hooks/use-permission", () => ({
   usePermission: () => ({ hasPermission: (c: string) => perms.includes(c) }),
 }))
 vi.mock("@/hooks/payroll", () => ({
-  useExportPayrollReport: () => ({ download, isDownloading: false }),
+  useExportPayrollReport: () => ({ download, downloadBank, isDownloading: false }),
 }))
 
 import { GET as exportRoute } from "@/app/api/v1/payroll/reports/export/route"
@@ -65,6 +66,46 @@ describe("GET /payroll/reports/export", () => {
     expect(res.headers.get("Content-Type")).toContain("spreadsheetml")
     expect(res.headers.get("X-Skipped-Count")).toBe("1")
     expect(Array.from(new Uint8Array(await res.arrayBuffer()))).toEqual([80, 75, 3, 4])
+  })
+
+  it("bank with format=json returns the file as base64 plus the rejected list, without account or amount (T215, D-120)", async () => {
+    exportReport.mockResolvedValue({
+      base: OK, fileContent: new Uint8Array([80, 75, 3, 4]), fileName: "bank_SOLO_202701.xlsx", rowCount: 3, skippedCount: 2, skippedNoHeadCount: 1,
+      bankRejected: [
+        { nik: "A1", name: "Ani", reason: "rekening kosong", accountNo: "123", amount: "1000" },
+        { nik: "B2", name: "Budi", reason: "bank bukan MANDIRI; net <= 0" },
+      ],
+    })
+    const res = await exportRoute(new NextRequest(`${BASE}?kind=bank&yymm=202701&division=SOLO&transferDate=2027-01-26&format=json`))
+    expect(res.status).toBe(200)
+    expect(res.headers.get("Content-Type")).toContain("application/json")
+    expect(res.headers.get("Content-Disposition")).toBeNull()
+    const body = await res.json()
+    expect(body).toEqual({
+      fileName: "bank_SOLO_202701.xlsx",
+      contentType: expect.stringContaining("spreadsheetml"),
+      fileBase64: Buffer.from([80, 75, 3, 4]).toString("base64"),
+      rowCount: 3,
+      skippedCount: 2,
+      skippedNoHead: 1,
+      rejected: [
+        { nik: "A1", name: "Ani", reason: "rekening kosong" },
+        { nik: "B2", name: "Budi", reason: "bank bukan MANDIRI; net <= 0" },
+      ],
+    })
+    expect(JSON.stringify(body)).not.toMatch(/accountNo|amount|123/)
+  })
+
+  it("bank with format=json and no rejections returns an empty list", async () => {
+    exportReport.mockResolvedValue({ base: OK, fileContent: new Uint8Array([1]), fileName: "b.xlsx", rowCount: 1, skippedCount: 0, skippedNoHeadCount: 0, bankRejected: [] })
+    const res = await exportRoute(new NextRequest(`${BASE}?kind=bank&yymm=202701&division=SOLO&transferDate=2027-01-26&format=json`))
+    expect((await res.json()).rejected).toEqual([])
+  })
+
+  it("format=json is ignored for other kinds (still the file)", async () => {
+    exportReport.mockResolvedValue({ base: OK, fileContent: new Uint8Array([1, 2]), fileName: "reco.xlsx", rowCount: 1, skippedCount: 0, skippedNoHeadCount: 0, bankRejected: [] })
+    const res = await exportRoute(new NextRequest(`${BASE}?kind=reco&yymm=202701&division=SOLO&format=json`))
+    expect(res.headers.get("Content-Disposition")).toContain("attachment")
   })
 
   it("reco ignores transferDate", async () => {
@@ -307,6 +348,9 @@ describe("GET /payroll/reports/export", () => {
   it("builds the client path (transferDate only for bank)", () => {
     expect(reportExportPath({ kind: "reco", yymm: 202701, division: "SOLO", transferDate: "2027-01-26" })).not.toContain("transfer")
     expect(reportExportPath({ kind: "bank", yymm: 202701, division: "SOLO", transferDate: "2027-01-26" })).toContain("transfer_date=2027-01-26")
+    expect(reportExportPath({ kind: "bank", yymm: 202701, division: "SOLO", transferDate: "2027-01-26" })).not.toContain("format")
+    expect(reportExportPath({ kind: "bank", yymm: 202701, division: "SOLO", transferDate: "2027-01-26", format: "json" })).toContain("format=json")
+    expect(reportExportPath({ kind: "reco", yymm: 202701, division: "SOLO", format: "json" })).not.toContain("format")
   })
 })
 
@@ -564,18 +608,48 @@ describe("period export actions", () => {
 })
 
 describe("BankExportDialog", () => {
-  it("requires a valid transfer date, then downloads bank", async () => {
-    download.mockResolvedValue(true)
+  it("requires a valid transfer date, then downloads bank and closes when nobody was rejected", async () => {
+    downloadBank.mockResolvedValue([])
     const onOpenChange = vi.fn()
     render(<BankExportDialog period={period({ status: "APPROVED" })} onOpenChange={onOpenChange} />)
     fireEvent.click(screen.getByRole("button", { name: "Download" }))
-    expect(download).not.toHaveBeenCalled()
+    expect(downloadBank).not.toHaveBeenCalled()
     fireEvent.change(screen.getByLabelText("Transfer date"), { target: { value: "2027-01-26" } })
     fireEvent.click(screen.getByRole("button", { name: "Download" }))
     await waitFor(() =>
-      expect(download).toHaveBeenCalledWith({ kind: "bank", yymm: 202701, division: "SOLO", transferDate: "2027-01-26" })
+      expect(downloadBank).toHaveBeenCalledWith({ yymm: 202701, division: "SOLO", transferDate: "2027-01-26" })
     )
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+  })
+
+  it("shows a table of rejected employees (NIK, name, reason) and stays open (T215, D-120)", async () => {
+    downloadBank.mockResolvedValue([
+      { nik: "A1", name: "Ani", reason: "rekening kosong" },
+      { nik: "B2", name: "Budi", reason: "bank bukan MANDIRI" },
+    ])
+    const onOpenChange = vi.fn()
+    render(<BankExportDialog period={period({ status: "APPROVED" })} onOpenChange={onOpenChange} />)
+    fireEvent.change(screen.getByLabelText("Transfer date"), { target: { value: "2027-01-26" } })
+    fireEvent.click(screen.getByRole("button", { name: "Download" }))
+    const table = await screen.findByTestId("bank-rejected")
+    expect(table.textContent).toContain("A1")
+    expect(table.textContent).toContain("Budi")
+    expect(table.textContent).toContain("bank bukan MANDIRI")
+    expect(screen.getByText(/2 employee\(s\) were left out/)).toBeTruthy()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0])
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it("stays on the form when the download fails", async () => {
+    downloadBank.mockResolvedValue(null)
+    const onOpenChange = vi.fn()
+    render(<BankExportDialog period={period({ status: "APPROVED" })} onOpenChange={onOpenChange} />)
+    fireEvent.change(screen.getByLabelText("Transfer date"), { target: { value: "2027-01-26" } })
+    fireEvent.click(screen.getByRole("button", { name: "Download" }))
+    await waitFor(() => expect(downloadBank).toHaveBeenCalled())
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(screen.queryByTestId("bank-rejected")).toBeNull()
   })
 })
 
