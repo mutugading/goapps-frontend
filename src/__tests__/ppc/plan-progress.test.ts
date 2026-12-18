@@ -6,6 +6,7 @@ import {
   monthRange,
   progressPercent,
   progressQtyLabel,
+  UNALLOCATED_REASON_LABELS,
 } from "@/types/ppc/plan-progress"
 
 describe("progressPercent", () => {
@@ -62,5 +63,13 @@ describe("progress parsers", () => {
     expect(res.data[0].reason).toBe("NO_MLR")
     expect(Number(res.data[0].rows)).toBe(3)
     expect(res.data[0].qtyBobbin).toBe("42.5")
+  })
+})
+
+describe("UNALLOCATED_REASON_LABELS", () => {
+  it("labels every allocation reason the backend can return", () => {
+    for (const r of ["NO_MLR", "MLR_UNMATCHED", "MLR_AMBIGUOUS", "MLR_PENDING", "NO_POSITION_MAP"]) {
+      expect(UNALLOCATED_REASON_LABELS[r]).toBeTruthy()
+    }
   })
 })

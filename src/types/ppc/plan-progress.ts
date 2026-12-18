@@ -28,6 +28,7 @@ export const UNALLOCATED_REASON_LABELS: Record<string, string> = {
   MLR_UNMATCHED: "MLR entry has no plan item",
   MLR_AMBIGUOUS: "MLR entry matches several plan items",
   MLR_PENDING: "MLR entry not evaluated yet",
+  NO_POSITION_MAP: "SPG position has no MLR line mapping",
 }
 
 /** Progress as a whole percent clamped to 0..100; a non-positive target is 0. */
