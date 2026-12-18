@@ -52,6 +52,7 @@ body:has(.kyp-print-sheet) { page: kyp; }
 .kyp-print-sheet .kyp-mt th { background: #fdf0d0; font-weight: 700; text-transform: uppercase; font-size: 7.5px; color: #4d3300; }
 .kyp-print-sheet .kyp-mt tbody tr:nth-child(even) td { background: #fbf6ea; }
 .kyp-print-sheet .kyp-mt td.kyp-mt-name { text-align: left; font-weight: 700; }
+.kyp-print-sheet .kyp-mt td.kyp-mt-name .kyp-mt-from { display: block; font-weight: 400; font-size: 7.5px; color: #6b5a33; }
 .kyp-print-sheet .kyp-mt tr { break-inside: avoid; }
 
 /* Processes (blue): numbered, with a chip for the process type. */

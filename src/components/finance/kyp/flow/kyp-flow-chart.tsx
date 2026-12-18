@@ -56,7 +56,8 @@ function KypFlowNodeView({ data }: NodeProps<KypNode>) {
   return (
     <div className={cn("h-full w-full overflow-hidden rounded-md border px-3 py-2 text-card-foreground shadow-sm", KIND_STYLE[data.kind])}
       data-testid={`kyp-node-${data.kind}`}>
-      {data.kind !== "material" && <Handle type="target" position={Position.Left} />}
+      {/* A material takes lines too when it is made from other materials (KD-11). */}
+      <Handle type="target" position={Position.Left} />
       <p className="font-mono text-[10px] font-semibold uppercase text-muted-foreground">{data.tag}</p>
       <p className="truncate text-xs font-semibold" title={data.title}>{data.title}</p>
       {data.lines?.map((l, i) => (

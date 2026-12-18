@@ -28,6 +28,8 @@ import {
   type FlowBox,
 } from "@/components/finance/kyp/flow/kyp-flow-layout"
 import { buildKypFlow, finalLine, inputLabel } from "@/components/finance/kyp/flow/kyp-flow-graph"
+import { printMaterialTypes, printProcessTypes } from "../fixtures/kyp-print-fixtures"
+import { realKypState } from "../fixtures/kyp-real-fixtures"
 
 const M = KypSourceType.KYP_SOURCE_TYPE_MATERIAL
 const S = KypSourceType.KYP_SOURCE_TYPE_STEP
@@ -351,5 +353,69 @@ describe("process node narrative (K017)", () => {
     expect(c.height).toBe(boxes.find((b) => b.id === c.id)!.h)
     expectNoOverlap(boxes)
     expectNoOverlap(layoutKypFlow(belmont().materials, belmont().steps))
+  })
+})
+
+describe("material sources (KD-11, K016)", () => {
+  const st = realKypState("helios2kd11")
+  const { nodes, edges, boxes } = buildKypFlow(st, { materialTypes: printMaterialTypes, processTypes: printProcessTypes })
+  const at = byId(boxes)
+  const mid = (r: string) => materialNodeId(r)
+
+  it("layers: POY (no source) 0, ATY (from POY) 1, cabling B 2, C 3, heatset D 4, packing 5", () => {
+    expect(["POY1", "POY2", "POY3"].map((r) => at.get(mid(r))!.layer)).toEqual([0, 0, 0])
+    expect(["ATY1", "ATY2", "ATY3"].map((r) => at.get(mid(r))!.layer)).toEqual([1, 1, 1])
+    expect(st.steps.map((s) => at.get(stepNodeId(s.uid))!.layer)).toEqual([2, 3, 4])
+    expect(at.get(PACKING_NODE_ID)!.layer).toBe(5)
+  })
+
+  it("draws one line per source, labelled X{ends}, from the POY to the ATY", () => {
+    const line = (a: string, b: string) => edges.find((e) => e.source === mid(a) && e.target === mid(b))
+    expect(line("POY1", "ATY1")?.label).toBe("X3")
+    expect(line("POY2", "ATY1")?.label).toBe("X3")
+    expect(line("POY2", "ATY2")?.label).toBe("X3")
+    expect(line("POY3", "ATY2")?.label).toBe("X3")
+    expect(line("POY3", "ATY3")?.label).toBe("X3")
+    expect(line("POY1", "ATY3")?.label).toBe("X3")
+    expect(edges.filter((e) => e.source.startsWith("m:poy") && e.target.startsWith("m:aty"))).toHaveLength(6)
+    // cabling takes the ATY with TOP / BOTTOM
+    expect(edges.find((e) => e.source === mid("ATY1") && e.target === stepNodeId(st.steps[0].uid))?.label).toBe("TOP")
+    expect(edges.find((e) => e.source === mid("ATY2") && e.target === stepNodeId(st.steps[0].uid))?.label).toBe("BOTTOM")
+  })
+
+  it("no boxes overlap and a source sits left of the material made from it", () => {
+    expectNoOverlap(boxes)
+    for (const m of st.materials) {
+      for (const x of m.sources) expect(at.get(mid(x.sourceRef))!.x + at.get(mid(x.sourceRef))!.w).toBeLessThan(at.get(mid(m.refKey))!.x)
+    }
+    expect(nodes).toHaveLength(boxes.length)
+  })
+
+  it("an ends of 1 has no label; a chain POY -> DTY -> ATY gets three material layers; a material that is a source of another stays apart", () => {
+    const m = mats([["POY1", 1, "BASE_POY", 500, 72], ["DTY1", 1, "DTY", 150, 48], ["ATY1", 1, "ATY", 1800, 432]])
+    m[1].sources = [{ sourceRef: "POY1", ends: 1, sortOrder: 0 }]
+    m[2].sources = [{ sourceRef: "DTY1", ends: 2, sortOrder: 0 }, { sourceRef: "POY1", ends: 1, sortOrder: 1 }]
+    const g = buildKypFlow({ materials: m, steps: steps([["A", "CABLING", [[M, "ATY1"]]]]), packing: st.packing }, { materialTypes: [], processTypes: [] })
+    const l = byId(g.boxes)
+    expect(["POY1", "DTY1", "ATY1"].map((r) => l.get(materialNodeId(r))!.layer)).toEqual([0, 1, 2])
+    expect(l.get(stepNodeId("u-A"))!.layer).toBe(3)
+    expect(g.edges.find((e) => e.source === "m:poy1" && e.target === "m:dty1")!.label).toBeUndefined()
+    expect(g.edges.find((e) => e.source === "m:dty1" && e.target === "m:aty1")!.label).toBe("X2")
+    expectNoOverlap(g.boxes)
+  })
+
+  it("a source cycle does not hang the layout", () => {
+    const m = mats([["A", 1, "ATY", 1, 1], ["B", 1, "ATY", 1, 1]])
+    m[0].sources = [{ sourceRef: "B", ends: 1, sortOrder: 0 }]
+    m[1].sources = [{ sourceRef: "A", ends: 1, sortOrder: 0 }]
+    expect(layoutKypFlow(m, []).length).toBe(3)
+  })
+
+  it("a revision without sources is laid out exactly as before (material sources empty)", () => {
+    const a = realKypState("stage")
+    const plain = layoutKypFlow(a.materials, a.steps)
+    const stripped = layoutKypFlow(a.materials.map((x) => ({ ...x, sources: [] })), a.steps)
+    expect(plain).toEqual(stripped)
+    expect(plain.every((b) => b.kind !== "material" || b.layer === 0)).toBe(true)
   })
 })

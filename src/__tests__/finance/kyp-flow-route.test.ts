@@ -9,7 +9,7 @@ import { FLOW_OWN_PAGE_SCALE, measureKypPrintFlow } from "@/components/finance/k
 import { printMaterialTypes, printProcessTypes } from "../fixtures/kyp-print-fixtures"
 import { realKypState, type RealKypName } from "../fixtures/kyp-real-fixtures"
 
-const NAMES: RealKypName[] = ["veloura", "sparta", "belmont", "stage", "helios2"]
+const NAMES: RealKypName[] = ["veloura", "sparta", "belmont", "stage", "helios2", "helios2kd11"]
 const build = (n: RealKypName, wrap = false) =>
   buildKypFlow(realKypState(n), { materialTypes: printMaterialTypes, processTypes: printProcessTypes, wrap: wrap ? { pageW: 1062, pageH: 640 } : undefined })
 const uidOf = (n: RealKypName, label: string) => realKypState(n).steps.find((s) => s.label === label)!.uid
@@ -79,8 +79,9 @@ describe("print page split (K018)", () => {
     expect(own.belmont.ownPage).toBe(true)
     expect(own.stage.ownPage).toBe(false)
     expect(own.helios2.ownPage).toBe(false)
+    expect(own.helios2kd11.ownPage).toBe(false)
     // the threshold sits between the measured scales
     for (const n of ["veloura", "sparta", "belmont"] as const) expect(own[n].scale).toBeLessThan(FLOW_OWN_PAGE_SCALE)
-    for (const n of ["stage", "helios2"] as const) expect(own[n].scale).toBeGreaterThan(FLOW_OWN_PAGE_SCALE)
+    for (const n of ["stage", "helios2", "helios2kd11"] as const) expect(own[n].scale).toBeGreaterThan(FLOW_OWN_PAGE_SCALE)
   })
 })

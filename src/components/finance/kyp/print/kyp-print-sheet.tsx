@@ -117,6 +117,14 @@ export function KypPrintSheet({ revision: r, classifications = [], materialTypes
     const m = matByKey.get(key.toLowerCase())
     return m ? names.get(m.refKey) || kypMaterialName(m, materialTypes) : key
   }
+  // KD-11: "from: <source name> X3" under the name of a material made from other materials (ATY from POY).
+  const sourceText = (m: KypMaterialData) => {
+    const parts = [...(m.sources ?? [])]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .filter((x) => matByKey.has(x.sourceRef.toLowerCase()))
+      .map((x) => `${matName(x.sourceRef)}${x.ends > 1 ? ` X${x.ends}` : ""}`)
+    return parts.length ? `from: ${parts.join(" + ")}` : ""
+  }
   const stepByLabel = new Map(r.steps.map((s) => [s.label.toUpperCase(), s]))
   const classification = h?.classificationName || classifications.find((c) => c.code === h?.classificationCode)?.name || h?.classificationCode || ""
 
@@ -183,7 +191,10 @@ export function KypPrintSheet({ revision: r, classifications = [], materialTypes
                     <tbody>
                       {run.rows.map((m) => (
                         <tr key={m.refKey} data-testid="kyp-print-material">
-                          <td className="kyp-mt-name">{names.get(m.refKey) || kypMaterialName(m, materialTypes)}</td>
+                          <td className="kyp-mt-name">
+                            {names.get(m.refKey) || kypMaterialName(m, materialTypes)}
+                            {sourceText(m) && <span className="kyp-mt-from" data-testid="kyp-print-material-from">{sourceText(m)}</span>}
+                          </td>
                           {run.fields.map((f) => <td key={f}>{COLUMN[f].value(m)}</td>)}
                         </tr>
                       ))}

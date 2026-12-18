@@ -171,6 +171,17 @@ export function buildKypFlow(
   const matIds = new Set(s.materials.map((m) => materialNodeId(m.refKey)))
   const stepIds = new Set(s.steps.map((st) => stepNodeId(st.uid)))
   const edges: KypFlowEdge[] = []
+  // KD-11: a material made from other materials (ATY from POY): one line per source, labelled "X{ends}" like an input line.
+  for (const m of s.materials) {
+    const target = materialNodeId(m.refKey)
+    const seen = new Set<string>()
+    for (const x of [...(m.sources ?? [])].sort((a, b) => a.sortOrder - b.sortOrder)) {
+      const source = materialNodeId(x.sourceRef)
+      if (source === target || !matIds.has(source) || seen.has(source)) continue
+      seen.add(source)
+      edges.push({ id: `e:${source}>${target}`, source, target, label: x.ends > 1 ? `X${x.ends}` : undefined })
+    }
+  }
   for (const st of s.steps) {
     const target = stepNodeId(st.uid)
     const bySource = new Map<string, string[]>()

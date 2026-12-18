@@ -151,6 +151,17 @@ describe("KypPrintSheet", () => {
     expect(wrapText("AAAA BBBB CCCC DDDD", 4, 2)).toEqual(["AAAA", "BBB…"])
   })
 
+  it("HELIOS-2 (KD-11): the material table says which POY an ATY is made from; materials without a source stay as they were", () => {
+    render(<KypPrintSheet revision={realKyp("helios2kd11")} {...props} />)
+    const mats = screen.getAllByTestId("kyp-print-material")
+    expect(mats).toHaveLength(6)
+    expect(within(mats[0]).queryByTestId("kyp-print-material-from")).toBeNull()
+    expect(within(mats[3]).getByTestId("kyp-print-material-from")).toHaveTextContent(/^from: BASE POY 500\/72 DSD- ALIMA GY 7347-03 X3 \+ BASE POY 500\/72 DSD-GUNMETAL GY 7467-01 X3$/)
+    expect(mats[3]).toHaveTextContent("SR 327".replace("327", "326"))
+    expect(screen.getByTestId("kyp-print-flow-block")).toHaveAttribute("data-own-page", "false")
+    expect(screen.getAllByTestId("kyp-print-edge").length).toBeGreaterThanOrEqual(6)
+  })
+
   // Writes the static previews (not part of a normal run): KYP_PREVIEW_OUT=/path/to/k009-preview vitest run <this file>
   it.runIf(!!process.env.KYP_PREVIEW_OUT)("writes the static HTML previews", () => {
     const out = process.env.KYP_PREVIEW_OUT!
@@ -177,7 +188,7 @@ ${body}
       render1(helios2({ revNo: 1, status: KypRevisionStatus.KYP_REVISION_STATUS_DRAFT, releasedAt: "", releasedBy: "" }))))
     writeFileSync(path.join(out, "stage-print.html"), page("KYP STAGE rev 0", render1(stage())))
     // K018: the real KYPs of the local database (long chains put the flow chart on page 2)
-    for (const n of ["veloura", "sparta", "belmont", "stage", "helios2"] as const) {
+    for (const n of ["veloura", "sparta", "belmont", "stage", "helios2", "helios2kd11"] as const) {
       const r = realKyp(n)
       writeFileSync(path.join(out, `real-${n}-print.html`), page(`KYP ${r.kypName} rev ${r.revNo}`, render1(r)))
     }

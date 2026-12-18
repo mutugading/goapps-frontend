@@ -1,7 +1,8 @@
 // KYP flow chart layout (PRD F4, KD-05). Pure functions, no React: the chart component and the tests share them.
 //
-// The graph is laid out left to right in layers: raw materials in layer 0, every process one layer after its
-// deepest input process (longest path), the packing node after the last process. Inside a layer the order
+// The graph is laid out left to right in layers: raw materials without a source in layer 0, a material made from
+// other materials (KD-11, ATY from POY) one layer after its deepest source, every process one layer after its
+// deepest input process (longest path) behind the last material layer, the packing node after the last process. Inside a layer the order
 // follows the editor order, then one barycenter pass keeps the crossings low. Node sizes are fixed (the chart
 // renders each node inside its box), so the boxes laid out here never overlap.
 //
@@ -100,11 +101,47 @@ export function stepLayers(steps: KypEditorStep[]): Map<string, number> {
   return layer
 }
 
+/** Source materials of a material (KD-11) that exist in the revision, as lower-case ref_keys; itself and unknown refs are skipped. */
+export function materialSourceRefs(m: Pick<KypMaterialData, "refKey" | "sources">, known: Set<string>): string[] {
+  const out: string[] = []
+  for (const x of m.sources ?? []) {
+    const k = x.sourceRef.toLowerCase()
+    if (k === m.refKey.toLowerCase() || !known.has(k) || out.includes(k)) continue
+    out.push(k)
+  }
+  return out
+}
+
+/** Layer of every material by lower-case ref_key: 0 without a source, else 1 + deepest source. A cycle (the server rejects it) is cut at the back edge. */
+export function materialLayers(materials: Pick<KypMaterialData, "refKey" | "sources">[]): Map<string, number> {
+  const known = new Set(materials.map((m) => m.refKey.toLowerCase()))
+  const byKey = new Map(materials.map((m) => [m.refKey.toLowerCase(), m]))
+  const layer = new Map<string, number>()
+  const visiting = new Set<string>()
+  const visit = (key: string): number => {
+    const done = layer.get(key)
+    if (done !== undefined) return done
+    if (visiting.has(key)) return -1
+    visiting.add(key)
+    let max = -1
+    for (const p of materialSourceRefs(byKey.get(key)!, known)) max = Math.max(max, visit(p))
+    visiting.delete(key)
+    layer.set(key, max + 1)
+    return max + 1
+  }
+  for (const k of known) visit(k)
+  return layer
+}
+
 /** Boxes of every node in auto-layout positions. Order of the result: layer by layer, top to bottom. */
 export function layoutKypFlow(materials: KypMaterialData[], steps: KypEditorStep[]): FlowBox[] {
-  const layers = stepLayers(steps)
+  const stepLayer = stepLayers(steps)
+  const matLayer = materialLayers(materials)
+  // Processes start behind the last material layer (0 without material sources, so such a chart is unchanged).
+  const matDepth = Math.max(0, ...matLayer.values())
+  const layers = new Map([...stepLayer].map(([uid, l]) => [uid, l + matDepth]))
   const known = new Set(steps.map((s) => s.uid))
-  const maxStepLayer = steps.reduce((m, s) => Math.max(m, layers.get(s.uid) ?? 1), 0)
+  const maxStepLayer = steps.reduce((m, s) => Math.max(m, layers.get(s.uid) ?? 1), matDepth)
   const packingLayer = maxStepLayer + 1
 
   // Columns hold node ids; `preds` are the node ids feeding a node.
@@ -118,8 +155,10 @@ export function layoutKypFlow(materials: KypMaterialData[], steps: KypEditorStep
 
   for (const m of materials) {
     const id = materialNodeId(m.refKey)
-    cols[0].push(id)
+    cols[matLayer.get(m.refKey.toLowerCase()) ?? 0].push(id)
     kindOf.set(id, "material")
+    const src = materialSourceRefs(m, matRefs).map((k) => matIds.get(k)!)
+    if (src.length) preds.set(id, src)
     heightOf.set(id, FLOW_SIZE.material.h)
     groupOf.set(id, m.groupNo)
   }
