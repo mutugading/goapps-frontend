@@ -1,4 +1,4 @@
-// 1721-A1 export (T230, D-124 (4), D-126 (6)): BFF kinds a1 / a1-pdf, path + fallback helpers, and the dialog.
+// 1721-A1 export (T230, T231, D-124 (4), D-126 (6), D-127): BFF kinds a1 / a1-pdf, path + fallback helpers, and the dialog.
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { NextRequest } from "next/server"
 import * as grpc from "@grpc/grpc-js"
@@ -18,7 +18,7 @@ vi.mock("@/hooks/payroll", () => ({
 }))
 
 import { GET as exportRoute } from "@/app/api/v1/payroll/reports/export/route"
-import { A1ExportDialog, a1ExportVars, isValidA1Year } from "@/components/payroll"
+import { A1ExportDialog, a1ErrorMessage, a1ExportVars, isValidA1Year } from "@/components/payroll"
 import { ReportKind } from "@/types/generated/payroll/v1/report"
 import { exportAcceptsNik, exportFallbackExt, exportSuccessMessage, reportExportPath } from "@/hooks/payroll/use-payroll-run"
 
@@ -97,6 +97,18 @@ describe("A1 helpers", () => {
   })
 })
 
+describe("a1ErrorMessage", () => {
+  it("maps December/last month not CLOSED, rejected subject, no birth date and policy; other text passes", () => {
+    expect(a1ErrorMessage(400, "report: 1721-A1 hanya untuk tahun dengan periode Desember (atau bulan terakhir divisi) CLOSED (tahun 2026, divisi SOLO)")).toContain("bulan terakhir divisi")
+    expect(a1ErrorMessage(400, "report: NIK ini termasuk subjek 1721-A1 yang ditolak (konflik NPWP)")).toContain("ditolak")
+    expect(a1ErrorMessage(400, "report: tanggal lahir kosong, slip tidak dapat dienkripsi")).toContain("tanggal lahir")
+    expect(a1ErrorMessage(400, "report: kebijakan password dokumen company ini belum didukung; hubungi admin payroll")).toContain("admin payroll")
+    expect(a1ErrorMessage(404, "periode tidak ditemukan")).toContain("tidak punya periode")
+    expect(a1ErrorMessage(400, "lain")).toBeUndefined()
+    expect(a1ErrorMessage(422, "lain")).toBeUndefined()
+  })
+})
+
 describe("A1ExportDialog", () => {
   it("shows the DRAFT label, needs company + division, then downloads the recap and closes", async () => {
     download.mockResolvedValue(true)
@@ -109,7 +121,7 @@ describe("A1ExportDialog", () => {
     fireEvent.change(screen.getByLabelText("Divisi"), { target: { value: "SOLO" } })
     fireEvent.change(screen.getByLabelText("Tahun pajak"), { target: { value: "2026" } })
     fireEvent.click(screen.getByRole("button", { name: "Download" }))
-    await waitFor(() => expect(download).toHaveBeenCalledWith({ kind: "a1", yymm: 202612, division: "SOLO" }))
+    await waitFor(() => expect(download).toHaveBeenCalledWith({ kind: "a1", yymm: 202612, division: "SOLO" }, expect.any(Function)))
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   })
 
@@ -122,7 +134,7 @@ describe("A1ExportDialog", () => {
     fireEvent.change(screen.getByLabelText("Tahun pajak"), { target: { value: "2026" } })
     fireEvent.change(screen.getByLabelText("Keluaran"), { target: { value: "division-zip" } })
     fireEvent.click(screen.getByRole("button", { name: "Download" }))
-    await waitFor(() => expect(download).toHaveBeenCalledWith({ kind: "a1-pdf", yymm: 202612, division: "SOLO" }))
+    await waitFor(() => expect(download).toHaveBeenCalledWith({ kind: "a1-pdf", yymm: 202612, division: "SOLO" }, expect.any(Function)))
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
 
     fireEvent.change(screen.getByLabelText("Keluaran"), { target: { value: "nik" } })
@@ -131,7 +143,22 @@ describe("A1ExportDialog", () => {
     expect(download).not.toHaveBeenCalled()
     fireEvent.change(screen.getByLabelText("NIK"), { target: { value: " 12-345 " } })
     fireEvent.click(screen.getByRole("button", { name: "Download" }))
-    await waitFor(() => expect(download).toHaveBeenCalledWith({ kind: "a1", yymm: 202612, division: "SOLO", nik: "12345" }))
+    await waitFor(() => expect(download).toHaveBeenCalledWith({ kind: "a1", yymm: 202612, division: "SOLO", nik: "12345" }, expect.any(Function)))
+  })
+
+  it("shows its own message for the A1 refusals (400 FAILED_PRECONDITION/BUSINESS_RULE, not 422) and keeps the dialog open", async () => {
+    const onOpenChange = vi.fn()
+    download.mockImplementation(async (_vars: unknown, mapError: (s: number, m: string) => string | undefined) => {
+      mapError(400, "BUSINESS_RULE: report: NIK ini termasuk subjek 1721-A1 yang ditolak (konflik NPWP atau penempatan di luar scope); lihat rekap A1")
+      return false
+    })
+    render(<A1ExportDialog open onOpenChange={onOpenChange} />)
+    fireEvent.change(screen.getByLabelText("Company"), { target: { value: "1" } })
+    fireEvent.change(screen.getByLabelText("Divisi"), { target: { value: "SOLO" } })
+    fireEvent.change(screen.getByLabelText("Tahun pajak"), { target: { value: "2026" } })
+    fireEvent.click(screen.getByRole("button", { name: "Download" }))
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("sheet Ditolak"))
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
   })
 
   it("renders nothing while closed", () => {

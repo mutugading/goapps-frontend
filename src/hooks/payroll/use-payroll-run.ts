@@ -326,8 +326,14 @@ export function exportErrorMessage(status: number): string {
   return "Failed to export report"
 }
 
+/**
+ * Maps a failed export (HTTP status + backend message) to the text shown; return undefined to keep the backend message.
+ * Used by dialogs with their own wording (A1, T231); match on the stable backend text, not on 422 (FAILED_PRECONDITION = 400).
+ */
+export type ExportErrorMapper = (status: number, message: string) => string | undefined
+
 /** Message of a failed export response: the BFF body's base.message, else the friendly fallback for the status (T073). */
-async function exportFailure(res: Response): Promise<Error> {
+async function exportFailure(res: Response, mapError?: ExportErrorMapper): Promise<Error> {
   let message = exportErrorMessage(res.status)
   try {
     const json = (await res.json()) as { base?: { message?: string } }
@@ -335,7 +341,7 @@ async function exportFailure(res: Response): Promise<Error> {
   } catch {
     // non-JSON body: keep the default message
   }
-  return new Error(message)
+  return new Error(mapError?.(res.status, message) ?? message)
 }
 
 /** Saves a blob through a temporary link (browser download). */
@@ -370,11 +376,11 @@ function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
 export function useExportPayrollReport() {
   const [isDownloading, setIsDownloading] = useState(false)
 
-  const download = async (vars: ExportReportVars): Promise<boolean> => {
+  const download = async (vars: ExportReportVars, mapError?: ExportErrorMapper): Promise<boolean> => {
     setIsDownloading(true)
     try {
       const res = await fetch(reportExportPath(vars))
-      if (!res.ok) throw await exportFailure(res)
+      if (!res.ok) throw await exportFailure(res, mapError)
       const blob = await res.blob()
       const match = /filename="?([^"]+)"?/.exec(res.headers.get("Content-Disposition") ?? "")
       const fileName = match?.[1] ?? `${vars.kind.replaceAll("-", "_")}_${vars.division}_${vars.yymm}.${exportFallbackExt(vars.kind, vars.nik)}`

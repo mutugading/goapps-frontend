@@ -18,6 +18,30 @@ export function isValidA1Year(raw: string): boolean {
 
 export type A1ExportMode = "recap" | "division-zip" | "nik"
 
+/**
+ * Own wording for the A1 refusals (T231, D-126 (2)(3), D-127 (4)). The BFF answers FAILED_PRECONDITION / BUSINESS_RULE as 400
+ * (never rely on 422), so the backend text decides; anything else keeps the backend message. No NIK is ever echoed.
+ */
+export function a1ErrorMessage(status: number, message: string): string | undefined {
+  const m = message.toLowerCase()
+  if (m.includes("1721-a1 hanya untuk tahun")) {
+    return "Periode Desember (atau bulan terakhir divisi yang berhenti di tengah tahun) belum CLOSED. Tutup periode itu dulu, lalu unduh lagi."
+  }
+  if (m.includes("subjek 1721-a1 yang ditolak")) {
+    return "Subjek pajak NIK ini ditolak (konflik NPWP atau ada penempatan di luar scope Anda). Lihat sheet Ditolak di rekap Excel."
+  }
+  if (m.includes("tanggal lahir kosong")) {
+    return "Karyawan ini belum punya tanggal lahir, jadi PDF tidak bisa diberi password. Lengkapi tanggal lahir di master karyawan."
+  }
+  if (m.includes("kebijakan password dokumen")) {
+    return "Kebijakan password dokumen company ini belum didukung. Hubungi admin payroll."
+  }
+  if (status === 404 && m.includes("periode tidak ditemukan")) {
+    return "Divisi ini tidak punya periode payroll di tahun tersebut."
+  }
+  return undefined
+}
+
 export const A1_MODE_TEXT: Record<A1ExportMode, string> = {
   recap: "Rekap Excel (xlsx) per NPWP untuk verifikasi Tax",
   "division-zip": "PDF semua subjek pajak divisi (zip)",
@@ -39,7 +63,8 @@ interface A1ExportDialogProps {
 
 /**
  * Bukti potong 1721-A1 (D-124 (4), D-126): company, division and year, then the recap xlsx, the division zip of PDFs, or one
- * NIK's PDF. Everything is labelled DRAFT until Tax signs off (D-124 (3)); the backend refuses a year whose December is not CLOSED.
+ * NIK's PDF. Everything is labelled DRAFT until Tax signs off (D-124 (3), D-127 (5)); the backend refuses a year whose last month
+ * (December, or the month a division stopped) is not CLOSED (D-127 (4)); refusals get their own wording (a1ErrorMessage, T231).
  */
 export function A1ExportDialog({ open, onOpenChange }: A1ExportDialogProps) {
   if (!open) return null
@@ -55,6 +80,7 @@ function A1ExportForm({ onOpenChange }: { onOpenChange: (open: boolean) => void 
   const [year, setYear] = useState(String(new Date().getFullYear() - 1))
   const [mode, setMode] = useState<A1ExportMode>("recap")
   const [nik, setNik] = useState("")
+  const [error, setError] = useState("")
   const divisions = usePayrollDivisions(companyId)
   const nikValue = nik.trim()
   const valid = companyId > 0 && division !== "" && isValidA1Year(year) && (mode !== "nik" || isValidSlipNik(nikValue))
@@ -63,20 +89,30 @@ function A1ExportForm({ onOpenChange }: { onOpenChange: (open: boolean) => void 
       open
       onOpenChange={onOpenChange}
       title="Unduh bukti potong 1721-A1"
-      description="Bukti potong tahunan per NPWP per company. Tahun hanya bisa diunduh setelah periode Desember CLOSED. Unduhan dicatat di audit."
+      description="Bukti potong tahunan per NPWP per company. Tahun hanya bisa diunduh setelah periode Desember (atau bulan terakhir divisi) CLOSED; bulan lain yang belum CLOSED tidak dijumlah dan didaftar. Unduhan dicatat di audit."
       submitText="Download"
       isLoading={isDownloading}
       onSubmit={async () => {
         if (!valid) return
-        const ok = await download(a1ExportVars(mode, Number(year), division, nikValue))
+        setError("")
+        const ok = await download(a1ExportVars(mode, Number(year), division, nikValue), (status, message) => {
+          const text = a1ErrorMessage(status, message)
+          setError(text ?? message)
+          return text
+        })
         if (ok) onOpenChange(false)
       }}
     >
       <div className="space-y-4">
         <p role="note" className="rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
-          DRAFT: keluaran berlabel DRAFT sampai Tax menyetujui peta baris formulir. Baris 9 dan 12-23 pada PDF tercetak
-          &quot;belum dihitung&quot;. Jangan dipakai untuk pelaporan sebelum sign-off Tax.
+          DRAFT: keluaran berlabel DRAFT sampai Tax menyetujui peta baris formulir, semua bulan CLOSED, dan baris 9, 11, 12-23
+          dihitung (sekarang tercetak &quot;belum dihitung&quot;). Jangan dipakai untuk pelaporan sebelum sign-off Tax.
         </p>
+        {error && (
+          <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            {error}
+          </p>
+        )}
         <div className="space-y-2">
           <Label htmlFor="a1-company">Company</Label>
           <select
