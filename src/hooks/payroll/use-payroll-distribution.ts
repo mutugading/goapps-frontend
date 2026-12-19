@@ -1,21 +1,26 @@
 "use client"
 
 // Payroll slip-distribution hooks (T141, D-99): batch list, batch detail, item list (reads) and the read-only
-// pre-check (a mutation, only run when the user clicks). Create/send/resend/cancel stay in the CLI `mailer`.
+// pre-check (a mutation, only run when the user clicks). Create/cancel/retry-failed/resend only QUEUE (T225, D-123):
+// sending stays in the `mailer` CronJob.
 // The batch report (xlsx) is a read-only download through the BFF (T146, D-102). Emails arrive already masked from
 // the backend. The pre-check result carries NIK lists: it lives only in the mutation state of the dialog, and
 // nothing is logged.
 
 import { useState } from "react"
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { apiClient, buildQueryString } from "@/lib/api"
 import {
+  CancelDistributionResponse,
+  CreateDistributionResponse,
   GetDistributionBatchResponse,
   ListDistributionBatchesResponse,
   ListDistributionItemsResponse,
   PrecheckDistributionResponse,
+  ResendDistributionItemResponse,
+  RetryFailedDistributionResponse,
 } from "@/types/generated/payroll/v1/distribution"
 
 import { shouldRetryMasterQuery } from "./use-payroll-master"
@@ -57,6 +62,7 @@ export const payrollDistributionKeys = {
   items: (p: ListDistributionItemsParams) => [...payrollDistributionKeys.all, "items", p.id, JSON.stringify(p)] as const,
 }
 
+export const distributionsWritePath = "/api/v1/payroll/distributions"
 export const distributionPrecheckPath = "/api/v1/payroll/distributions/precheck"
 
 export function distributionBatchesPath(p: ListDistributionBatchesParams): string {
@@ -178,3 +184,125 @@ export function useDownloadDistributionReport() {
 
   return { download, isDownloading }
 }
+
+// ---- Write hooks (T225, D-123): queue only. Every success invalidates the whole distribution cache (list, detail,
+// items). No auto-retry (`retries: 0`): a repeat is the user's decision, or the same Idempotency-Key for create. ----
+
+export interface CreateDistributionVars {
+  companyId: number
+  division: string
+  /** YYYYMM. */
+  yymm: number
+  /** Queue addresses shared by several NIKs too: only after the explicit checkbox (D-123 (5)). */
+  allowDuplicateEmail?: boolean
+  /** RFC 3339; empty = due now. */
+  scheduledAt?: string
+  /**
+   * Idempotency-Key (D-19, required by the backend). Keep the same value to repeat the same submit (e.g. after a
+   * timeout) so the batch is created once; omitted = a fresh UUID per call.
+   */
+  idempotencyKey?: string
+}
+
+export interface CancelDistributionVars {
+  /** Batch id. */
+  id: number
+  /** 5..500 characters, audited. */
+  reason: string
+}
+
+export type RetryFailedDistributionVars = CancelDistributionVars
+
+export interface ResendDistributionItemVars {
+  /** Item id. */
+  id: number
+  /** 5..500 characters, audited. */
+  reason: string
+  /** Required to resend an item EXCLUDED for a shared address. */
+  allowDuplicateEmail?: boolean
+}
+
+/** Reason rule shared with the BFF and the proto (min_len 5, max_len 500). */
+export const DISTRIBUTION_REASON_MIN = 5
+export const DISTRIBUTION_REASON_MAX = 500
+
+export function isValidDistributionReason(reason: string): boolean {
+  const n = reason.trim().length
+  return n >= DISTRIBUTION_REASON_MIN && n <= DISTRIBUTION_REASON_MAX
+}
+
+export function distributionCancelPath(id: number): string {
+  return `/api/v1/payroll/distributions/${id}/cancel`
+}
+
+export function distributionRetryFailedPath(id: number): string {
+  return `/api/v1/payroll/distributions/${id}/retry-failed`
+}
+
+export function distributionItemResendPath(itemId: number): string {
+  return `/api/v1/payroll/distributions/items/${itemId}/resend`
+}
+
+function newIdempotencyKey(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `dist-${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
+function useDistributionMutation<V, R>(run: (vars: V) => Promise<R>, okMessage: (r: R) => string, failMessage: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: run,
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: payrollDistributionKeys.all })
+      toast.success(okMessage(r))
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || failMessage)
+    },
+  })
+}
+
+/** Queues a SLIP_GAJI batch of one APPROVED/CLOSED period; the result carries the pre-check counts and NIK lists. */
+export const useCreateDistribution = () =>
+  useDistributionMutation(
+    async ({ idempotencyKey, ...body }: CreateDistributionVars) =>
+      CreateDistributionResponse.fromJSON(
+        await apiClient.post<unknown>(distributionsWritePath, body, {
+          headers: { "Idempotency-Key": idempotencyKey || newIdempotencyKey() },
+          retries: 0,
+        })
+      ),
+    (r) => `Batch distribusi dibuat: ${r.queued} dari ${r.total} slip masuk antrean`,
+    "Failed to create distribution batch"
+  )
+
+export const useCancelDistribution = () =>
+  useDistributionMutation(
+    async ({ id, reason }: CancelDistributionVars) =>
+      CancelDistributionResponse.fromJSON(await apiClient.post<unknown>(distributionCancelPath(id), { reason: reason.trim() }, { retries: 0 })),
+    () => "Batch distribusi dibatalkan",
+    "Failed to cancel distribution batch"
+  )
+
+export const useRetryFailedDistribution = () =>
+  useDistributionMutation(
+    async ({ id, reason }: RetryFailedDistributionVars) =>
+      RetryFailedDistributionResponse.fromJSON(
+        await apiClient.post<unknown>(distributionRetryFailedPath(id), { reason: reason.trim() }, { retries: 0 })
+      ),
+    (r) => `${r.retried} slip gagal dimasukkan ke antrean lagi`,
+    "Failed to retry failed distribution items"
+  )
+
+export const useResendDistributionItem = () =>
+  useDistributionMutation(
+    async ({ id, reason, allowDuplicateEmail }: ResendDistributionItemVars) =>
+      ResendDistributionItemResponse.fromJSON(
+        await apiClient.post<unknown>(
+          distributionItemResendPath(id),
+          { reason: reason.trim(), allowDuplicateEmail: allowDuplicateEmail ?? false },
+          { retries: 0 }
+        )
+      ),
+    () => "Slip dikirim ulang: item baru masuk antrean",
+    "Failed to resend distribution item"
+  )
