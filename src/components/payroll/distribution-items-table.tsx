@@ -1,7 +1,9 @@
 "use client"
 
+import { Send } from "lucide-react"
+
 import { Badge } from "@/components/ui/badge"
-import { DataTable, type ColumnDef } from "@/components/shared"
+import { DataTable, type ColumnDef, type RowAction } from "@/components/shared"
 import type { DistributionItem } from "@/types/generated/payroll/v1/distribution"
 
 import { formatDistributionTime } from "./distribution-batches-table"
@@ -31,10 +33,15 @@ export function distributionItemStatusVariant(status: string): StatusVariant {
 interface DistributionItemsTableProps {
   data: DistributionItem[]
   isLoading?: boolean
+  /** Shows the row action "Kirim ulang" (payroll.slip.mail.send, T226); absent = read-only table. */
+  onResend?: (item: DistributionItem) => void
 }
 
+/** Statuses the service refuses to resend ("masih QUEUED/SENDING/FAILED"); the rest may be tried, the backend has the last word. */
+const RESEND_BLOCKED = new Set(["QUEUED", "SENDING", "FAILED"])
+
 /** Items of one batch (T142, D-99 (4)): the email is shown exactly as sent (already masked), no amounts. */
-export function DistributionItemsTable({ data, isLoading }: DistributionItemsTableProps) {
+export function DistributionItemsTable({ data, isLoading, onResend }: DistributionItemsTableProps) {
   const columns: ColumnDef<DistributionItem>[] = [
     { id: "nik", header: "NIK", cell: (r) => r.nik },
     { id: "nama", header: "Name", cell: (r) => r.nama || "-" },
@@ -46,9 +53,22 @@ export function DistributionItemsTable({ data, isLoading }: DistributionItemsTab
     { id: "resend", header: "Resend reason", hideOnMobile: true, cell: (r) => r.resendReason || "-" },
   ]
 
+  const actions: RowAction<DistributionItem>[] | undefined = onResend
+    ? [
+        {
+          id: "resend",
+          label: "Kirim ulang",
+          icon: <Send className="h-4 w-4" />,
+          onClick: (row) => onResend(row),
+          hidden: (row) => RESEND_BLOCKED.has(row.status),
+        },
+      ]
+    : undefined
+
   return (
     <DataTable
       data={data}
+      actions={actions}
       columns={columns}
       getRowKey={(r) => String(r.id)}
       isLoading={isLoading}

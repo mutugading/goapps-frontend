@@ -19,6 +19,11 @@ vi.mock("@/lib/hooks", () => ({
     useState<T>({ ...defaultValues, ...urlState.initial }),
 }))
 
+const perms = vi.hoisted(() => ({ list: [] as string[] }))
+vi.mock("@/lib/hooks/use-permission", () => ({
+  usePermission: () => ({ hasPermission: (c: string) => perms.list.includes(c) }),
+}))
+
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 import { toast } from "sonner"
@@ -88,16 +93,17 @@ function mockApi(m: Mocks = {}) {
 beforeEach(() => {
   vi.clearAllMocks()
   urlState.initial = {}
+  perms.list = []
 })
 
 describe("DistributionPageClient", () => {
-  it("asks for a company before listing and has no write buttons", async () => {
+  it("asks for a company before listing and has no write buttons without payroll.slip.mail.send", async () => {
     mockApi()
     wrap(<DistributionPageClient />)
     expect(await screen.findByText("Select a company to list its batches.")).toBeTruthy()
     expect(listCalls()).toHaveLength(0)
-    expect(screen.getByText(/CLI/)).toBeTruthy()
-    for (const name of [/create/i, /send/i, /resend/i, /cancel/i]) {
+    expect(screen.getByText(/layanan mailer/)).toBeTruthy()
+    for (const name of [/buat batch/i, /kirim ulang/i, /batalkan/i]) {
       expect(screen.queryByRole("button", { name })).toBeNull()
     }
   })

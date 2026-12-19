@@ -64,6 +64,12 @@ export {
 } from "./distribution-batches-table"
 export { DistributionItemsTable, DISTRIBUTION_ITEM_STATUSES, distributionItemStatusVariant } from "./distribution-items-table"
 export { DistributionPrecheckDialog, type DistributionPrecheckDefaults } from "./distribution-precheck-dialog"
+export {
+  DistributionReasonDialog,
+  DISTRIBUTION_WRITE_ACCESS_MESSAGE,
+  PERM_SLIP_MAIL_SEND,
+  distributionWriteErrorMessage,
+} from "./distribution-reason-dialog"
 export { RuleSetsTable, ruleSetStatusVariant } from "./ruleset-table"
 export { RuleSetConstantsTable, RuleSetEffectiveBadge } from "./ruleset-constants-table"
 export { RuleSetComponentsTable, formatRuleParams } from "./ruleset-components-table"

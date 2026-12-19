@@ -1,9 +1,9 @@
 "use client"
 
 // Payroll slip distribution (T142, D-99 (5)(6)): read-only batch list (+ "Unduh laporan" xlsx, T146), batch detail (progress + item counts per
-// status) and its items, plus the read-only "Pre-check" dialog (T143). Filters, the open batch and the item status live in the URL; cursor pagination ("Load more"
-// appends the next page). Create/send/resend/cancel stay in the CLI `mailer`: no write buttons here. Emails come
-// already masked from the backend and are shown as sent.
+// status) and its items, plus the "Pre-check" dialog (T143) that also creates a batch (T226). Filters, the open batch and the item status live in the URL; cursor pagination ("Load more"
+// appends the next page). Create / cancel / retry-failed / resend (T226, D-123) only QUEUE and need payroll.slip.mail.send (buttons
+// hidden without it); sending is done by the scheduled `mailer` CronJob, not here. Emails come already masked from the backend.
 
 import { Download, X } from "lucide-react"
 import { Suspense, useState, type ReactNode } from "react"
@@ -16,7 +16,9 @@ import {
   DistributionBatchesTable,
   DistributionItemsTable,
   DistributionPrecheckDialog,
+  DistributionReasonDialog,
   PAYROLL_DIVISIONS,
+  PERM_SLIP_MAIL_SEND,
   distributionBatchStatusVariant,
   formatDistributionTime,
   formatYymm,
@@ -28,7 +30,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
+  useCancelDistribution,
   useDownloadDistributionReport,
+  useResendDistributionItem,
+  useRetryFailedDistribution,
   usePayrollCompanies,
   usePayrollDistributionBatch,
   usePayrollDistributionBatches,
@@ -36,6 +41,7 @@ import {
 } from "@/hooks/payroll"
 import { ApiError } from "@/lib/api"
 import { useUrlState } from "@/lib/hooks"
+import { usePermission } from "@/lib/hooks/use-permission"
 import type { DistributionBatch, DistributionItem } from "@/types/generated/payroll/v1/distribution"
 import type { Company } from "@/types/generated/payroll/v1/master"
 
@@ -243,7 +249,7 @@ function BatchesCard({ filters, onChange, companies }: FiltersProps) {
           </>
         )}
         <p className="text-xs text-muted-foreground">
-          This screen is read-only. Create, send, resend and cancel a batch with the CLI <code>mailer</code> command.
+          Membuat, membatalkan dan mengirim ulang hanya memasukkan slip ke antrean; email dikirim otomatis oleh layanan mailer bila diaktifkan IT.
         </p>
       </CardContent>
     </Card>
@@ -270,6 +276,16 @@ function BatchDetailCard({ batchId, itemStatus, onChange }: { batchId: number; i
   const countedStatuses = Object.keys(counts).filter((s) => counts[s] > 0).sort()
   const percent = b && b.total > 0 ? Math.round((b.sent / b.total) * 100) : 0
   const initialItemsError = items.isError && v.loadedCount === 0
+  const { hasPermission } = usePermission()
+  const canMail = hasPermission(PERM_SLIP_MAIL_SEND)
+  const cancel = useCancelDistribution()
+  const retry = useRetryFailedDistribution()
+  const resend = useResendDistributionItem()
+  const [dialog, setDialog] = useState<"cancel" | "retry" | null>(null)
+  const [resendItem, setResendItem] = useState<DistributionItem | null>(null)
+  // Only SLIP_GAJI batches can be changed from the API; CANCELLED / SUPERSEDED are final.
+  const writable = !!b && b.docType === "SLIP_GAJI" && b.status !== "CANCELLED" && b.status !== "SUPERSEDED"
+  const hasFailed = (counts.FAILED ?? 0) + (counts.FAILED_FINAL ?? 0) > 0
 
   if (detail.isError) {
     return (
@@ -343,6 +359,16 @@ function BatchDetailCard({ batchId, itemStatus, onChange }: { batchId: number; i
             <Download className="mr-1 h-4 w-4" />
             Unduh laporan
           </Button>
+          {canMail && writable && (
+            <>
+              <Button variant="outline" size="sm" disabled={!hasFailed} onClick={() => setDialog("retry")}>
+                Kirim ulang yang gagal
+              </Button>
+              <Button variant="destructive" size="sm" onClick={() => setDialog("cancel")}>
+                Batalkan
+              </Button>
+            </>
+          )}
           <Button variant="ghost" size="sm" onClick={() => onChange({ batch: "", itemStatus: "" })}>
             <X className="mr-1 h-4 w-4" />
             Close detail
@@ -354,7 +380,11 @@ function BatchDetailCard({ batchId, itemStatus, onChange }: { batchId: number; i
           </p>
         ) : (
           <>
-            <DistributionItemsTable data={v.rows} isLoading={items.isLoading && v.loadedCount === 0} />
+            <DistributionItemsTable
+              data={v.rows}
+              isLoading={items.isLoading && v.loadedCount === 0}
+              onResend={canMail && writable ? setResendItem : undefined}
+            />
             {items.isError && (
               <p role="alert" className="text-sm text-destructive">
                 {isForbidden(items.error) ? accessMessage("batch items") : "Failed to load the next page"}
@@ -363,6 +393,41 @@ function BatchDetailCard({ batchId, itemStatus, onChange }: { batchId: number; i
             <LoadMore show={v.nextCursor !== ""} busy={items.isFetching} onClick={v.loadMore} />
           </>
         )}
+        <DistributionReasonDialog
+          open={dialog === "cancel"}
+          onOpenChange={(o) => !o && setDialog(null)}
+          title={`Batalkan batch #${batchId}`}
+          description="Batch berstatus CANCELLED dan slip yang belum terkirim tidak akan dikirim. Slip yang sudah terkirim tetap tercatat. Alasan diaudit."
+          submitText="Batalkan batch"
+          isLoading={cancel.isPending}
+          onConfirm={async (reason) => {
+            await cancel.mutateAsync({ id: batchId, reason })
+          }}
+        />
+        <DistributionReasonDialog
+          open={dialog === "retry"}
+          onOpenChange={(o) => !o && setDialog(null)}
+          title={`Kirim ulang yang gagal: batch #${batchId}`}
+          description="Hanya item TERBARU per NIK yang berstatus gagal yang diantrekan lagi. Item FAILED_FINAL yang diantrekan mendapat satu percobaan lagi sebelum kembali FINAL. Pengiriman dilakukan mailer terjadwal (bisa belum aktif), bukan seketika. Alasan diaudit."
+          submitText="Antrekan ulang"
+          isLoading={retry.isPending}
+          onConfirm={async (reason) => {
+            await retry.mutateAsync({ id: batchId, reason })
+          }}
+        />
+        <DistributionReasonDialog
+          open={resendItem !== null}
+          onOpenChange={(o) => !o && setResendItem(null)}
+          title={resendItem ? `Kirim ulang slip NIK ${resendItem.nik}` : "Kirim ulang slip"}
+          description="Membuat item baru di antrean memakai alamat email karyawan saat ini; item lama tetap tercatat. Pengiriman dilakukan mailer terjadwal, bukan seketika. Alasan diaudit."
+          submitText="Kirim ulang"
+          isLoading={resend.isPending}
+          confirmLabel={resendItem?.status === "EXCLUDED" ? "Izinkan email ganda (alamat dipakai beberapa NIK)" : undefined}
+          onConfirm={async (reason, confirmed) => {
+            if (!resendItem) return
+            await resend.mutateAsync({ id: resendItem.id, reason, allowDuplicateEmail: confirmed })
+          }}
+        />
       </CardContent>
     </Card>
   )
@@ -374,10 +439,11 @@ function DistributionPageContent() {
   const onChange = (patch: Partial<DistributionFilterValues>) => setFilters({ ...filters, ...patch })
   const batchId = Number(filters.batch)
   const [precheckOpen, setPrecheckOpen] = useState(false)
+  const { hasPermission } = usePermission()
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Slip Distribution" subtitle="Payslip email batches, their progress and items (read-only)">
+      <PageHeader title="Slip Distribution" subtitle="Payslip email batches, their progress and items; create, cancel and resend only queue (the mailer sends)">
         <Button variant="outline" onClick={() => setPrecheckOpen(true)}>
           Pre-check
         </Button>
@@ -390,6 +456,7 @@ function DistributionPageContent() {
         open={precheckOpen}
         onOpenChange={setPrecheckOpen}
         companies={companies.data}
+        canCreate={hasPermission(PERM_SLIP_MAIL_SEND)}
         defaults={{ company: filters.company, division: filters.division, yymm: filters.yymm }}
         onOpenBatch={(id) => onChange({ batch: String(id), itemStatus: "" })}
       />

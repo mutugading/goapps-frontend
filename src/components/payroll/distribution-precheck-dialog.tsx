@@ -8,10 +8,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { usePayrollDistributionPrecheck } from "@/hooks/payroll"
+import { useCreateDistribution, usePayrollDistributionPrecheck } from "@/hooks/payroll"
 import type { PrecheckDistributionResponse } from "@/types/generated/payroll/v1/distribution"
 import type { Company } from "@/types/generated/payroll/v1/master"
 
+import { distributionWriteErrorMessage } from "./distribution-reason-dialog"
 import { PAYROLL_DIVISIONS, parseYymm } from "./payroll-format"
 
 export interface DistributionPrecheckDefaults {
@@ -29,12 +30,28 @@ interface DistributionPrecheckDialogProps {
   defaults: DistributionPrecheckDefaults
   /** Opens the detail of an existing batch (the page puts its id in the URL). */
   onOpenBatch: (batchId: number) => void
+  /** payroll.slip.mail.send: shows "Buat batch" (T226, D-123 (4)); without it the dialog stays read-only. */
+  canCreate?: boolean
+}
+
+/** Idempotency-Key of one create submit (D-19): stable while the inputs stay the same, so a repeat click or a retry after a timeout creates the batch once. */
+function newKey(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `dist-${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
+/** datetime-local text -> RFC 3339 (UTC); "" = due now; undefined = not a valid date. */
+function toRfc3339(local: string): string | undefined {
+  if (local === "") return ""
+  const d = new Date(local)
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString()
 }
 
 /**
  * Read-only pre-check of one period (T143, D-99 (3)(6)): what the CLI `mailer create` would do (totals, ready, no email,
  * no birth date, duplicate email + the NIKs per category). Mounted only while open, so the result (it holds NIKs) is not
  * kept after closing; the mutation runs only on the button, never automatically, and writes nothing.
+ * With `canCreate` (T226, D-123 (5)) a "Buat batch" button appears after a pre-check of the SAME inputs; it only queues
+ * (the mailer CronJob sends). The Idempotency-Key is made when the dialog opens and renewed only when an input changes.
  */
 export function DistributionPrecheckDialog({ open, ...rest }: DistributionPrecheckDialogProps) {
   if (!open) return null
@@ -99,16 +116,33 @@ function Result({ r, onOpenBatch }: { r: PrecheckDistributionResponse; onOpenBat
   )
 }
 
-function PrecheckBody({ onOpenChange, companies = [], defaults, onOpenBatch }: Omit<DistributionPrecheckDialogProps, "open">) {
+function PrecheckBody({ onOpenChange, companies = [], defaults, onOpenBatch, canCreate = false }: Omit<DistributionPrecheckDialogProps, "open">) {
   const precheck = usePayrollDistributionPrecheck()
   const [company, setCompany] = useState(defaults.company)
   const [division, setDivision] = useState(defaults.division)
   const [yymmText, setYymmText] = useState(defaults.yymm)
   const [allowDup, setAllowDup] = useState(false)
+  const [scheduleText, setScheduleText] = useState("")
+  const create = useCreateDistribution()
+  const [idemKey, setIdemKey] = useState(newKey)
+  const [keyedInputs, setKeyedInputs] = useState("")
+  const [checkedInputs, setCheckedInputs] = useState("")
   // A single company needs no choice.
   const companyId = companies.length === 1 ? companies[0].companyId : Number(company) || 0
   const yymm = parseYymm(yymmText)
   const ready = companyId > 0 && division !== "" && yymm !== undefined
+  const scheduledAt = toRfc3339(scheduleText)
+  // The pre-check depends on the period + duplicate flag; the schedule is chosen after it.
+  const inputs = JSON.stringify([companyId, division, yymm, allowDup])
+  // Any other request body = a different request: renew the key (the old one could replay another body's result).
+  const requestInputs = JSON.stringify([inputs, scheduledAt])
+  if (keyedInputs !== requestInputs) {
+    setKeyedInputs(requestInputs)
+    if (keyedInputs !== "") setIdemKey(newKey())
+  }
+  const canSubmitCreate =
+    canCreate && ready && scheduledAt !== undefined && !!precheck.data && checkedInputs === inputs && !create.isPending && !create.isSuccess
+  const createError = create.isError ? (distributionWriteErrorMessage(create.error, "Gagal membuat batch distribusi")) : ""
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
@@ -165,7 +199,12 @@ function PrecheckBody({ onOpenChange, companies = [], defaults, onOpenBatch }: O
           <Button
             type="button"
             disabled={!ready || precheck.isPending}
-            onClick={() => precheck.mutate({ companyId, division, yymm: yymm as number, allowDuplicateEmail: allowDup })}
+            onClick={() =>
+              precheck.mutate(
+                { companyId, division, yymm: yymm as number, allowDuplicateEmail: allowDup },
+                { onSuccess: () => setCheckedInputs(inputs) }
+              )
+            }
           >
             {precheck.isPending ? "Checking..." : "Run pre-check"}
           </Button>
@@ -179,6 +218,73 @@ function PrecheckBody({ onOpenChange, companies = [], defaults, onOpenBatch }: O
           </p>
         )}
         {precheck.data && <Result r={precheck.data} onOpenBatch={(id) => { onOpenBatch(id); onOpenChange(false) }} />}
+
+        {canCreate && precheck.data && (
+          <div className="space-y-3 rounded-md border p-3">
+            <h3 className="text-sm font-medium">Buat batch distribusi</h3>
+            <p className="text-sm text-muted-foreground">
+              Membuat batch hanya memasukkan slip ke antrean; email dikirim otomatis oleh layanan mailer bila diaktifkan IT, bukan seketika.
+            </p>
+            {precheck.data.duplicateEmail > 0 && (
+              <p className="text-sm text-amber-600">
+                {allowDup
+                  ? `${precheck.data.duplicateEmail} NIK berbagi alamat email dan ikut diantrekan karena dicentang.`
+                  : `${precheck.data.duplicateEmail} NIK berbagi alamat email dan tidak diantrekan. Centang "Allow duplicate email" lalu jalankan pra-cek lagi bila ingin mengantrekannya.`}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <Label htmlFor="create-scheduled-at" className="text-sm">
+                Jadwal kirim (opsional)
+              </Label>
+              <Input
+                id="create-scheduled-at"
+                type="datetime-local"
+                className="w-[220px]"
+                value={scheduleText}
+                onChange={(e) => setScheduleText(e.target.value)}
+              />
+              <Button
+                type="button"
+                disabled={!canSubmitCreate}
+                onClick={() =>
+                  create.mutate({
+                    companyId,
+                    division,
+                    yymm: yymm as number,
+                    allowDuplicateEmail: allowDup,
+                    scheduledAt: scheduledAt || undefined,
+                    idempotencyKey: idemKey,
+                  })
+                }
+              >
+                {create.isPending ? "Membuat..." : "Buat batch"}
+              </Button>
+            </div>
+            {scheduledAt === undefined && <p className="text-sm text-destructive">Jadwal tidak valid.</p>}
+            {checkedInputs !== inputs && <p className="text-sm text-muted-foreground">Input berubah: jalankan pra-cek lagi sebelum membuat batch.</p>}
+            {createError && (
+              <p role="alert" className="text-sm text-destructive">
+                {createError}
+              </p>
+            )}
+            {create.isSuccess && create.data.data && (
+              <p role="status" className="text-sm">
+                {`Batch #${create.data.data.id} dibuat: ${create.data.queued} dari ${create.data.total} slip masuk antrean. `}
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto p-0"
+                  onClick={() => {
+                    onOpenBatch(create.data.data!.id)
+                    onOpenChange(false)
+                  }}
+                >
+                  {`Buka batch #${create.data.data.id}`}
+                </Button>
+              </p>
+            )}
+          </div>
+        )}
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
