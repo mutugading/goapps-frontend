@@ -53,6 +53,25 @@ jobs:
           path: .next/
           retention-days: 1
 
+  audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: npm audit (production)
+        run: npm audit --omit=dev --audit-level=high
+
   docker:
     name: Docker Build & Push
     runs-on: ubuntu-latest
