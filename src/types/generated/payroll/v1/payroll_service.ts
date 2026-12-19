@@ -46,6 +46,10 @@ import {
   UpdateComponentResponse,
 } from "./component";
 import {
+  CancelDistributionRequest,
+  CancelDistributionResponse,
+  CreateDistributionRequest,
+  CreateDistributionResponse,
   ExportDistributionReportRequest,
   ExportDistributionReportResponse,
   GetDistributionBatchRequest,
@@ -56,6 +60,10 @@ import {
   ListDistributionItemsResponse,
   PrecheckDistributionRequest,
   PrecheckDistributionResponse,
+  ResendDistributionItemRequest,
+  ResendDistributionItemResponse,
+  RetryFailedDistributionRequest,
+  RetryFailedDistributionResponse,
 } from "./distribution";
 import {
   ApplyLevelChangeRequest,
@@ -146,6 +154,8 @@ import { GetRuleSetRequest, GetRuleSetResponse, ListRuleSetsRequest, ListRuleSet
 import {
   ApprovePeriodRequest,
   ApprovePeriodResponse,
+  CancelRunRequest,
+  CancelRunResponse,
   ClosePeriodRequest,
   ClosePeriodResponse,
   CreateRunRequest,
@@ -162,6 +172,8 @@ import {
   ListRunsResponse,
   ReopenPeriodRequest,
   ReopenPeriodResponse,
+  WatchRunProgressRequest,
+  WatchRunProgressResponse,
 } from "./run";
 import {
   ListSubsidyOverridesRequest,
@@ -457,6 +469,30 @@ export const PayrollServiceDefinition = {
       responseStream: false,
       options: {},
     },
+    /**
+     * Cancel an in-flight run by its client request_id (D-122 (3)): owner or payroll.run.salary.commit;
+     * the PERSIST phase of a commit is refused (FAILED_PRECONDITION).
+     */
+    cancelRun: {
+      name: "CancelRun",
+      requestType: CancelRunRequest,
+      requestStream: false,
+      responseType: CancelRunResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * Server-streaming progress of an in-flight run (D-122 (4)); the BFF bridges it to SSE (no HTTP mapping,
+     * same as IAM StreamNotifications). Unknown request_id = NOT_FOUND.
+     */
+    watchRunProgress: {
+      name: "WatchRunProgress",
+      requestType: WatchRunProgressRequest,
+      requestStream: false,
+      responseType: WatchRunProgressResponse,
+      responseStream: true,
+      options: {},
+    },
     listPeriods: {
       name: "ListPeriods",
       requestType: ListPeriodsRequest,
@@ -622,7 +658,7 @@ export const PayrollServiceDefinition = {
     },
     /**
      * ---------------------------------------------------------------------------
-     * Distribution read + pre-check (D-99, T138): create/send/resend/cancel stay in the CLI
+     * Distribution read + pre-check (D-99, T138); write = queue only (D-123), sending stays in the mailer
      * ---------------------------------------------------------------------------
      */
     listDistributionBatches: {
@@ -664,6 +700,39 @@ export const PayrollServiceDefinition = {
       requestType: ExportDistributionReportRequest,
       requestStream: false,
       responseType: ExportDistributionReportResponse,
+      responseStream: false,
+      options: {},
+    },
+    /** Distribution write (D-123, T222): queue only, the mailer CronJob sends. */
+    createDistribution: {
+      name: "CreateDistribution",
+      requestType: CreateDistributionRequest,
+      requestStream: false,
+      responseType: CreateDistributionResponse,
+      responseStream: false,
+      options: {},
+    },
+    cancelDistribution: {
+      name: "CancelDistribution",
+      requestType: CancelDistributionRequest,
+      requestStream: false,
+      responseType: CancelDistributionResponse,
+      responseStream: false,
+      options: {},
+    },
+    retryFailedDistribution: {
+      name: "RetryFailedDistribution",
+      requestType: RetryFailedDistributionRequest,
+      requestStream: false,
+      responseType: RetryFailedDistributionResponse,
+      responseStream: false,
+      options: {},
+    },
+    resendDistributionItem: {
+      name: "ResendDistributionItem",
+      requestType: ResendDistributionItemRequest,
+      requestStream: false,
+      responseType: ResendDistributionItemResponse,
       responseStream: false,
       options: {},
     },

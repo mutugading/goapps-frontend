@@ -50,6 +50,63 @@ export function runModeToJSON(object: RunMode): string {
   }
 }
 
+/** RunProgressState is the lifecycle state of an in-flight run (D-122 (4)). */
+export enum RunProgressState {
+  /** RUN_PROGRESS_STATE_UNSPECIFIED - Default, never sent. */
+  RUN_PROGRESS_STATE_UNSPECIFIED = 0,
+  /** RUN_PROGRESS_STATE_RUNNING - The run is loading, calculating or persisting. */
+  RUN_PROGRESS_STATE_RUNNING = 1,
+  /** RUN_PROGRESS_STATE_DONE - The run finished successfully. */
+  RUN_PROGRESS_STATE_DONE = 2,
+  /** RUN_PROGRESS_STATE_CANCELLED - The run was cancelled (CancelRun); nothing was persisted. */
+  RUN_PROGRESS_STATE_CANCELLED = 3,
+  /** RUN_PROGRESS_STATE_FAILED - The run ended with an error. */
+  RUN_PROGRESS_STATE_FAILED = 4,
+  UNRECOGNIZED = -1,
+}
+
+export function runProgressStateFromJSON(object: any): RunProgressState {
+  switch (object) {
+    case 0:
+    case "RUN_PROGRESS_STATE_UNSPECIFIED":
+      return RunProgressState.RUN_PROGRESS_STATE_UNSPECIFIED;
+    case 1:
+    case "RUN_PROGRESS_STATE_RUNNING":
+      return RunProgressState.RUN_PROGRESS_STATE_RUNNING;
+    case 2:
+    case "RUN_PROGRESS_STATE_DONE":
+      return RunProgressState.RUN_PROGRESS_STATE_DONE;
+    case 3:
+    case "RUN_PROGRESS_STATE_CANCELLED":
+      return RunProgressState.RUN_PROGRESS_STATE_CANCELLED;
+    case 4:
+    case "RUN_PROGRESS_STATE_FAILED":
+      return RunProgressState.RUN_PROGRESS_STATE_FAILED;
+    case -1:
+    case "UNRECOGNIZED":
+    default:
+      return RunProgressState.UNRECOGNIZED;
+  }
+}
+
+export function runProgressStateToJSON(object: RunProgressState): string {
+  switch (object) {
+    case RunProgressState.RUN_PROGRESS_STATE_UNSPECIFIED:
+      return "RUN_PROGRESS_STATE_UNSPECIFIED";
+    case RunProgressState.RUN_PROGRESS_STATE_RUNNING:
+      return "RUN_PROGRESS_STATE_RUNNING";
+    case RunProgressState.RUN_PROGRESS_STATE_DONE:
+      return "RUN_PROGRESS_STATE_DONE";
+    case RunProgressState.RUN_PROGRESS_STATE_CANCELLED:
+      return "RUN_PROGRESS_STATE_CANCELLED";
+    case RunProgressState.RUN_PROGRESS_STATE_FAILED:
+      return "RUN_PROGRESS_STATE_FAILED";
+    case RunProgressState.UNRECOGNIZED:
+    default:
+      return "UNRECOGNIZED";
+  }
+}
+
 /** Run is the summary of one payroll run (≈ pyr_run). */
 export interface Run {
   runId: number;
@@ -140,6 +197,11 @@ export interface CreateRunRequest {
   mode: RunMode;
   /** Optional: limit the run to these NIKs (single-employee reprocess). */
   nik: string[];
+  /**
+   * Optional client UUID (D-122 (2)): registers the run so CancelRun and
+   * WatchRunProgress can address it. Empty = previous behavior (no registry).
+   */
+  requestId: string;
 }
 
 export interface CreateRunResponse {
@@ -186,6 +248,36 @@ export interface ListRunLinesResponse {
   base: BaseResponse | undefined;
   data: RunLine[];
   pagination: PaginationResponse | undefined;
+}
+
+/** RunProgress is a progress snapshot of one run addressed by request_id. */
+export interface RunProgress {
+  requestId: string;
+  /** LOAD | CALC | PERSIST (PERSIST = commit transaction, cannot be cancelled). */
+  phase: string;
+  /** Employees calculated so far (CALC). */
+  done: number;
+  /** Employees to calculate (known from CALC on; 0 before). */
+  total: number;
+  state: RunProgressState;
+}
+
+export interface CancelRunRequest {
+  requestId: string;
+}
+
+export interface CancelRunResponse {
+  base: BaseResponse | undefined;
+  data: RunProgress | undefined;
+}
+
+export interface WatchRunProgressRequest {
+  requestId: string;
+}
+
+/** WatchRunProgressResponse is one stream event: at most 4 per second plus the final event. */
+export interface WatchRunProgressResponse {
+  data: RunProgress | undefined;
 }
 
 export interface GetRunDiffRequest {
@@ -1377,7 +1469,7 @@ export const Period: MessageFns<Period> = {
 };
 
 function createBaseCreateRunRequest(): CreateRunRequest {
-  return { yymm: 0, division: "", companyId: 0, processDate: "", mode: 0, nik: [] };
+  return { yymm: 0, division: "", companyId: 0, processDate: "", mode: 0, nik: [], requestId: "" };
 }
 
 export const CreateRunRequest: MessageFns<CreateRunRequest> = {
@@ -1399,6 +1491,9 @@ export const CreateRunRequest: MessageFns<CreateRunRequest> = {
     }
     for (const v of message.nik) {
       writer.uint32(50).string(v!);
+    }
+    if (message.requestId !== "") {
+      writer.uint32(58).string(message.requestId);
     }
     return writer;
   },
@@ -1458,6 +1553,14 @@ export const CreateRunRequest: MessageFns<CreateRunRequest> = {
           message.nik.push(reader.string());
           continue;
         }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.requestId = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -1483,6 +1586,11 @@ export const CreateRunRequest: MessageFns<CreateRunRequest> = {
         : "",
       mode: isSet(object.mode) ? runModeFromJSON(object.mode) : 0,
       nik: globalThis.Array.isArray(object?.nik) ? object.nik.map((e: any) => globalThis.String(e)) : [],
+      requestId: isSet(object.requestId)
+        ? globalThis.String(object.requestId)
+        : isSet(object.request_id)
+        ? globalThis.String(object.request_id)
+        : "",
     };
   },
 
@@ -1506,6 +1614,9 @@ export const CreateRunRequest: MessageFns<CreateRunRequest> = {
     if (message.nik?.length) {
       obj.nik = message.nik;
     }
+    if (message.requestId !== "") {
+      obj.requestId = message.requestId;
+    }
     return obj;
   },
 
@@ -1520,6 +1631,7 @@ export const CreateRunRequest: MessageFns<CreateRunRequest> = {
     message.processDate = object.processDate ?? "";
     message.mode = object.mode ?? 0;
     message.nik = object.nik?.map((e) => e) || [];
+    message.requestId = object.requestId ?? "";
     return message;
   },
 };
@@ -2123,6 +2235,402 @@ export const ListRunLinesResponse: MessageFns<ListRunLinesResponse> = {
     message.data = object.data?.map((e) => RunLine.fromPartial(e)) || [];
     message.pagination = (object.pagination !== undefined && object.pagination !== null)
       ? PaginationResponse.fromPartial(object.pagination)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseRunProgress(): RunProgress {
+  return { requestId: "", phase: "", done: 0, total: 0, state: 0 };
+}
+
+export const RunProgress: MessageFns<RunProgress> = {
+  encode(message: RunProgress, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.requestId !== "") {
+      writer.uint32(10).string(message.requestId);
+    }
+    if (message.phase !== "") {
+      writer.uint32(18).string(message.phase);
+    }
+    if (message.done !== 0) {
+      writer.uint32(24).int32(message.done);
+    }
+    if (message.total !== 0) {
+      writer.uint32(32).int32(message.total);
+    }
+    if (message.state !== 0) {
+      writer.uint32(40).int32(message.state);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): RunProgress {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseRunProgress();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.requestId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.phase = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.done = reader.int32();
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.total = reader.int32();
+          continue;
+        }
+        case 5: {
+          if (tag !== 40) {
+            break;
+          }
+
+          message.state = reader.int32() as any;
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): RunProgress {
+    return {
+      requestId: isSet(object.requestId)
+        ? globalThis.String(object.requestId)
+        : isSet(object.request_id)
+        ? globalThis.String(object.request_id)
+        : "",
+      phase: isSet(object.phase) ? globalThis.String(object.phase) : "",
+      done: isSet(object.done) ? globalThis.Number(object.done) : 0,
+      total: isSet(object.total) ? globalThis.Number(object.total) : 0,
+      state: isSet(object.state) ? runProgressStateFromJSON(object.state) : 0,
+    };
+  },
+
+  toJSON(message: RunProgress): unknown {
+    const obj: any = {};
+    if (message.requestId !== "") {
+      obj.requestId = message.requestId;
+    }
+    if (message.phase !== "") {
+      obj.phase = message.phase;
+    }
+    if (message.done !== 0) {
+      obj.done = Math.round(message.done);
+    }
+    if (message.total !== 0) {
+      obj.total = Math.round(message.total);
+    }
+    if (message.state !== 0) {
+      obj.state = runProgressStateToJSON(message.state);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<RunProgress>): RunProgress {
+    return RunProgress.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<RunProgress>): RunProgress {
+    const message = createBaseRunProgress();
+    message.requestId = object.requestId ?? "";
+    message.phase = object.phase ?? "";
+    message.done = object.done ?? 0;
+    message.total = object.total ?? 0;
+    message.state = object.state ?? 0;
+    return message;
+  },
+};
+
+function createBaseCancelRunRequest(): CancelRunRequest {
+  return { requestId: "" };
+}
+
+export const CancelRunRequest: MessageFns<CancelRunRequest> = {
+  encode(message: CancelRunRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.requestId !== "") {
+      writer.uint32(10).string(message.requestId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): CancelRunRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseCancelRunRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.requestId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): CancelRunRequest {
+    return {
+      requestId: isSet(object.requestId)
+        ? globalThis.String(object.requestId)
+        : isSet(object.request_id)
+        ? globalThis.String(object.request_id)
+        : "",
+    };
+  },
+
+  toJSON(message: CancelRunRequest): unknown {
+    const obj: any = {};
+    if (message.requestId !== "") {
+      obj.requestId = message.requestId;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<CancelRunRequest>): CancelRunRequest {
+    return CancelRunRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<CancelRunRequest>): CancelRunRequest {
+    const message = createBaseCancelRunRequest();
+    message.requestId = object.requestId ?? "";
+    return message;
+  },
+};
+
+function createBaseCancelRunResponse(): CancelRunResponse {
+  return { base: undefined, data: undefined };
+}
+
+export const CancelRunResponse: MessageFns<CancelRunResponse> = {
+  encode(message: CancelRunResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    if (message.data !== undefined) {
+      RunProgress.encode(message.data, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): CancelRunResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseCancelRunResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.base = BaseResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data = RunProgress.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): CancelRunResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: isSet(object.data) ? RunProgress.fromJSON(object.data) : undefined,
+    };
+  },
+
+  toJSON(message: CancelRunResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data !== undefined) {
+      obj.data = RunProgress.toJSON(message.data);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<CancelRunResponse>): CancelRunResponse {
+    return CancelRunResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<CancelRunResponse>): CancelRunResponse {
+    const message = createBaseCancelRunResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = (object.data !== undefined && object.data !== null)
+      ? RunProgress.fromPartial(object.data)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseWatchRunProgressRequest(): WatchRunProgressRequest {
+  return { requestId: "" };
+}
+
+export const WatchRunProgressRequest: MessageFns<WatchRunProgressRequest> = {
+  encode(message: WatchRunProgressRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.requestId !== "") {
+      writer.uint32(10).string(message.requestId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): WatchRunProgressRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseWatchRunProgressRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.requestId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): WatchRunProgressRequest {
+    return {
+      requestId: isSet(object.requestId)
+        ? globalThis.String(object.requestId)
+        : isSet(object.request_id)
+        ? globalThis.String(object.request_id)
+        : "",
+    };
+  },
+
+  toJSON(message: WatchRunProgressRequest): unknown {
+    const obj: any = {};
+    if (message.requestId !== "") {
+      obj.requestId = message.requestId;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<WatchRunProgressRequest>): WatchRunProgressRequest {
+    return WatchRunProgressRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<WatchRunProgressRequest>): WatchRunProgressRequest {
+    const message = createBaseWatchRunProgressRequest();
+    message.requestId = object.requestId ?? "";
+    return message;
+  },
+};
+
+function createBaseWatchRunProgressResponse(): WatchRunProgressResponse {
+  return { data: undefined };
+}
+
+export const WatchRunProgressResponse: MessageFns<WatchRunProgressResponse> = {
+  encode(message: WatchRunProgressResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.data !== undefined) {
+      RunProgress.encode(message.data, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): WatchRunProgressResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseWatchRunProgressResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.data = RunProgress.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): WatchRunProgressResponse {
+    return { data: isSet(object.data) ? RunProgress.fromJSON(object.data) : undefined };
+  },
+
+  toJSON(message: WatchRunProgressResponse): unknown {
+    const obj: any = {};
+    if (message.data !== undefined) {
+      obj.data = RunProgress.toJSON(message.data);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<WatchRunProgressResponse>): WatchRunProgressResponse {
+    return WatchRunProgressResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<WatchRunProgressResponse>): WatchRunProgressResponse {
+    const message = createBaseWatchRunProgressResponse();
+    message.data = (object.data !== undefined && object.data !== null)
+      ? RunProgress.fromPartial(object.data)
       : undefined;
     return message;
   },

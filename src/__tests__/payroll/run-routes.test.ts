@@ -169,7 +169,7 @@ describe("POST /runs (dry run)", () => {
     const res = await dry({ yymm: 202611, division: "SOLO", nik: [" 123 ", ""], mode: "RUN_MODE_COMMIT", companyId: 9, processDate: "2026-11-30" })
     expect(res.status).toBe(200)
     expect(createRun.mock.calls[0][0]).toEqual({
-      yymm: 202611, division: "SOLO", companyId: 0, processDate: "", mode: 1, nik: ["123"],
+      yymm: 202611, division: "SOLO", companyId: 0, processDate: "", mode: 1, nik: ["123"], requestId: "",
     })
     expect((await res.json()).employees).toEqual([{ nik: "1" }])
   })

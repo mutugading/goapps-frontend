@@ -13,6 +13,9 @@ vi.mock("@/lib/hooks/use-permission", () => ({
 }))
 vi.mock("@/hooks/payroll", () => ({
   useDryRunPayroll: () => ({ mutateAsync, ...mutation }),
+  useCancelRun: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRunProgress: () => null,
+  isRunCancelledError: () => false,
   usePayrollRuns: () => ({ data: [], isLoading: false, isError: false, error: null }),
 }))
 vi.mock("@/lib/hooks", () => ({
@@ -75,7 +78,7 @@ describe("DryRunDialog", () => {
     fireEvent.change(screen.getByLabelText(/Period/), { target: { value: "2027-01" } })
     fireEvent.change(screen.getByLabelText(/NIK list/), { target: { value: "A1, B2" } })
     fireEvent.click(screen.getByRole("button", { name: "Run Dry Run" }))
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ yymm: 202701, division: "SOLO", nik: ["A1", "B2"] }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ yymm: 202701, division: "SOLO", nik: ["A1", "B2"], requestId: expect.stringMatching(/^[0-9a-f-]{36}$/) }))
   })
 
   it("shows the backend message as a toast on error", async () => {

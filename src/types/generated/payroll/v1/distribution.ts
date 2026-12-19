@@ -170,6 +170,87 @@ export interface ExportDistributionReportResponse {
   rowCount: number;
 }
 
+/**
+ * CreateDistributionRequest builds a batch for the ACTIVE run of an APPROVED or
+ * CLOSED period (same pre-check as PrecheckDistribution). Idempotency-Key
+ * header required.
+ */
+export interface CreateDistributionRequest {
+  companyId: number;
+  division: string;
+  yymm: number;
+  /** Queue addresses shared by several NIKs too (explicit confirmation). */
+  allowDuplicateEmail: boolean;
+  /** RFC 3339; empty = due now. The mailer sends the batch from this time on. */
+  scheduledAt: string;
+}
+
+/** CreateDistributionResponse is the new batch with its pre-check counts. */
+export interface CreateDistributionResponse {
+  base: BaseResponse | undefined;
+  data: DistributionBatch | undefined;
+  total: number;
+  queued: number;
+  noEmail: number;
+  noBirthDate: number;
+  duplicateEmail: number;
+  noEmailNiks: string[];
+  noBirthDateNiks: string[];
+  duplicateEmailNiks: string[];
+}
+
+/**
+ * CancelDistributionRequest ends a batch (status CANCELLED); items already SENT
+ * keep their history.
+ */
+export interface CancelDistributionRequest {
+  batchId: number;
+  reason: string;
+}
+
+export interface CancelDistributionResponse {
+  base: BaseResponse | undefined;
+  data: DistributionBatch | undefined;
+}
+
+/**
+ * RetryFailedDistributionRequest queues every FAILED / FAILED_FINAL item of a
+ * batch again (due now); attempts stay recorded.
+ */
+export interface RetryFailedDistributionRequest {
+  batchId: number;
+  reason: string;
+}
+
+export interface RetryFailedDistributionResponse {
+  base: BaseResponse | undefined;
+  data:
+    | DistributionBatch
+    | undefined;
+  /** Items moved back to QUEUED. */
+  retried: number;
+}
+
+/**
+ * ResendDistributionItemRequest queues a new item for the NIK of item_id with
+ * the employee's current address; the original item keeps its history.
+ */
+export interface ResendDistributionItemRequest {
+  itemId: number;
+  reason: string;
+  /** Required to resend an item EXCLUDED for a shared address. */
+  allowDuplicateEmail: boolean;
+}
+
+export interface ResendDistributionItemResponse {
+  base: BaseResponse | undefined;
+  data:
+    | DistributionBatch
+    | undefined;
+  /** The new QUEUED item. */
+  newItemId: number;
+}
+
 function createBaseDistributionBatch(): DistributionBatch {
   return {
     id: 0,
@@ -2032,6 +2113,921 @@ export const ExportDistributionReportResponse: MessageFns<ExportDistributionRepo
     message.fileContent = object.fileContent ?? new Uint8Array(0);
     message.fileName = object.fileName ?? "";
     message.rowCount = object.rowCount ?? 0;
+    return message;
+  },
+};
+
+function createBaseCreateDistributionRequest(): CreateDistributionRequest {
+  return { companyId: 0, division: "", yymm: 0, allowDuplicateEmail: false, scheduledAt: "" };
+}
+
+export const CreateDistributionRequest: MessageFns<CreateDistributionRequest> = {
+  encode(message: CreateDistributionRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.companyId !== 0) {
+      writer.uint32(8).int32(message.companyId);
+    }
+    if (message.division !== "") {
+      writer.uint32(18).string(message.division);
+    }
+    if (message.yymm !== 0) {
+      writer.uint32(24).int32(message.yymm);
+    }
+    if (message.allowDuplicateEmail !== false) {
+      writer.uint32(32).bool(message.allowDuplicateEmail);
+    }
+    if (message.scheduledAt !== "") {
+      writer.uint32(42).string(message.scheduledAt);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): CreateDistributionRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseCreateDistributionRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.companyId = reader.int32();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.division = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.yymm = reader.int32();
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.allowDuplicateEmail = reader.bool();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.scheduledAt = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): CreateDistributionRequest {
+    return {
+      companyId: isSet(object.companyId)
+        ? globalThis.Number(object.companyId)
+        : isSet(object.company_id)
+        ? globalThis.Number(object.company_id)
+        : 0,
+      division: isSet(object.division) ? globalThis.String(object.division) : "",
+      yymm: isSet(object.yymm) ? globalThis.Number(object.yymm) : 0,
+      allowDuplicateEmail: isSet(object.allowDuplicateEmail)
+        ? globalThis.Boolean(object.allowDuplicateEmail)
+        : isSet(object.allow_duplicate_email)
+        ? globalThis.Boolean(object.allow_duplicate_email)
+        : false,
+      scheduledAt: isSet(object.scheduledAt)
+        ? globalThis.String(object.scheduledAt)
+        : isSet(object.scheduled_at)
+        ? globalThis.String(object.scheduled_at)
+        : "",
+    };
+  },
+
+  toJSON(message: CreateDistributionRequest): unknown {
+    const obj: any = {};
+    if (message.companyId !== 0) {
+      obj.companyId = Math.round(message.companyId);
+    }
+    if (message.division !== "") {
+      obj.division = message.division;
+    }
+    if (message.yymm !== 0) {
+      obj.yymm = Math.round(message.yymm);
+    }
+    if (message.allowDuplicateEmail !== false) {
+      obj.allowDuplicateEmail = message.allowDuplicateEmail;
+    }
+    if (message.scheduledAt !== "") {
+      obj.scheduledAt = message.scheduledAt;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<CreateDistributionRequest>): CreateDistributionRequest {
+    return CreateDistributionRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<CreateDistributionRequest>): CreateDistributionRequest {
+    const message = createBaseCreateDistributionRequest();
+    message.companyId = object.companyId ?? 0;
+    message.division = object.division ?? "";
+    message.yymm = object.yymm ?? 0;
+    message.allowDuplicateEmail = object.allowDuplicateEmail ?? false;
+    message.scheduledAt = object.scheduledAt ?? "";
+    return message;
+  },
+};
+
+function createBaseCreateDistributionResponse(): CreateDistributionResponse {
+  return {
+    base: undefined,
+    data: undefined,
+    total: 0,
+    queued: 0,
+    noEmail: 0,
+    noBirthDate: 0,
+    duplicateEmail: 0,
+    noEmailNiks: [],
+    noBirthDateNiks: [],
+    duplicateEmailNiks: [],
+  };
+}
+
+export const CreateDistributionResponse: MessageFns<CreateDistributionResponse> = {
+  encode(message: CreateDistributionResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    if (message.data !== undefined) {
+      DistributionBatch.encode(message.data, writer.uint32(18).fork()).join();
+    }
+    if (message.total !== 0) {
+      writer.uint32(24).int32(message.total);
+    }
+    if (message.queued !== 0) {
+      writer.uint32(32).int32(message.queued);
+    }
+    if (message.noEmail !== 0) {
+      writer.uint32(40).int32(message.noEmail);
+    }
+    if (message.noBirthDate !== 0) {
+      writer.uint32(48).int32(message.noBirthDate);
+    }
+    if (message.duplicateEmail !== 0) {
+      writer.uint32(56).int32(message.duplicateEmail);
+    }
+    for (const v of message.noEmailNiks) {
+      writer.uint32(66).string(v!);
+    }
+    for (const v of message.noBirthDateNiks) {
+      writer.uint32(74).string(v!);
+    }
+    for (const v of message.duplicateEmailNiks) {
+      writer.uint32(82).string(v!);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): CreateDistributionResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseCreateDistributionResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.base = BaseResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data = DistributionBatch.decode(reader, reader.uint32());
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.total = reader.int32();
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.queued = reader.int32();
+          continue;
+        }
+        case 5: {
+          if (tag !== 40) {
+            break;
+          }
+
+          message.noEmail = reader.int32();
+          continue;
+        }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.noBirthDate = reader.int32();
+          continue;
+        }
+        case 7: {
+          if (tag !== 56) {
+            break;
+          }
+
+          message.duplicateEmail = reader.int32();
+          continue;
+        }
+        case 8: {
+          if (tag !== 66) {
+            break;
+          }
+
+          message.noEmailNiks.push(reader.string());
+          continue;
+        }
+        case 9: {
+          if (tag !== 74) {
+            break;
+          }
+
+          message.noBirthDateNiks.push(reader.string());
+          continue;
+        }
+        case 10: {
+          if (tag !== 82) {
+            break;
+          }
+
+          message.duplicateEmailNiks.push(reader.string());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): CreateDistributionResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: isSet(object.data) ? DistributionBatch.fromJSON(object.data) : undefined,
+      total: isSet(object.total) ? globalThis.Number(object.total) : 0,
+      queued: isSet(object.queued) ? globalThis.Number(object.queued) : 0,
+      noEmail: isSet(object.noEmail)
+        ? globalThis.Number(object.noEmail)
+        : isSet(object.no_email)
+        ? globalThis.Number(object.no_email)
+        : 0,
+      noBirthDate: isSet(object.noBirthDate)
+        ? globalThis.Number(object.noBirthDate)
+        : isSet(object.no_birth_date)
+        ? globalThis.Number(object.no_birth_date)
+        : 0,
+      duplicateEmail: isSet(object.duplicateEmail)
+        ? globalThis.Number(object.duplicateEmail)
+        : isSet(object.duplicate_email)
+        ? globalThis.Number(object.duplicate_email)
+        : 0,
+      noEmailNiks: globalThis.Array.isArray(object?.noEmailNiks)
+        ? object.noEmailNiks.map((e: any) => globalThis.String(e))
+        : globalThis.Array.isArray(object?.no_email_niks)
+        ? object.no_email_niks.map((e: any) => globalThis.String(e))
+        : [],
+      noBirthDateNiks: globalThis.Array.isArray(object?.noBirthDateNiks)
+        ? object.noBirthDateNiks.map((e: any) => globalThis.String(e))
+        : globalThis.Array.isArray(object?.no_birth_date_niks)
+        ? object.no_birth_date_niks.map((e: any) => globalThis.String(e))
+        : [],
+      duplicateEmailNiks: globalThis.Array.isArray(object?.duplicateEmailNiks)
+        ? object.duplicateEmailNiks.map((e: any) => globalThis.String(e))
+        : globalThis.Array.isArray(object?.duplicate_email_niks)
+        ? object.duplicate_email_niks.map((e: any) => globalThis.String(e))
+        : [],
+    };
+  },
+
+  toJSON(message: CreateDistributionResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data !== undefined) {
+      obj.data = DistributionBatch.toJSON(message.data);
+    }
+    if (message.total !== 0) {
+      obj.total = Math.round(message.total);
+    }
+    if (message.queued !== 0) {
+      obj.queued = Math.round(message.queued);
+    }
+    if (message.noEmail !== 0) {
+      obj.noEmail = Math.round(message.noEmail);
+    }
+    if (message.noBirthDate !== 0) {
+      obj.noBirthDate = Math.round(message.noBirthDate);
+    }
+    if (message.duplicateEmail !== 0) {
+      obj.duplicateEmail = Math.round(message.duplicateEmail);
+    }
+    if (message.noEmailNiks?.length) {
+      obj.noEmailNiks = message.noEmailNiks;
+    }
+    if (message.noBirthDateNiks?.length) {
+      obj.noBirthDateNiks = message.noBirthDateNiks;
+    }
+    if (message.duplicateEmailNiks?.length) {
+      obj.duplicateEmailNiks = message.duplicateEmailNiks;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<CreateDistributionResponse>): CreateDistributionResponse {
+    return CreateDistributionResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<CreateDistributionResponse>): CreateDistributionResponse {
+    const message = createBaseCreateDistributionResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = (object.data !== undefined && object.data !== null)
+      ? DistributionBatch.fromPartial(object.data)
+      : undefined;
+    message.total = object.total ?? 0;
+    message.queued = object.queued ?? 0;
+    message.noEmail = object.noEmail ?? 0;
+    message.noBirthDate = object.noBirthDate ?? 0;
+    message.duplicateEmail = object.duplicateEmail ?? 0;
+    message.noEmailNiks = object.noEmailNiks?.map((e) => e) || [];
+    message.noBirthDateNiks = object.noBirthDateNiks?.map((e) => e) || [];
+    message.duplicateEmailNiks = object.duplicateEmailNiks?.map((e) => e) || [];
+    return message;
+  },
+};
+
+function createBaseCancelDistributionRequest(): CancelDistributionRequest {
+  return { batchId: 0, reason: "" };
+}
+
+export const CancelDistributionRequest: MessageFns<CancelDistributionRequest> = {
+  encode(message: CancelDistributionRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.batchId !== 0) {
+      writer.uint32(8).int64(message.batchId);
+    }
+    if (message.reason !== "") {
+      writer.uint32(18).string(message.reason);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): CancelDistributionRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseCancelDistributionRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.batchId = longToNumber(reader.int64());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.reason = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): CancelDistributionRequest {
+    return {
+      batchId: isSet(object.batchId)
+        ? globalThis.Number(object.batchId)
+        : isSet(object.batch_id)
+        ? globalThis.Number(object.batch_id)
+        : 0,
+      reason: isSet(object.reason) ? globalThis.String(object.reason) : "",
+    };
+  },
+
+  toJSON(message: CancelDistributionRequest): unknown {
+    const obj: any = {};
+    if (message.batchId !== 0) {
+      obj.batchId = Math.round(message.batchId);
+    }
+    if (message.reason !== "") {
+      obj.reason = message.reason;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<CancelDistributionRequest>): CancelDistributionRequest {
+    return CancelDistributionRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<CancelDistributionRequest>): CancelDistributionRequest {
+    const message = createBaseCancelDistributionRequest();
+    message.batchId = object.batchId ?? 0;
+    message.reason = object.reason ?? "";
+    return message;
+  },
+};
+
+function createBaseCancelDistributionResponse(): CancelDistributionResponse {
+  return { base: undefined, data: undefined };
+}
+
+export const CancelDistributionResponse: MessageFns<CancelDistributionResponse> = {
+  encode(message: CancelDistributionResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    if (message.data !== undefined) {
+      DistributionBatch.encode(message.data, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): CancelDistributionResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseCancelDistributionResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.base = BaseResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data = DistributionBatch.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): CancelDistributionResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: isSet(object.data) ? DistributionBatch.fromJSON(object.data) : undefined,
+    };
+  },
+
+  toJSON(message: CancelDistributionResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data !== undefined) {
+      obj.data = DistributionBatch.toJSON(message.data);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<CancelDistributionResponse>): CancelDistributionResponse {
+    return CancelDistributionResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<CancelDistributionResponse>): CancelDistributionResponse {
+    const message = createBaseCancelDistributionResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = (object.data !== undefined && object.data !== null)
+      ? DistributionBatch.fromPartial(object.data)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseRetryFailedDistributionRequest(): RetryFailedDistributionRequest {
+  return { batchId: 0, reason: "" };
+}
+
+export const RetryFailedDistributionRequest: MessageFns<RetryFailedDistributionRequest> = {
+  encode(message: RetryFailedDistributionRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.batchId !== 0) {
+      writer.uint32(8).int64(message.batchId);
+    }
+    if (message.reason !== "") {
+      writer.uint32(18).string(message.reason);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): RetryFailedDistributionRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseRetryFailedDistributionRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.batchId = longToNumber(reader.int64());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.reason = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): RetryFailedDistributionRequest {
+    return {
+      batchId: isSet(object.batchId)
+        ? globalThis.Number(object.batchId)
+        : isSet(object.batch_id)
+        ? globalThis.Number(object.batch_id)
+        : 0,
+      reason: isSet(object.reason) ? globalThis.String(object.reason) : "",
+    };
+  },
+
+  toJSON(message: RetryFailedDistributionRequest): unknown {
+    const obj: any = {};
+    if (message.batchId !== 0) {
+      obj.batchId = Math.round(message.batchId);
+    }
+    if (message.reason !== "") {
+      obj.reason = message.reason;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<RetryFailedDistributionRequest>): RetryFailedDistributionRequest {
+    return RetryFailedDistributionRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<RetryFailedDistributionRequest>): RetryFailedDistributionRequest {
+    const message = createBaseRetryFailedDistributionRequest();
+    message.batchId = object.batchId ?? 0;
+    message.reason = object.reason ?? "";
+    return message;
+  },
+};
+
+function createBaseRetryFailedDistributionResponse(): RetryFailedDistributionResponse {
+  return { base: undefined, data: undefined, retried: 0 };
+}
+
+export const RetryFailedDistributionResponse: MessageFns<RetryFailedDistributionResponse> = {
+  encode(message: RetryFailedDistributionResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    if (message.data !== undefined) {
+      DistributionBatch.encode(message.data, writer.uint32(18).fork()).join();
+    }
+    if (message.retried !== 0) {
+      writer.uint32(24).int32(message.retried);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): RetryFailedDistributionResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseRetryFailedDistributionResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.base = BaseResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data = DistributionBatch.decode(reader, reader.uint32());
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.retried = reader.int32();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): RetryFailedDistributionResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: isSet(object.data) ? DistributionBatch.fromJSON(object.data) : undefined,
+      retried: isSet(object.retried) ? globalThis.Number(object.retried) : 0,
+    };
+  },
+
+  toJSON(message: RetryFailedDistributionResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data !== undefined) {
+      obj.data = DistributionBatch.toJSON(message.data);
+    }
+    if (message.retried !== 0) {
+      obj.retried = Math.round(message.retried);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<RetryFailedDistributionResponse>): RetryFailedDistributionResponse {
+    return RetryFailedDistributionResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<RetryFailedDistributionResponse>): RetryFailedDistributionResponse {
+    const message = createBaseRetryFailedDistributionResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = (object.data !== undefined && object.data !== null)
+      ? DistributionBatch.fromPartial(object.data)
+      : undefined;
+    message.retried = object.retried ?? 0;
+    return message;
+  },
+};
+
+function createBaseResendDistributionItemRequest(): ResendDistributionItemRequest {
+  return { itemId: 0, reason: "", allowDuplicateEmail: false };
+}
+
+export const ResendDistributionItemRequest: MessageFns<ResendDistributionItemRequest> = {
+  encode(message: ResendDistributionItemRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.itemId !== 0) {
+      writer.uint32(8).int64(message.itemId);
+    }
+    if (message.reason !== "") {
+      writer.uint32(18).string(message.reason);
+    }
+    if (message.allowDuplicateEmail !== false) {
+      writer.uint32(24).bool(message.allowDuplicateEmail);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ResendDistributionItemRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseResendDistributionItemRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.itemId = longToNumber(reader.int64());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.reason = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.allowDuplicateEmail = reader.bool();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): ResendDistributionItemRequest {
+    return {
+      itemId: isSet(object.itemId)
+        ? globalThis.Number(object.itemId)
+        : isSet(object.item_id)
+        ? globalThis.Number(object.item_id)
+        : 0,
+      reason: isSet(object.reason) ? globalThis.String(object.reason) : "",
+      allowDuplicateEmail: isSet(object.allowDuplicateEmail)
+        ? globalThis.Boolean(object.allowDuplicateEmail)
+        : isSet(object.allow_duplicate_email)
+        ? globalThis.Boolean(object.allow_duplicate_email)
+        : false,
+    };
+  },
+
+  toJSON(message: ResendDistributionItemRequest): unknown {
+    const obj: any = {};
+    if (message.itemId !== 0) {
+      obj.itemId = Math.round(message.itemId);
+    }
+    if (message.reason !== "") {
+      obj.reason = message.reason;
+    }
+    if (message.allowDuplicateEmail !== false) {
+      obj.allowDuplicateEmail = message.allowDuplicateEmail;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ResendDistributionItemRequest>): ResendDistributionItemRequest {
+    return ResendDistributionItemRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ResendDistributionItemRequest>): ResendDistributionItemRequest {
+    const message = createBaseResendDistributionItemRequest();
+    message.itemId = object.itemId ?? 0;
+    message.reason = object.reason ?? "";
+    message.allowDuplicateEmail = object.allowDuplicateEmail ?? false;
+    return message;
+  },
+};
+
+function createBaseResendDistributionItemResponse(): ResendDistributionItemResponse {
+  return { base: undefined, data: undefined, newItemId: 0 };
+}
+
+export const ResendDistributionItemResponse: MessageFns<ResendDistributionItemResponse> = {
+  encode(message: ResendDistributionItemResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    if (message.data !== undefined) {
+      DistributionBatch.encode(message.data, writer.uint32(18).fork()).join();
+    }
+    if (message.newItemId !== 0) {
+      writer.uint32(24).int64(message.newItemId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ResendDistributionItemResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseResendDistributionItemResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.base = BaseResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data = DistributionBatch.decode(reader, reader.uint32());
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.newItemId = longToNumber(reader.int64());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): ResendDistributionItemResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: isSet(object.data) ? DistributionBatch.fromJSON(object.data) : undefined,
+      newItemId: isSet(object.newItemId)
+        ? globalThis.Number(object.newItemId)
+        : isSet(object.new_item_id)
+        ? globalThis.Number(object.new_item_id)
+        : 0,
+    };
+  },
+
+  toJSON(message: ResendDistributionItemResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data !== undefined) {
+      obj.data = DistributionBatch.toJSON(message.data);
+    }
+    if (message.newItemId !== 0) {
+      obj.newItemId = Math.round(message.newItemId);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ResendDistributionItemResponse>): ResendDistributionItemResponse {
+    return ResendDistributionItemResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ResendDistributionItemResponse>): ResendDistributionItemResponse {
+    const message = createBaseResendDistributionItemResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = (object.data !== undefined && object.data !== null)
+      ? DistributionBatch.fromPartial(object.data)
+      : undefined;
+    message.newItemId = object.newItemId ?? 0;
     return message;
   },
 };

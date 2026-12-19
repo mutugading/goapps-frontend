@@ -10,6 +10,7 @@ import { toast } from "sonner"
 import { ApiError, apiClient, buildQueryString } from "@/lib/api"
 import {
   ApprovePeriodResponse,
+  CancelRunResponse,
   ClosePeriodResponse,
   CreateRunResponse,
   GetRunDiffResponse,
@@ -45,10 +46,20 @@ export interface DryRunVars {
   division: string
   /** Optional: limit to these NIKs (max 500). */
   nik?: string[]
+  /** Optional client UUID (D-122 (2)): lets the run be cancelled / watched while CreateRun is in flight. */
+  requestId?: string
 }
 
 /** BFF dry run can take long (backend CreateRun timeout 120 s), so the client waits a bit more and never retries. */
 export const DRY_RUN_TIMEOUT_MS = 130_000
+
+/** HTTP status the BFF relays for a run cancelled by CancelRun (base.statusCode "499", D-122 (3)). */
+export const RUN_CANCELLED_STATUS = 499
+
+/** True when a dry run rejected because the user cancelled it (not a real error: show "dibatalkan", not red). */
+export function isRunCancelledError(error: unknown): boolean {
+  return error instanceof ApiError && error.statusCode === RUN_CANCELLED_STATUS
+}
 
 export type PeriodAction = "approve" | "close" | "reopen"
 
@@ -171,17 +182,29 @@ export function usePayrollPeriods(division?: string) {
  * Dry run (T031b, D-71): calculates without persisting, so no run/period query is invalidated.
  * The BFF forces mode=dry; the response has the run summary, warnings (in `data`) and per-employee totals.
  * Errors are not toasted here: the caller (dialog) shows the backend message (409/422 PERIOD_*, MISSING_ATTENDANCE).
+ * A run cancelled via CancelRun (D-122 (3)) rejects with ApiError.statusCode 499: use `isRunCancelledError`.
  */
 export function useDryRunPayroll() {
   return useMutation({
-    mutationFn: async ({ yymm, division, nik }: DryRunVars) => {
+    mutationFn: async ({ yymm, division, nik, requestId }: DryRunVars) => {
       const body: DryRunVars = { yymm, division }
       if (nik && nik.length > 0) body.nik = nik
+      if (requestId) body.requestId = requestId
       const raw = await apiClient.post<unknown>("/api/v1/payroll/runs", body, {
         timeout: DRY_RUN_TIMEOUT_MS,
         retries: 0,
       })
       return CreateRunResponse.fromJSON(raw)
+    },
+  })
+}
+
+/** Cancel an in-flight run by its client request_id (D-122 (3)). The cancelled CreateRun call itself rejects with 499. */
+export function useCancelRun() {
+  return useMutation({
+    mutationFn: async (requestId: string) => {
+      const raw = await apiClient.post<unknown>("/api/v1/payroll/runs/cancel", { requestId }, { retries: 0 })
+      return CancelRunResponse.fromJSON(raw)
     },
   })
 }

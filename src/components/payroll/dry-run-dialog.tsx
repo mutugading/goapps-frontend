@@ -3,14 +3,16 @@
 import { useState } from "react"
 import { toast } from "sonner"
 
-import { DataTable, FormDialog, type ColumnDef } from "@/components/shared"
+import { ConfirmDialog, DataTable, FormDialog, type ColumnDef } from "@/components/shared"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { useDryRunPayroll } from "@/hooks/payroll"
-import type { Run, RunEmployeeTotal } from "@/types/generated/payroll/v1/run"
+import { isRunCancelledError, useCancelRun, useDryRunPayroll, useRunProgress } from "@/hooks/payroll"
+import type { Run, RunEmployeeTotal, RunProgress } from "@/types/generated/payroll/v1/run"
 
 import { MAX_DRY_RUN_NIK, PAYROLL_DIVISIONS, formatNominal, formatYymm, parseNikList, parseYymm } from "./payroll-format"
 
@@ -33,8 +35,37 @@ const employeeColumns: ColumnDef<RunEmployeeTotal>[] = [
   { id: "takeHome", header: "Take Home", headerClassName: "text-right", cellClassName: "text-right font-mono font-medium", cell: (row) => formatNominal(row.takeHome) },
 ]
 
+const PHASE_LABELS: Record<string, string> = { LOAD: "Loading data", CALC: "Calculating", PERSIST: "Saving" }
+
+/** Progress bar of the in-flight run (D-122 (4)); without a stream event yet (or SSE down) it stays indeterminate. */
+function RunProgressBar({ progress }: { progress: RunProgress | null }) {
+  const total = progress?.total ?? 0
+  const done = progress?.done ?? 0
+  const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0
+  const label = progress ? (PHASE_LABELS[progress.phase] ?? progress.phase) : "Running"
+  return (
+    <div role="status" aria-live="polite" className="space-y-2 rounded-md border p-3 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium">{label}...</span>
+        {total > 0 && (
+          <span className="font-mono text-muted-foreground">
+            {done}/{total} ({pct}%)
+          </span>
+        )}
+      </div>
+      <Progress value={total > 0 ? pct : 0} aria-label="Dry run progress" className={total > 0 ? undefined : "animate-pulse"} />
+    </div>
+  )
+}
+
 function DryRunForm({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
   const dry = useDryRunPayroll()
+  const cancel = useCancelRun()
+  // request_id of the in-flight run (D-122 (2)); non-null only while CreateRun is pending, so the SSE stream stops after.
+  const [requestId, setRequestId] = useState<string | null>(null)
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const [cancelled, setCancelled] = useState(false)
+  const progress = useRunProgress(requestId)
   const [yymmInput, setYymmInput] = useState("")
   const [division, setDivision] = useState<string>(PAYROLL_DIVISIONS[0])
   const [nikInput, setNikInput] = useState("")
@@ -46,16 +77,38 @@ function DryRunForm({ onOpenChange }: { onOpenChange: (open: boolean) => void })
 
   const onSubmit = async () => {
     if (yymm === undefined || nikTooMany) return
+    const id = crypto.randomUUID()
+    setCancelled(false)
+    setRequestId(id)
     try {
-      await dry.mutateAsync({ yymm, division, nik: niks })
+      await dry.mutateAsync({ yymm, division, nik: niks, requestId: id })
     } catch (e) {
-      // PERIOD_* / MISSING_ATTENDANCE etc.: show the backend message; keep the dialog open
-      toast.error(e instanceof Error ? e.message : "Dry run failed")
+      if (isRunCancelledError(e)) {
+        // Cancelled by the user (D-122 (3)): not an error, nothing was saved.
+        setCancelled(true)
+      } else {
+        // PERIOD_* / MISSING_ATTENDANCE etc.: show the backend message; keep the dialog open
+        toast.error(e instanceof Error ? e.message : "Dry run failed")
+      }
+    } finally {
+      setRequestId(null)
+      setConfirmCancel(false)
     }
   }
 
-  const run = dry.data?.data
-  const employees = dry.data?.employees ?? []
+  const onConfirmCancel = async () => {
+    if (!requestId) return
+    try {
+      await cancel.mutateAsync(requestId)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to cancel the dry run")
+    } finally {
+      setConfirmCancel(false)
+    }
+  }
+
+  const run = cancelled ? undefined : dry.data?.data
+  const employees = cancelled ? [] : (dry.data?.employees ?? [])
 
   return (
     <FormDialog
@@ -121,8 +174,36 @@ function DryRunForm({ onOpenChange }: { onOpenChange: (open: boolean) => void })
           )}
         </div>
 
+        {dry.isPending && requestId && (
+          <div className="space-y-2">
+            <RunProgressBar progress={progress} />
+            <div className="flex justify-end">
+              <Button type="button" variant="outline" size="sm" disabled={cancel.isPending} onClick={() => setConfirmCancel(true)}>
+                Batal
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {cancelled && !dry.isPending && (
+          <p role="status" className="rounded-md border p-3 text-sm text-muted-foreground">
+            Dry run dibatalkan (cancelled). Nothing was saved.
+          </p>
+        )}
+
         {run && <DryRunResult run={run} employees={employees} />}
       </div>
+      <ConfirmDialog
+        open={confirmCancel}
+        onOpenChange={setConfirmCancel}
+        title="Cancel this dry run?"
+        description="The calculation stops and nothing is saved."
+        variant="warning"
+        confirmText="Yes, cancel"
+        cancelText="Keep running"
+        isLoading={cancel.isPending}
+        onConfirm={onConfirmCancel}
+      />
     </FormDialog>
   )
 }
