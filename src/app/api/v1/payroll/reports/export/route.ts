@@ -4,6 +4,8 @@
 //   kind=gl (GL journal xlsx, always a PREVIEW export; nik is not accepted: 400) (T120, D-95)
 //   kind=gl-csv (the same journal as the Orion import CSV, 13 columns; same rules as gl) (T123, D-96)
 //   kind=pph-annual &nik= (optional: one PPHSLIP01 PDF; empty: the division workbook xlsx) (T107, T112, D-93 (4))
+//   kind=a1 &nik= (optional: one 1721-A1 PDF; empty: the company recap xlsx) and kind=a1-pdf &nik= (optional: one PDF; empty: zip of the
+//     division); yymm = the December period of the year. Output is labelled DRAFT until Tax signs off (T230, D-124 (4), D-126 (6))
 //   kind=bank &format=json: JSON { fileName, contentType, fileBase64, rowCount, skippedCount, skippedNoHead, rejected: [{nik,name,reason}] }
 //     instead of the download; `rejected` never carries an account number or amount (T215, D-120, D-117). Without format the download stays.
 // Relays the bytes of ExportReport (T030d) as a download; Content-Disposition and Content-Type come from file_name.
@@ -29,6 +31,8 @@ const KINDS: Record<string, ReportKind> = {
   "pph-dec-settle": ReportKind.REPORT_KIND_PPH_DEC_SETTLE,
   gl: ReportKind.REPORT_KIND_GL,
   "gl-csv": ReportKind.REPORT_KIND_GL_CSV,
+  a1: ReportKind.REPORT_KIND_A1,
+  "a1-pdf": ReportKind.REPORT_KIND_A1_PDF,
 }
 // Kinds that take an optional nik (D-92 (2), D-93 (4)); the others ignore it.
 const NIK_KINDS = new Set<ReportKind>([
@@ -36,6 +40,8 @@ const NIK_KINDS = new Set<ReportKind>([
   ReportKind.REPORT_KIND_PPH_MONTHLY,
   ReportKind.REPORT_KIND_PPH_DEC_SETTLE,
   ReportKind.REPORT_KIND_PPH_ANNUAL,
+  ReportKind.REPORT_KIND_A1,
+  ReportKind.REPORT_KIND_A1_PDF,
 ])
 
 /** Content-Type from the extension of the server's file_name; anything else is the xlsx workbook. */
@@ -51,7 +57,7 @@ export async function GET(request: NextRequest) {
   const sp = new URL(request.url).searchParams
   const kindStr = qStr(sp, "kind").toLowerCase()
   const kind = Object.hasOwn(KINDS, kindStr) ? KINDS[kindStr] : undefined
-  if (kind === undefined) return badRequest("kind must be reco, bank, overtime, salary-recon, payslip, pph-annual, pph-monthly, pph-dec-settle, gl or gl-csv")
+  if (kind === undefined) return badRequest("kind must be reco, bank, overtime, salary-recon, payslip, pph-annual, pph-monthly, pph-dec-settle, gl, gl-csv, a1 or a1-pdf")
   const yymm = qInt(sp, "yymm")
   const division = qStr(sp, "division")
   if (!yymm || !division) return badRequest("yymm and division are required")
@@ -96,7 +102,8 @@ export async function GET(request: NextRequest) {
     if (!res.base?.isSuccess) return NextResponse.json({ base: res.base }, { status: baseHttpStatus(res) })
     const fallbackExt = kind === ReportKind.REPORT_KIND_PAYSLIP || kind === ReportKind.REPORT_KIND_PPH_MONTHLY || kind === ReportKind.REPORT_KIND_PPH_DEC_SETTLE
       ? (nik ? "pdf" : "zip")
-      : kind === ReportKind.REPORT_KIND_PPH_ANNUAL && nik ? "pdf" : "xlsx"
+      : kind === ReportKind.REPORT_KIND_A1_PDF ? (nik ? "pdf" : "zip")
+      : (kind === ReportKind.REPORT_KIND_PPH_ANNUAL || kind === ReportKind.REPORT_KIND_A1) && nik ? "pdf" : "xlsx"
     const fileName = (res.fileName || `${kindStr.replaceAll("-", "_")}_${division}_${yymm}.${fallbackExt}`).replace(/["\r\n\\]/g, "_")
     if (bankJson) {
       return NextResponse.json({

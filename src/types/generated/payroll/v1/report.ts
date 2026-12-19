@@ -70,6 +70,20 @@ export enum ReportKind {
    * Needs payroll.gl.export.execute. nik is ignored.
    */
   REPORT_KIND_GL_CSV = 10,
+  /**
+   * REPORT_KIND_A1 - 1721-A1 recap workbook (D-124 (4a), D-125): one row per tax subject (YTD key
+   * of the run: NIK chain + NPWP/KTP) per company for the year of yymm; the
+   * company is the one of the division. Only when December is CLOSED in every
+   * division with runs. Labelled DRAFT until Tax signs off the line map. NPWP is
+   * masked unless the caller holds payroll.slip.file.export. nik is ignored.
+   */
+  REPORT_KIND_A1 = 11,
+  /**
+   * REPORT_KIND_A1_PDF - 1721-A1 PDFs (D-124 (4b), D-126 (6), T229a): one encrypted PDF per tax subject of the company of the division, for the
+   * year of yymm. Without nik: a zip of the division (subjects with no birth date or rejected are skipped and counted in
+   * skipped_count); with nik: that NIK's single PDF (same answer as A1 + nik). Same gates, NPWP mask, and audit as A1.
+   */
+  REPORT_KIND_A1_PDF = 12,
   UNRECOGNIZED = -1,
 }
 
@@ -108,6 +122,12 @@ export function reportKindFromJSON(object: any): ReportKind {
     case 10:
     case "REPORT_KIND_GL_CSV":
       return ReportKind.REPORT_KIND_GL_CSV;
+    case 11:
+    case "REPORT_KIND_A1":
+      return ReportKind.REPORT_KIND_A1;
+    case 12:
+    case "REPORT_KIND_A1_PDF":
+      return ReportKind.REPORT_KIND_A1_PDF;
     case -1:
     case "UNRECOGNIZED":
     default:
@@ -139,6 +159,10 @@ export function reportKindToJSON(object: ReportKind): string {
       return "REPORT_KIND_GL";
     case ReportKind.REPORT_KIND_GL_CSV:
       return "REPORT_KIND_GL_CSV";
+    case ReportKind.REPORT_KIND_A1:
+      return "REPORT_KIND_A1";
+    case ReportKind.REPORT_KIND_A1_PDF:
+      return "REPORT_KIND_A1_PDF";
     case ReportKind.UNRECOGNIZED:
     default:
       return "UNRECOGNIZED";
@@ -168,7 +192,8 @@ export interface ExportReportRequest {
   /**
    * Employee number (D-92, D-93). Empty = whole division. Used by PAYSLIP,
    * PPH_MONTHLY, PPH_DEC_SETTLE (one PDF instead of a zip) and PPH_ANNUAL (one
-   * PDF instead of the division workbook), ignored otherwise.
+   * PDF instead of the division workbook), A1 (one PDF instead of the recap workbook) and A1_PDF (one PDF instead of the
+   * division zip), ignored otherwise.
    */
   nik: string;
 }

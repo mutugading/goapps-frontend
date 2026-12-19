@@ -242,10 +242,11 @@ export const useClosePeriod = () =>
 export const useReopenPeriod = () =>
   usePeriodMutation("reopen", (r) => ReopenPeriodResponse.fromJSON(r), "Period reopened")
 
-export type PayrollReportKind = "reco" | "bank" | "overtime" | "salary-recon" | "payslip" | "pph-annual" | "pph-monthly" | "pph-dec-settle" | "gl" | "gl-csv"
+export type PayrollReportKind = "reco" | "bank" | "overtime" | "salary-recon" | "payslip" | "pph-annual" | "pph-monthly" | "pph-dec-settle" | "gl" | "gl-csv" | "a1" | "a1-pdf"
 
 /** Kinds whose `nik` is optional: set = one PDF (payslip, pph-monthly, pph-dec-settle, pph-annual PPHSLIP01), empty = zip or xlsx (T112, D-93 (4)). */
 export function exportAcceptsNik(kind: PayrollReportKind): boolean {
+  // a1 + nik = one PDF (xlsx recap without it), a1-pdf + nik = one PDF (division zip without it) (T230, D-126 (6)).
   return kind !== "reco" && kind !== "bank" && kind !== "overtime" && kind !== "salary-recon" && kind !== "gl" && kind !== "gl-csv"
 }
 
@@ -253,6 +254,8 @@ export function exportAcceptsNik(kind: PayrollReportKind): boolean {
 export function exportFallbackExt(kind: PayrollReportKind, nik?: string): "pdf" | "zip" | "xlsx" | "csv" {
   if (kind === "payslip" || kind === "pph-monthly" || kind === "pph-dec-settle") return nik ? "pdf" : "zip"
   if (kind === "pph-annual" && nik) return "pdf"
+  if (kind === "a1") return nik ? "pdf" : "xlsx"
+  if (kind === "a1-pdf") return nik ? "pdf" : "zip"
   if (kind === "gl-csv") return "csv"
   return "xlsx"
 }
@@ -304,6 +307,9 @@ export function exportSuccessMessage(kind: PayrollReportKind, skipped: number, n
   }
   if (skipped > 0 && (kind === "pph-monthly" || kind === "pph-dec-settle")) {
     notes.push(`${skipped} karyawan dilewati (tanpa tanggal lahir atau data PPh tidak cocok)`)
+  }
+  if (skipped > 0 && (kind === "a1" || kind === "a1-pdf")) {
+    notes.push(`${skipped} subjek pajak dilewati (ditolak atau tanpa tanggal lahir)`)
   }
   if (noHead > 0) notes.push(`${noHead} karyawan tanpa head dilewati`)
   return notes.length > 0 ? `Report downloaded (${notes.join("; ")})` : "Report downloaded"

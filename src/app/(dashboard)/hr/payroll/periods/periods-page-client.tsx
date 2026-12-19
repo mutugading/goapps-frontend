@@ -3,8 +3,10 @@
 import { Suspense, useMemo, useState } from "react"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/common/page-header"
 import {
+  A1ExportDialog,
   BankExportDialog,
   GLPreviewDialog,
   PeriodActionDialog,
@@ -33,6 +35,7 @@ function PeriodsPageContent() {
   const [glPreviewPeriod, setGlPreviewPeriod] = useState<Period | null>(null)
   const [slipPeriod, setSlipPeriod] = useState<Period | null>(null)
   const [slipKind, setSlipKind] = useState<NikExportKind>("payslip")
+  const [a1Open, setA1Open] = useState(false)
   const exportReport = useExportPayrollReport()
 
   const handleAction = (a: PeriodRowAction, p: Period) => {
@@ -85,7 +88,11 @@ function PeriodsPageContent() {
 
   return (
     <div>
-      <PageHeader title="Payroll Periods" subtitle="Period status per division; approve, close, or reopen" />
+      <PageHeader title="Payroll Periods" subtitle="Period status per division; approve, close, or reopen">
+        <Button variant="outline" onClick={() => setA1Open(true)}>
+          Bukti potong 1721-A1 (DRAFT)
+        </Button>
+      </PageHeader>
       <Card>
         <CardHeader>
           <CardTitle>Periods</CardTitle>
@@ -107,6 +114,7 @@ function PeriodsPageContent() {
           )}
         </CardContent>
       </Card>
+      <A1ExportDialog open={a1Open} onOpenChange={setA1Open} />
       <BankExportDialog
         period={bankPeriod}
         onOpenChange={(open) => {
