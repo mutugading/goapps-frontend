@@ -1,10 +1,10 @@
 "use client"
 
 // Payroll run & period hooks (T030a). Read-only for runs; approve/close/reopen for periods.
-// Run commit stays CLI-only (D-62 (3)); only the dry run is open from the UI (T031b, D-71).
+// Run commit stays CLI-only (D-62 (3)); only the dry run is open from the UI (T031b, D-71), except the UAT switch (T235, D-129 (3)).
 
-import { useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useContext, useEffect, useState } from "react"
+import { QueryClientContext, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { ApiError, apiClient, buildQueryString } from "@/lib/api"
@@ -197,6 +197,79 @@ export function useDryRunPayroll() {
       return CreateRunResponse.fromJSON(raw)
     },
   })
+}
+
+export interface CommitRunVars {
+  yymm: number
+  division: string
+  /** Required (> 0) to commit (D-71 (3)). */
+  companyId: number
+  /** Pay date YYYY-MM-DD, required by the backend to commit. */
+  processDate: string
+  requestId?: string
+}
+
+/** What the BFF allows for runs (T235, D-129 (3)): `commitAllowed` only under the UAT switch. */
+export interface RunCapabilities {
+  commitAllowed: boolean
+}
+
+export const runCapabilitiesPath = "/api/v1/payroll/runs/capabilities"
+
+/** Reads the BFF capabilities; any failure (network, non-200, bad body) reads as "commit not allowed". */
+export async function fetchRunCapabilities(signal?: AbortSignal): Promise<RunCapabilities> {
+  try {
+    const res = await fetch(runCapabilitiesPath, { signal, cache: "no-store" })
+    if (!res.ok) return { commitAllowed: false }
+    const json = (await res.json()) as { commitAllowed?: unknown } | null
+    return { commitAllowed: json?.commitAllowed === true }
+  } catch {
+    return { commitAllowed: false }
+  }
+}
+
+/**
+ * UAT switch of the BFF (T235): false until the answer arrives and on any failure, so the commit option stays hidden.
+ * Plain fetch (no react-query) so the dry run dialog keeps working without a QueryClient.
+ */
+export function useRunCapabilities(): RunCapabilities {
+  const [caps, setCaps] = useState<RunCapabilities>({ commitAllowed: false })
+  useEffect(() => {
+    const ctrl = new AbortController()
+    fetchRunCapabilities(ctrl.signal).then((c) => {
+      if (!ctrl.signal.aborted) setCaps(c)
+    })
+    return () => ctrl.abort()
+  }, [])
+  return caps
+}
+
+/**
+ * Commit run from the UI (UAT only, T235, D-129 (3)): the BFF refuses it (400) unless the UAT switch is on, and the backend
+ * still requires payroll.run.salary.commit. Saves a run, so runs and periods are invalidated when a QueryClient is present.
+ * Errors are shown by the caller; a cancelled run rejects with 499 like the dry run (`isRunCancelledError`).
+ * Own pending state (no useMutation) so the dry run dialog does not need a QueryClient when the switch is off.
+ */
+export function useCommitRunPayroll() {
+  const qc = useContext(QueryClientContext)
+  const [isPending, setPending] = useState(false)
+  const [data, setData] = useState<CreateRunResponse | undefined>(undefined)
+  const mutateAsync = async ({ yymm, division, companyId, processDate, requestId }: CommitRunVars): Promise<CreateRunResponse> => {
+    setPending(true)
+    try {
+      const body: CommitRunVars & { mode: "commit" } = { mode: "commit", yymm, division, companyId, processDate }
+      if (requestId) body.requestId = requestId
+      const raw = await apiClient.post<unknown>("/api/v1/payroll/runs", body, { timeout: DRY_RUN_TIMEOUT_MS, retries: 0 })
+      const res = CreateRunResponse.fromJSON(raw)
+      setData(res)
+      qc?.invalidateQueries({ queryKey: payrollRunKeys.all })
+      qc?.invalidateQueries({ queryKey: payrollPeriodKeys.all })
+      return res
+    } finally {
+      setPending(false)
+    }
+  }
+  return { mutateAsync, isPending, data, reset: () => setData(undefined) }
 }
 
 /** Cancel an in-flight run by its client request_id (D-122 (3)). The cancelled CreateRun call itself rejects with 499. */

@@ -176,11 +176,19 @@ describe("BFF POST runs (requestId)", () => {
     vi.spyOn(console, "error").mockImplementation(() => {})
   })
 
-  it("forwards a valid requestId and still forces DRY", async () => {
+  it("forwards a valid requestId and forces DRY with companyId 0", async () => {
     createRun.mockResolvedValue({ base: OK, data: {}, employees: [] })
-    const res = await createRoute(postReq("", { yymm: 202701, division: "SOLO", requestId: UUID, mode: 2 }))
+    const res = await createRoute(postReq("", { yymm: 202701, division: "SOLO", requestId: UUID, companyId: 9 }))
     expect(res.status).toBe(200)
     expect(createRun.mock.calls[0][0]).toMatchObject({ requestId: UUID, mode: 1, companyId: 0 })
+  })
+
+  it("refuses mode=commit with 400 when the UAT switch is off (T235), without calling gRPC", async () => {
+    vi.stubEnv("PAYROLL_UAT_ALLOW_COMMIT", "")
+    const res = await createRoute(postReq("", { yymm: 202701, division: "SOLO", requestId: UUID, mode: 2 }))
+    expect(res.status).toBe(400)
+    expect(createRun).not.toHaveBeenCalled()
+    vi.unstubAllEnvs()
   })
 
   it("sends an empty requestId when absent and rejects a malformed one without gRPC", async () => {

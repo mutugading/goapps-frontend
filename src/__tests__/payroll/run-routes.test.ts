@@ -164,9 +164,17 @@ describe("POST /runs (dry run)", () => {
       })
     )
 
-  it("forces mode=DRY and companyId=0 even when the client sends commit", async () => {
+  it("refuses a client commit with 400 when the UAT switch is off (T235), without calling gRPC", async () => {
+    vi.stubEnv("PAYROLL_UAT_ALLOW_COMMIT", "")
+    const res = await dry({ yymm: 202611, division: "SOLO", nik: ["123"], mode: "RUN_MODE_COMMIT", companyId: 9, processDate: "2026-11-30" })
+    expect(res.status).toBe(400)
+    expect(createRun).not.toHaveBeenCalled()
+    vi.unstubAllEnvs()
+  })
+
+  it("forces companyId=0 and processDate='' on a dry run even when the client sends them", async () => {
     createRun.mockResolvedValue({ base: OK, data: { runId: 0 }, employees: [{ nik: "1" }] })
-    const res = await dry({ yymm: 202611, division: "SOLO", nik: [" 123 ", ""], mode: "RUN_MODE_COMMIT", companyId: 9, processDate: "2026-11-30" })
+    const res = await dry({ yymm: 202611, division: "SOLO", nik: [" 123 ", ""], mode: "dry", companyId: 9, processDate: "2026-11-30" })
     expect(res.status).toBe(200)
     expect(createRun.mock.calls[0][0]).toEqual({
       yymm: 202611, division: "SOLO", companyId: 0, processDate: "", mode: 1, nik: ["123"], requestId: "",
