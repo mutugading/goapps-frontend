@@ -5,6 +5,30 @@
 // source: payroll/v1/payroll_service.proto
 
 /* eslint-disable */
+import { ListAdditionsRequest, ListAdditionsResponse } from "./addition";
+import {
+  CompareAttendanceRequest,
+  CompareAttendanceResponse,
+  GetAttSnapshotRequest,
+  GetAttSnapshotResponse,
+  ListAttSnapshotRowsRequest,
+  ListAttSnapshotRowsResponse,
+  ListAttSnapshotsRequest,
+  ListAttSnapshotsResponse,
+} from "./attendance";
+import { ListAuditLogsRequest, ListAuditLogsResponse } from "./audit";
+import {
+  CreateHolidayRequest,
+  CreateHolidayResponse,
+  DeleteHolidayRequest,
+  DeleteHolidayResponse,
+  GetWorkdaysRequest,
+  GetWorkdaysResponse,
+  ListHolidaysRequest,
+  ListHolidaysResponse,
+  UpdateHolidayRequest,
+  UpdateHolidayResponse,
+} from "./calendar";
 import {
   CreateComponentRequest,
   CreateComponentResponse,
@@ -22,6 +46,26 @@ import {
   UpdateComponentResponse,
 } from "./component";
 import {
+  CancelDistributionRequest,
+  CancelDistributionResponse,
+  CreateDistributionRequest,
+  CreateDistributionResponse,
+  ExportDistributionReportRequest,
+  ExportDistributionReportResponse,
+  GetDistributionBatchRequest,
+  GetDistributionBatchResponse,
+  ListDistributionBatchesRequest,
+  ListDistributionBatchesResponse,
+  ListDistributionItemsRequest,
+  ListDistributionItemsResponse,
+  PrecheckDistributionRequest,
+  PrecheckDistributionResponse,
+  ResendDistributionItemRequest,
+  ResendDistributionItemResponse,
+  RetryFailedDistributionRequest,
+  RetryFailedDistributionResponse,
+} from "./distribution";
+import {
   ApplyLevelChangeRequest,
   ApplyLevelChangeResponse,
   GetEmployeeComponentsRequest,
@@ -31,6 +75,46 @@ import {
   PutEmployeeComponentsRequest,
   PutEmployeeComponentsResponse,
 } from "./employee_component";
+import {
+  GetEmployeeSyncRunRequest,
+  GetEmployeeSyncRunResponse,
+  ListEmployeeSyncRunsRequest,
+  ListEmployeeSyncRunsResponse,
+} from "./empsync";
+import {
+  ApproveGLSetupChangeRequest,
+  ApproveGLSetupChangeResponse,
+  CloseGLSetupRequest,
+  CloseGLSetupResponse,
+  CreateGLSetupRequest,
+  CreateGLSetupResponse,
+  DeleteGLGroupMapRequest,
+  DeleteGLGroupMapResponse,
+  GetGLExportLayoutRequest,
+  GetGLExportLayoutResponse,
+  ListFxRatesRequest,
+  ListFxRatesResponse,
+  ListGLExportsRequest,
+  ListGLExportsResponse,
+  ListGLGroupMapsRequest,
+  ListGLGroupMapsResponse,
+  ListGLSetupChangesRequest,
+  ListGLSetupChangesResponse,
+  ListGLSetupsRequest,
+  ListGLSetupsResponse,
+  PreviewGLJournalRequest,
+  PreviewGLJournalResponse,
+  PutGLGroupMapRequest,
+  PutGLGroupMapResponse,
+  RejectGLSetupChangeRequest,
+  RejectGLSetupChangeResponse,
+  UpdateGLExportLayoutRequest,
+  UpdateGLExportLayoutResponse,
+  UpdateGLSetupRequest,
+  UpdateGLSetupResponse,
+  UpsertFxRateRequest,
+  UpsertFxRateResponse,
+} from "./gl";
 import {
   CorrectEmployeeTaxStatusRequest,
   CorrectEmployeeTaxStatusResponse,
@@ -65,13 +149,25 @@ import {
   UpdateEmployeeRequest,
   UpdateEmployeeResponse,
 } from "./master";
+import { ExportReportRequest, ExportReportResponse } from "./report";
+import {
+  ListReportDivisionsRequest,
+  ListReportDivisionsResponse,
+  UpsertReportDivisionRequest,
+  UpsertReportDivisionResponse,
+} from "./report_division";
+import { GetRuleSetRequest, GetRuleSetResponse, ListRuleSetsRequest, ListRuleSetsResponse } from "./ruleset";
 import {
   ApprovePeriodRequest,
   ApprovePeriodResponse,
+  CancelRunRequest,
+  CancelRunResponse,
   ClosePeriodRequest,
   ClosePeriodResponse,
   CreateRunRequest,
   CreateRunResponse,
+  GetRunDiffRequest,
+  GetRunDiffResponse,
   GetRunRequest,
   GetRunResponse,
   ListPeriodsRequest,
@@ -82,7 +178,15 @@ import {
   ListRunsResponse,
   ReopenPeriodRequest,
   ReopenPeriodResponse,
+  WatchRunProgressRequest,
+  WatchRunProgressResponse,
 } from "./run";
+import {
+  ListSubsidyOverridesRequest,
+  ListSubsidyOverridesResponse,
+  ListSubsidyRulesRequest,
+  ListSubsidyRulesResponse,
+} from "./subsidy";
 
 export const protobufPackage = "payroll.v1";
 
@@ -364,6 +468,39 @@ export const PayrollServiceDefinition = {
       responseStream: false,
       options: {},
     },
+    /** Diff of a run against the ACTIVE run, another run of the period, or the LEGACY run (07§4, T030c, D-67). */
+    getRunDiff: {
+      name: "GetRunDiff",
+      requestType: GetRunDiffRequest as typeof GetRunDiffRequest,
+      requestStream: false,
+      responseType: GetRunDiffResponse as typeof GetRunDiffResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * Cancel an in-flight run by its client request_id (D-122 (3)): owner or payroll.run.salary.commit;
+     * the PERSIST phase of a commit is refused (FAILED_PRECONDITION).
+     */
+    cancelRun: {
+      name: "CancelRun",
+      requestType: CancelRunRequest as typeof CancelRunRequest,
+      requestStream: false,
+      responseType: CancelRunResponse as typeof CancelRunResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * Server-streaming progress of an in-flight run (D-122 (4)); the BFF bridges it to SSE (no HTTP mapping,
+     * same as IAM StreamNotifications). Unknown request_id = NOT_FOUND.
+     */
+    watchRunProgress: {
+      name: "WatchRunProgress",
+      requestType: WatchRunProgressRequest as typeof WatchRunProgressRequest,
+      requestStream: false,
+      responseType: WatchRunProgressResponse as typeof WatchRunProgressResponse,
+      responseStream: true,
+      options: {},
+    },
     listPeriods: {
       name: "ListPeriods",
       requestType: ListPeriodsRequest as typeof ListPeriodsRequest,
@@ -393,6 +530,425 @@ export const PayrollServiceDefinition = {
       requestType: ReopenPeriodRequest as typeof ReopenPeriodRequest,
       requestStream: false,
       responseType: ReopenPeriodResponse as typeof ReopenPeriodResponse,
+      responseStream: false,
+      options: {},
+    },
+    /** ExportReport returns the reco or bank xlsx of a period, audited (07§6, T030d, D-67). */
+    exportReport: {
+      name: "ExportReport",
+      requestType: ExportReportRequest as typeof ExportReportRequest,
+      requestStream: false,
+      responseType: ExportReportResponse as typeof ExportReportResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ---------------------------------------------------------------------------
+     * GL read (D-97, T124)
+     * ---------------------------------------------------------------------------
+     * PreviewGLJournal returns the GL journal of a period as JSON (rows, totals, problems), audited, nothing stored.
+     */
+    previewGLJournal: {
+      name: "PreviewGLJournal",
+      requestType: PreviewGLJournalRequest as typeof PreviewGLJournalRequest,
+      requestStream: false,
+      responseType: PreviewGLJournalResponse as typeof PreviewGLJournalResponse,
+      responseStream: false,
+      options: {},
+    },
+    listGLSetups: {
+      name: "ListGLSetups",
+      requestType: ListGLSetupsRequest as typeof ListGLSetupsRequest,
+      requestStream: false,
+      responseType: ListGLSetupsResponse as typeof ListGLSetupsResponse,
+      responseStream: false,
+      options: {},
+    },
+    listGLGroupMaps: {
+      name: "ListGLGroupMaps",
+      requestType: ListGLGroupMapsRequest as typeof ListGLGroupMapsRequest,
+      requestStream: false,
+      responseType: ListGLGroupMapsResponse as typeof ListGLGroupMapsResponse,
+      responseStream: false,
+      options: {},
+    },
+    listFxRates: {
+      name: "ListFxRates",
+      requestType: ListFxRatesRequest as typeof ListFxRatesRequest,
+      requestStream: false,
+      responseType: ListFxRatesResponse as typeof ListFxRatesResponse,
+      responseStream: false,
+      options: {},
+    },
+    listGLExports: {
+      name: "ListGLExports",
+      requestType: ListGLExportsRequest as typeof ListGLExportsRequest,
+      requestStream: false,
+      responseType: ListGLExportsResponse as typeof ListGLExportsResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ---------------------------------------------------------------------------
+     * GL write (D-98, T131): audited; setups go through a 4-eyes change (T256)
+     * ---------------------------------------------------------------------------
+     */
+    createGLSetup: {
+      name: "CreateGLSetup",
+      requestType: CreateGLSetupRequest as typeof CreateGLSetupRequest,
+      requestStream: false,
+      responseType: CreateGLSetupResponse as typeof CreateGLSetupResponse,
+      responseStream: false,
+      options: {},
+    },
+    updateGLSetup: {
+      name: "UpdateGLSetup",
+      requestType: UpdateGLSetupRequest as typeof UpdateGLSetupRequest,
+      requestStream: false,
+      responseType: UpdateGLSetupResponse as typeof UpdateGLSetupResponse,
+      responseStream: false,
+      options: {},
+    },
+    /** CloseGLSetup sets valid_to; no physical delete of setups. */
+    closeGLSetup: {
+      name: "CloseGLSetup",
+      requestType: CloseGLSetupRequest as typeof CloseGLSetupRequest,
+      requestStream: false,
+      responseType: CloseGLSetupResponse as typeof CloseGLSetupResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * GL setup changes (D-133 (3), T256): Create/Update/CloseGLSetup only
+     * propose; another user approves or rejects (4-eyes).
+     */
+    listGLSetupChanges: {
+      name: "ListGLSetupChanges",
+      requestType: ListGLSetupChangesRequest as typeof ListGLSetupChangesRequest,
+      requestStream: false,
+      responseType: ListGLSetupChangesResponse as typeof ListGLSetupChangesResponse,
+      responseStream: false,
+      options: {},
+    },
+    approveGLSetupChange: {
+      name: "ApproveGLSetupChange",
+      requestType: ApproveGLSetupChangeRequest as typeof ApproveGLSetupChangeRequest,
+      requestStream: false,
+      responseType: ApproveGLSetupChangeResponse as typeof ApproveGLSetupChangeResponse,
+      responseStream: false,
+      options: {},
+    },
+    rejectGLSetupChange: {
+      name: "RejectGLSetupChange",
+      requestType: RejectGLSetupChangeRequest as typeof RejectGLSetupChangeRequest,
+      requestStream: false,
+      responseType: RejectGLSetupChangeResponse as typeof RejectGLSetupChangeResponse,
+      responseStream: false,
+      options: {},
+    },
+    putGLGroupMap: {
+      name: "PutGLGroupMap",
+      requestType: PutGLGroupMapRequest as typeof PutGLGroupMapRequest,
+      requestStream: false,
+      responseType: PutGLGroupMapResponse as typeof PutGLGroupMapResponse,
+      responseStream: false,
+      options: {},
+    },
+    deleteGLGroupMap: {
+      name: "DeleteGLGroupMap",
+      requestType: DeleteGLGroupMapRequest as typeof DeleteGLGroupMapRequest,
+      requestStream: false,
+      responseType: DeleteGLGroupMapResponse as typeof DeleteGLGroupMapResponse,
+      responseStream: false,
+      options: {},
+    },
+    upsertFxRate: {
+      name: "UpsertFxRate",
+      requestType: UpsertFxRateRequest as typeof UpsertFxRateRequest,
+      requestStream: false,
+      responseType: UpsertFxRateResponse as typeof UpsertFxRateResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ---------------------------------------------------------------------------
+     * GL export layout (D-116 (5), T209): read payroll.report.data.view, write
+     * payroll.gl.setup.update (SECURITY DEFINER function, one audit row)
+     * ---------------------------------------------------------------------------
+     */
+    getGLExportLayout: {
+      name: "GetGLExportLayout",
+      requestType: GetGLExportLayoutRequest as typeof GetGLExportLayoutRequest,
+      requestStream: false,
+      responseType: GetGLExportLayoutResponse as typeof GetGLExportLayoutResponse,
+      responseStream: false,
+      options: {},
+    },
+    updateGLExportLayout: {
+      name: "UpdateGLExportLayout",
+      requestType: UpdateGLExportLayoutRequest as typeof UpdateGLExportLayoutRequest,
+      requestStream: false,
+      responseType: UpdateGLExportLayoutResponse as typeof UpdateGLExportLayoutResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ---------------------------------------------------------------------------
+     * Distribution read + pre-check (D-99, T138); write = queue only (D-123), sending stays in the mailer
+     * ---------------------------------------------------------------------------
+     */
+    listDistributionBatches: {
+      name: "ListDistributionBatches",
+      requestType: ListDistributionBatchesRequest as typeof ListDistributionBatchesRequest,
+      requestStream: false,
+      responseType: ListDistributionBatchesResponse as typeof ListDistributionBatchesResponse,
+      responseStream: false,
+      options: {},
+    },
+    getDistributionBatch: {
+      name: "GetDistributionBatch",
+      requestType: GetDistributionBatchRequest as typeof GetDistributionBatchRequest,
+      requestStream: false,
+      responseType: GetDistributionBatchResponse as typeof GetDistributionBatchResponse,
+      responseStream: false,
+      options: {},
+    },
+    listDistributionItems: {
+      name: "ListDistributionItems",
+      requestType: ListDistributionItemsRequest as typeof ListDistributionItemsRequest,
+      requestStream: false,
+      responseType: ListDistributionItemsResponse as typeof ListDistributionItemsResponse,
+      responseStream: false,
+      options: {},
+    },
+    /** PrecheckDistribution classifies a period like create does, read only. */
+    precheckDistribution: {
+      name: "PrecheckDistribution",
+      requestType: PrecheckDistributionRequest as typeof PrecheckDistributionRequest,
+      requestStream: false,
+      responseType: PrecheckDistributionResponse as typeof PrecheckDistributionResponse,
+      responseStream: false,
+      options: {},
+    },
+    /** ExportDistributionReport returns the batch report as xlsx bytes, read only (D-102). */
+    exportDistributionReport: {
+      name: "ExportDistributionReport",
+      requestType: ExportDistributionReportRequest as typeof ExportDistributionReportRequest,
+      requestStream: false,
+      responseType: ExportDistributionReportResponse as typeof ExportDistributionReportResponse,
+      responseStream: false,
+      options: {},
+    },
+    /** Distribution write (D-123, T222): queue only, the mailer CronJob sends. */
+    createDistribution: {
+      name: "CreateDistribution",
+      requestType: CreateDistributionRequest as typeof CreateDistributionRequest,
+      requestStream: false,
+      responseType: CreateDistributionResponse as typeof CreateDistributionResponse,
+      responseStream: false,
+      options: {},
+    },
+    cancelDistribution: {
+      name: "CancelDistribution",
+      requestType: CancelDistributionRequest as typeof CancelDistributionRequest,
+      requestStream: false,
+      responseType: CancelDistributionResponse as typeof CancelDistributionResponse,
+      responseStream: false,
+      options: {},
+    },
+    retryFailedDistribution: {
+      name: "RetryFailedDistribution",
+      requestType: RetryFailedDistributionRequest as typeof RetryFailedDistributionRequest,
+      requestStream: false,
+      responseType: RetryFailedDistributionResponse as typeof RetryFailedDistributionResponse,
+      responseStream: false,
+      options: {},
+    },
+    resendDistributionItem: {
+      name: "ResendDistributionItem",
+      requestType: ResendDistributionItemRequest as typeof ResendDistributionItemRequest,
+      requestStream: false,
+      responseType: ResendDistributionItemResponse as typeof ResendDistributionItemResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ---------------------------------------------------------------------------
+     * Rule set read + attendance snapshot/compare read (D-103, T147): write paths wait for G1
+     * ---------------------------------------------------------------------------
+     */
+    listRuleSets: {
+      name: "ListRuleSets",
+      requestType: ListRuleSetsRequest as typeof ListRuleSetsRequest,
+      requestStream: false,
+      responseType: ListRuleSetsResponse as typeof ListRuleSetsResponse,
+      responseStream: false,
+      options: {},
+    },
+    getRuleSet: {
+      name: "GetRuleSet",
+      requestType: GetRuleSetRequest as typeof GetRuleSetRequest,
+      requestStream: false,
+      responseType: GetRuleSetResponse as typeof GetRuleSetResponse,
+      responseStream: false,
+      options: {},
+    },
+    listAttSnapshots: {
+      name: "ListAttSnapshots",
+      requestType: ListAttSnapshotsRequest as typeof ListAttSnapshotsRequest,
+      requestStream: false,
+      responseType: ListAttSnapshotsResponse as typeof ListAttSnapshotsResponse,
+      responseStream: false,
+      options: {},
+    },
+    getAttSnapshot: {
+      name: "GetAttSnapshot",
+      requestType: GetAttSnapshotRequest as typeof GetAttSnapshotRequest,
+      requestStream: false,
+      responseType: GetAttSnapshotResponse as typeof GetAttSnapshotResponse,
+      responseStream: false,
+      options: {},
+    },
+    listAttSnapshotRows: {
+      name: "ListAttSnapshotRows",
+      requestType: ListAttSnapshotRowsRequest as typeof ListAttSnapshotRowsRequest,
+      requestStream: false,
+      responseType: ListAttSnapshotRowsResponse as typeof ListAttSnapshotRowsResponse,
+      responseStream: false,
+      options: {},
+    },
+    /** CompareAttendance: staging vs active master vs latest SYNC snapshot (05 section 9), read only. */
+    compareAttendance: {
+      name: "CompareAttendance",
+      requestType: CompareAttendanceRequest as typeof CompareAttendanceRequest,
+      requestStream: false,
+      responseType: CompareAttendanceResponse as typeof CompareAttendanceResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ---------------------------------------------------------------------------
+     * Audit log, PPh subsidy rule/override and addition read (D-104, T154): write paths wait for G1
+     * ---------------------------------------------------------------------------
+     */
+    listAuditLogs: {
+      name: "ListAuditLogs",
+      requestType: ListAuditLogsRequest as typeof ListAuditLogsRequest,
+      requestStream: false,
+      responseType: ListAuditLogsResponse as typeof ListAuditLogsResponse,
+      responseStream: false,
+      options: {},
+    },
+    listSubsidyRules: {
+      name: "ListSubsidyRules",
+      requestType: ListSubsidyRulesRequest as typeof ListSubsidyRulesRequest,
+      requestStream: false,
+      responseType: ListSubsidyRulesResponse as typeof ListSubsidyRulesResponse,
+      responseStream: false,
+      options: {},
+    },
+    listSubsidyOverrides: {
+      name: "ListSubsidyOverrides",
+      requestType: ListSubsidyOverridesRequest as typeof ListSubsidyOverridesRequest,
+      requestStream: false,
+      responseType: ListSubsidyOverridesResponse as typeof ListSubsidyOverridesResponse,
+      responseStream: false,
+      options: {},
+    },
+    listAdditions: {
+      name: "ListAdditions",
+      requestType: ListAdditionsRequest as typeof ListAdditionsRequest,
+      requestStream: false,
+      responseType: ListAdditionsResponse as typeof ListAdditionsResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ---------------------------------------------------------------------------
+     * Employee sync history read (D-112 (1), T188): runs of `sync hris-emp`, permission payroll.employee.sync.view
+     * ---------------------------------------------------------------------------
+     */
+    listEmployeeSyncRuns: {
+      name: "ListEmployeeSyncRuns",
+      requestType: ListEmployeeSyncRunsRequest as typeof ListEmployeeSyncRunsRequest,
+      requestStream: false,
+      responseType: ListEmployeeSyncRunsResponse as typeof ListEmployeeSyncRunsResponse,
+      responseStream: false,
+      options: {},
+    },
+    getEmployeeSyncRun: {
+      name: "GetEmployeeSyncRun",
+      requestType: GetEmployeeSyncRunRequest as typeof GetEmployeeSyncRunRequest,
+      requestStream: false,
+      responseType: GetEmployeeSyncRunResponse as typeof GetEmployeeSyncRunResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ---------------------------------------------------------------------------
+     * Company holiday calendar + system work days (D-116, T207): read payroll.master.company.view, write
+     * payroll.master.company.update
+     * ---------------------------------------------------------------------------
+     */
+    listHolidays: {
+      name: "ListHolidays",
+      requestType: ListHolidaysRequest as typeof ListHolidaysRequest,
+      requestStream: false,
+      responseType: ListHolidaysResponse as typeof ListHolidaysResponse,
+      responseStream: false,
+      options: {},
+    },
+    createHoliday: {
+      name: "CreateHoliday",
+      requestType: CreateHolidayRequest as typeof CreateHolidayRequest,
+      requestStream: false,
+      responseType: CreateHolidayResponse as typeof CreateHolidayResponse,
+      responseStream: false,
+      options: {},
+    },
+    updateHoliday: {
+      name: "UpdateHoliday",
+      requestType: UpdateHolidayRequest as typeof UpdateHolidayRequest,
+      requestStream: false,
+      responseType: UpdateHolidayResponse as typeof UpdateHolidayResponse,
+      responseStream: false,
+      options: {},
+    },
+    deleteHoliday: {
+      name: "DeleteHoliday",
+      requestType: DeleteHolidayRequest as typeof DeleteHolidayRequest,
+      requestStream: false,
+      responseType: DeleteHolidayResponse as typeof DeleteHolidayResponse,
+      responseStream: false,
+      options: {},
+    },
+    getWorkdays: {
+      name: "GetWorkdays",
+      requestType: GetWorkdaysRequest as typeof GetWorkdaysRequest,
+      requestStream: false,
+      responseType: GetWorkdaysResponse as typeof GetWorkdaysResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * ---------------------------------------------------------------------------
+     * Bank report text per division (D-121, T216): read payroll.master.company.view, write
+     * payroll.master.company.update
+     * ---------------------------------------------------------------------------
+     */
+    listReportDivisions: {
+      name: "ListReportDivisions",
+      requestType: ListReportDivisionsRequest as typeof ListReportDivisionsRequest,
+      requestStream: false,
+      responseType: ListReportDivisionsResponse as typeof ListReportDivisionsResponse,
+      responseStream: false,
+      options: {},
+    },
+    upsertReportDivision: {
+      name: "UpsertReportDivision",
+      requestType: UpsertReportDivisionRequest as typeof UpsertReportDivisionRequest,
+      requestStream: false,
+      responseType: UpsertReportDivisionResponse as typeof UpsertReportDivisionResponse,
       responseStream: false,
       options: {},
     },
