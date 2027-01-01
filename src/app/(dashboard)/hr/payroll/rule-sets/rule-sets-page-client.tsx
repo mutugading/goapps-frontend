@@ -21,8 +21,7 @@ import type { Company } from "@/types/generated/payroll/v1/master"
 
 const ALL = "all"
 const PERM_HINT = "payroll.report.data.view"
-const TABS = ["constants", "components"] as const
-type RuleSetTab = (typeof TABS)[number]
+type RuleSetTab = "constants" | "components"
 
 /** One flat object so every filter, the open rule set and the tab live in the URL. Empty string = none. */
 interface RuleSetFilterValues {
