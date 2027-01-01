@@ -12,6 +12,7 @@ import {
   ListFxRatesResponse,
   ListGLExportsResponse,
   ListGLGroupMapsResponse,
+  ListGLSetupChangesResponse,
   ListGLSetupsResponse,
   PreviewGLJournalResponse,
 } from "@/types/generated/payroll/v1/gl"
@@ -35,6 +36,13 @@ export interface ListGLSetupsParams {
   yymm?: number
   limit?: number
   cursor?: string
+}
+
+export interface ListGLSetupChangesParams {
+  companyId: number
+  division: string
+  /** PENDING (default), APPLIED, REJECTED. */
+  status?: string
 }
 
 export interface ListGLGroupMapsParams {
@@ -71,6 +79,7 @@ export const payrollGLKeys = {
   all: ["payroll", "gl"] as const,
   preview: (p: GLPreviewParams) => [...payrollGLKeys.all, "preview", p.companyId, p.yymm, p.division] as const,
   setups: (p: ListGLSetupsParams) => [...payrollGLKeys.all, "setups", JSON.stringify(p)] as const,
+  setupChanges: (p: ListGLSetupChangesParams) => [...payrollGLKeys.all, "setup-changes", JSON.stringify(p)] as const,
   groupMaps: (p: ListGLGroupMapsParams) => [...payrollGLKeys.all, "group-maps", JSON.stringify(p)] as const,
   fxRates: (p: ListFxRatesParams = {}) => [...payrollGLKeys.all, "fx-rates", JSON.stringify(p)] as const,
   exports: (p: ListGLExportsParams = {}) => [...payrollGLKeys.all, "exports", JSON.stringify(p)] as const,
@@ -83,6 +92,10 @@ export function glPreviewPath(p: GLPreviewParams): string {
 
 export function glSetupsPath(p: ListGLSetupsParams): string {
   return `/api/v1/payroll/gl/setups${buildQueryString({ ...p })}`
+}
+
+export function glSetupChangesPath(p: ListGLSetupChangesParams): string {
+  return `/api/v1/payroll/gl/setup-changes${buildQueryString({ ...p })}`
 }
 
 export function glGroupMapsPath(p: ListGLGroupMapsParams): string {
@@ -142,6 +155,17 @@ export function usePayrollGLSetups(params: ListGLSetupsParams) {
       return { data: r.data, nextCursor: r.nextCursor }
     },
     enabled: params.companyId > 0,
+    staleTime: STALE,
+    retry: shouldRetryMasterQuery,
+  })
+}
+
+/** GL setup changes of one company/division (T256); disabled without both. */
+export function usePayrollGLSetupChanges(params: ListGLSetupChangesParams) {
+  return useQuery({
+    queryKey: payrollGLKeys.setupChanges(params),
+    queryFn: async () => ListGLSetupChangesResponse.fromJSON(await apiClient.get<unknown>(glSetupChangesPath(params))).data,
+    enabled: params.companyId > 0 && params.division.trim() !== "",
     staleTime: STALE,
     retry: shouldRetryMasterQuery,
   })

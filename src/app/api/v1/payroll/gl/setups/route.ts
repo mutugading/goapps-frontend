@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server"
 import { badRequest, payrollProxy } from "../../_lib/proxy"
 import {
-  bBool, bInt, bStr, firstError, GL_DRCR, GL_JOURNAL_TYPES, GL_LINE_KINDS, GL_MAX_COMPANY_ID, GL_MAX_WRITE_YYMM, GL_MAX_YYMM,
-  GL_MIN_YYMM, intInRange, maxLen, oneOf, pageParams, readBody,
+  bBool, bInt, bStr, firstError, GL_CHANGE_LINE_KINDS, GL_DRCR, GL_JOURNAL_TYPES, GL_MAX_COMPANY_ID, GL_MAX_WRITE_YYMM, GL_MAX_YYMM,
+  GL_MIN_YYMM, GL_REASON_MAX, intInRange, maxLen, oneOf, pageParams, readBody,
 } from "../../_lib/gl-query"
 
 const JOURNAL_TYPES = ["", "GAJI", "THR", "BONUS"] as const
@@ -37,8 +37,9 @@ export async function GET(request: NextRequest) {
   )
 }
 
-// POST /api/v1/payroll/gl/setups (T135, D-98 (1)). body mirrors CreateGLSetupRequest (camelCase). The key fields are
-// immutable afterwards. Authorization, overlap (CONFLICT) and FINAL-export guards are the backend's; the body is not logged.
+// POST /api/v1/payroll/gl/setups (T135, D-98 (1); T256). body mirrors CreateGLSetupRequest (camelCase). Since D-133 (3) this
+// only proposes a PENDING change that another user approves (4-eyes): reason is required, validTo must be 0 and lineKind
+// COMPONENT or PAYABLE. Authorization, overlap (CONFLICT), period and FINAL-export guards are the backend's; the body is not logged.
 export async function POST(request: NextRequest) {
   const b = await readBody(request)
   const companyId = bInt(b, "companyId", 1, GL_MAX_COMPANY_ID)
@@ -47,21 +48,18 @@ export async function POST(request: NextRequest) {
   const glGroup = bStr(b, "glGroup", 1, 50)
   const costGroup = bStr(b, "costGroup", 0, 15)
   const componentSysid = bInt(b, "componentSysid", 0, Number.MAX_SAFE_INTEGER)
-  const lineKind = bStr(b, "lineKind", 1, 20, GL_LINE_KINDS)
+  const lineKind = bStr(b, "lineKind", 1, 20, GL_CHANGE_LINE_KINDS)
   const accountMain = bStr(b, "accountMain", 1, 20)
   const accountSub = bStr(b, "accountSub", 0, 20)
   const subFromEmployee = bBool(b, "subFromEmployee")
   const drcr = bStr(b, "drcr", 1, 1, GL_DRCR)
   const description = bStr(b, "description", 0, 200)
   const validFrom = bInt(b, "validFrom", GL_MIN_YYMM, GL_MAX_WRITE_YYMM)
-  const validTo = bInt(b, "validTo", 0, GL_MAX_WRITE_YYMM)
-  const range =
-    validTo.error === null && validFrom.error === null && validTo.value !== 0 && validTo.value < validFrom.value
-      ? "validTo must be 0 (open-ended) or >= validFrom"
-      : null
+  const validTo = bInt(b, "validTo", 0, 0)
+  const reason = bStr(b, "reason", 1, GL_REASON_MAX)
   const err = firstError(
     companyId.error, division.error, journalType.error, glGroup.error, costGroup.error, componentSysid.error, lineKind.error,
-    accountMain.error, accountSub.error, subFromEmployee.error, drcr.error, description.error, validFrom.error, validTo.error, range
+    accountMain.error, accountSub.error, subFromEmployee.error, drcr.error, description.error, validFrom.error, validTo.error, reason.error
   )
   if (err) return badRequest(err)
   return payrollProxy(request, "Failed to create GL setup", (c, m) =>
@@ -81,6 +79,7 @@ export async function POST(request: NextRequest) {
         description: description.value,
         validFrom: validFrom.value,
         validTo: validTo.value,
+        reason: reason.value,
       },
       m
     )

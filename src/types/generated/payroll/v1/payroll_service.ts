@@ -82,6 +82,8 @@ import {
   ListEmployeeSyncRunsResponse,
 } from "./empsync";
 import {
+  ApproveGLSetupChangeRequest,
+  ApproveGLSetupChangeResponse,
   CloseGLSetupRequest,
   CloseGLSetupResponse,
   CreateGLSetupRequest,
@@ -96,12 +98,16 @@ import {
   ListGLExportsResponse,
   ListGLGroupMapsRequest,
   ListGLGroupMapsResponse,
+  ListGLSetupChangesRequest,
+  ListGLSetupChangesResponse,
   ListGLSetupsRequest,
   ListGLSetupsResponse,
   PreviewGLJournalRequest,
   PreviewGLJournalResponse,
   PutGLGroupMapRequest,
   PutGLGroupMapResponse,
+  RejectGLSetupChangeRequest,
+  RejectGLSetupChangeResponse,
   UpdateGLExportLayoutRequest,
   UpdateGLExportLayoutResponse,
   UpdateGLSetupRequest,
@@ -582,7 +588,7 @@ export const PayrollServiceDefinition = {
     },
     /**
      * ---------------------------------------------------------------------------
-     * GL write (D-98, T131): direct writes, audited; handlers arrive in T132/T133
+     * GL write (D-98, T131): audited; setups go through a 4-eyes change (T256)
      * ---------------------------------------------------------------------------
      */
     createGLSetup: {
@@ -607,6 +613,34 @@ export const PayrollServiceDefinition = {
       requestType: CloseGLSetupRequest,
       requestStream: false,
       responseType: CloseGLSetupResponse,
+      responseStream: false,
+      options: {},
+    },
+    /**
+     * GL setup changes (D-133 (3), T256): Create/Update/CloseGLSetup only
+     * propose; another user approves or rejects (4-eyes).
+     */
+    listGLSetupChanges: {
+      name: "ListGLSetupChanges",
+      requestType: ListGLSetupChangesRequest,
+      requestStream: false,
+      responseType: ListGLSetupChangesResponse,
+      responseStream: false,
+      options: {},
+    },
+    approveGLSetupChange: {
+      name: "ApproveGLSetupChange",
+      requestType: ApproveGLSetupChangeRequest,
+      requestStream: false,
+      responseType: ApproveGLSetupChangeResponse,
+      responseStream: false,
+      options: {},
+    },
+    rejectGLSetupChange: {
+      name: "RejectGLSetupChange",
+      requestType: RejectGLSetupChangeRequest,
+      requestStream: false,
+      responseType: RejectGLSetupChangeResponse,
       responseStream: false,
       options: {},
     },

@@ -2,7 +2,8 @@
 
 // Payroll GL (T129, D-97 (6)): Setup / Group map / FX rates / Export history. Tab and filters live in the URL; cursor
 // pagination ("Load more" appends the next page). Numbers are shown as the backend sends them. Add/Edit/Close of setup
-// rows and Add/Edit/Delete of group map rows (T136, D-98 (7)) appear only with payroll.gl.setup.update; the tables
+// rows and Add/Edit/Delete of group map rows (T136, D-98 (7)) appear only with payroll.gl.setup.update (setup rows only
+// submit a change that another user approves in the pending-changes panel, T256 / D-133 (3)); the tables
 // reload through the hooks' query invalidation. The Export layout tab (T210, D-116 (5)) edits order and header text of
 // the 13 upload columns, also only with payroll.gl.setup.update.
 
@@ -20,6 +21,7 @@ import {
   GLLayoutEditor,
   GLGroupMapFormDialog,
   GLGroupMapsTable,
+  GLSetupChangesPanel,
   GLSetupFormDialog,
   GLSetupsTable,
   PERM_GL_SETUP_UPDATE,
@@ -203,12 +205,15 @@ function SetupTab({ filters, onFiltersChange, companies }: TabProps) {
         ) : undefined
       }
       table={(loading) => (
-        <GLSetupsTable
-          data={v.rows}
-          isLoading={loading}
-          onEdit={canWrite ? (row) => setDialog({ kind: "edit", row }) : undefined}
-          onClose={canWrite ? (row) => setDialog({ kind: "close", row }) : undefined}
-        />
+        <>
+          <GLSetupChangesPanel key={`${companyId}-${filters.division}`} companyId={companyId} division={filters.division} canDecide={canWrite} />
+          <GLSetupsTable
+            data={v.rows}
+            isLoading={loading}
+            onEdit={canWrite ? (row) => setDialog({ kind: "edit", row }) : undefined}
+            onClose={canWrite ? (row) => setDialog({ kind: "close", row }) : undefined}
+          />
+        </>
       )}
     />
   )

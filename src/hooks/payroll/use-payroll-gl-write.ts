@@ -1,7 +1,8 @@
 "use client"
 
 // Payroll GL write hooks (T135, D-98, D-100): create/update/close a GL setup, upsert/delete a group map, upsert an FX
-// rate. Every success invalidates the GL list queries (`payrollGLKeys.all`: setups, group maps, FX rates, exports and
+// rate. Since T256 (D-133 (3)) create/update/close of a GL setup only propose a PENDING change; another user approves or
+// rejects it (useApproveGLSetupChange / useRejectGLSetupChange, 4-eyes enforced by the backend). Every success invalidates the GL list queries (`payrollGLKeys.all`: setups, group maps, FX rates, exports and
 // preview, since a mapping/kurs change alters the next journal). Rates stay decimal strings. Nothing is logged.
 
 import { useMutation, useQueryClient } from "@tanstack/react-query"
@@ -9,8 +10,10 @@ import { toast } from "sonner"
 
 import { apiClient, buildQueryString } from "@/lib/api"
 import {
+  ApproveGLSetupChangeResponse,
   CloseGLSetupResponse,
   CreateGLSetupResponse,
+  RejectGLSetupChangeResponse,
   DeleteGLGroupMapResponse,
   PutGLGroupMapResponse,
   UpdateGLExportLayoutResponse,
@@ -35,10 +38,10 @@ export interface CreateGLSetupVars {
   /** D or C. */
   drcr: string
   description?: string
-  /** YYYYMM. */
+  /** YYYYMM: the change takes effect from this period once approved (open-ended; close it afterwards). */
   validFrom: number
-  /** YYYYMM, 0/undefined = open-ended. */
-  validTo?: number
+  /** Required: shown to the approver and audited. */
+  reason: string
 }
 
 export interface UpdateGLSetupVars {
@@ -48,12 +51,22 @@ export interface UpdateGLSetupVars {
   subFromEmployee?: boolean
   drcr: string
   description?: string
+  /** YYYYMM from which the new account applies; 0/undefined = the row's valid_from (change in place). */
+  effectiveYymm?: number
+  reason: string
 }
 
 export interface CloseGLSetupVars {
   id: number
   /** YYYYMM, >= validFrom. */
   validTo: number
+  reason: string
+}
+
+export interface DecideGLSetupChangeVars {
+  id: number
+  /** Optional for approve, required for reject. */
+  note?: string
 }
 
 export interface PutGLGroupMapVars {
@@ -105,6 +118,15 @@ export function glSetupClosePath(id: number): string {
   return `${glSetupsWritePath}/${id}/close`
 }
 
+export const glSetupChangesWritePath = "/api/v1/payroll/gl/setup-changes"
+
+export function glSetupChangeDecidePath(id: number, decision: "approve" | "reject"): string {
+  return `${glSetupChangesWritePath}/${id}/${decision}`
+}
+
+/** Toast after a setup proposal (T256): nothing changes until another user approves. */
+export const GL_SETUP_PROPOSED_MESSAGE = "GL setup change submitted, waiting for approval by another user"
+
 /** DELETE carries the key in the query (snake_case, empty values skipped: an empty dept_code = the all-departments row). */
 export function glGroupMapDeletePath(v: DeleteGLGroupMapVars): string {
   return `${glGroupMapsWritePath}${buildQueryString({ companyId: v.companyId, division: v.division, level: v.level, deptCode: v.deptCode })}`
@@ -127,7 +149,7 @@ function useGLMutation<V, R>(run: (vars: V) => Promise<R>, okMessage: string, fa
 export const useCreateGLSetup = () =>
   useGLMutation(
     async (vars: CreateGLSetupVars) => CreateGLSetupResponse.fromJSON(await apiClient.post<unknown>(glSetupsWritePath, vars)),
-    "GL setup created",
+    GL_SETUP_PROPOSED_MESSAGE,
     "Failed to create GL setup"
   )
 
@@ -135,16 +157,32 @@ export const useUpdateGLSetup = () =>
   useGLMutation(
     async ({ id, ...body }: UpdateGLSetupVars) =>
       UpdateGLSetupResponse.fromJSON(await apiClient.put<unknown>(glSetupPath(id), body)),
-    "GL setup updated",
+    GL_SETUP_PROPOSED_MESSAGE,
     "Failed to update GL setup"
   )
 
 export const useCloseGLSetup = () =>
   useGLMutation(
-    async ({ id, validTo }: CloseGLSetupVars) =>
-      CloseGLSetupResponse.fromJSON(await apiClient.post<unknown>(glSetupClosePath(id), { validTo })),
-    "GL setup closed",
+    async ({ id, validTo, reason }: CloseGLSetupVars) =>
+      CloseGLSetupResponse.fromJSON(await apiClient.post<unknown>(glSetupClosePath(id), { validTo, reason })),
+    GL_SETUP_PROPOSED_MESSAGE,
     "Failed to close GL setup"
+  )
+
+export const useApproveGLSetupChange = () =>
+  useGLMutation(
+    async ({ id, note }: DecideGLSetupChangeVars) =>
+      ApproveGLSetupChangeResponse.fromJSON(await apiClient.post<unknown>(glSetupChangeDecidePath(id, "approve"), { note: note ?? "" })),
+    "GL setup change approved and applied",
+    "Failed to approve GL setup change"
+  )
+
+export const useRejectGLSetupChange = () =>
+  useGLMutation(
+    async ({ id, note }: DecideGLSetupChangeVars) =>
+      RejectGLSetupChangeResponse.fromJSON(await apiClient.post<unknown>(glSetupChangeDecidePath(id, "reject"), { note: note ?? "" })),
+    "GL setup change rejected",
+    "Failed to reject GL setup change"
   )
 
 export const usePutGLGroupMap = () =>

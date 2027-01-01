@@ -50,6 +50,7 @@ export {
 export { GLSetupsTable, formatGLValidity } from "./gl-setups-table"
 export { GLGroupMapsTable } from "./gl-group-maps-table"
 export { GLSetupFormDialog, type GLSetupDialogMode } from "./gl-setup-form-dialog"
+export { GLSetupChangesPanel } from "./gl-setup-changes-panel"
 export { GLGroupMapFormDialog, type GLGroupMapDialogMode } from "./gl-group-map-form-dialog"
 export { GLFxRateFormDialog, type GLFxRateDialogMode } from "./gl-fx-rate-form-dialog"
 export { GLFxRatesTable } from "./gl-fx-rates-table"

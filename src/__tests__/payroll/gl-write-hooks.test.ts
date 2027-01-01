@@ -29,7 +29,9 @@ import {
   glGroupMapDeletePath,
   glSetupClosePath,
   glSetupPath,
+  useApproveGLSetupChange,
   useCloseGLSetup,
+  useRejectGLSetupChange,
   useCreateGLSetup,
   useDeleteGLGroupMap,
   usePutGLGroupMap,
@@ -86,6 +88,7 @@ describe("GL write mutations", () => {
     const { result } = renderHook(() => useCreateGLSetup(), { wrapper })
     const vars = {
       companyId: 1, division: "SOLO", journalType: "GAJI", glGroup: "G1", lineKind: "PAYABLE", accountMain: "2110", drcr: "C", validFrom: 202601,
+      reason: "r",
     }
     let out: Awaited<ReturnType<typeof result.current.mutateAsync>> | undefined
     await act(async () => {
@@ -102,9 +105,9 @@ describe("GL write mutations", () => {
     const { wrapper, invalidate } = setupClient()
     const { result } = renderHook(() => useUpdateGLSetup(), { wrapper })
     await act(async () => {
-      await result.current.mutateAsync({ id: 5, accountMain: "2110", drcr: "D" })
+      await result.current.mutateAsync({ id: 5, accountMain: "2110", drcr: "D", effectiveYymm: 202701, reason: "r" })
     })
-    expect(put).toHaveBeenCalledWith("/api/v1/payroll/gl/setups/5", { accountMain: "2110", drcr: "D" })
+    expect(put).toHaveBeenCalledWith("/api/v1/payroll/gl/setups/5", { accountMain: "2110", drcr: "D", effectiveYymm: 202701, reason: "r" })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: payrollGLKeys.all })
   })
 
@@ -113,9 +116,25 @@ describe("GL write mutations", () => {
     const { wrapper } = setupClient()
     const { result } = renderHook(() => useCloseGLSetup(), { wrapper })
     await act(async () => {
-      await result.current.mutateAsync({ id: 5, validTo: 202612 })
+      await result.current.mutateAsync({ id: 5, validTo: 202612, reason: "r" })
     })
-    expect(post).toHaveBeenCalledWith("/api/v1/payroll/gl/setups/5/close", { validTo: 202612 })
+    expect(post).toHaveBeenCalledWith("/api/v1/payroll/gl/setups/5/close", { validTo: 202612, reason: "r" })
+  })
+
+  it("approve / reject: post the note to /setup-changes/{id}/approve|reject", async () => {
+    post.mockResolvedValue({ base: OK, data: { id: "3", status: "APPLIED" } })
+    const { wrapper, invalidate } = setupClient()
+    const a = renderHook(() => useApproveGLSetupChange(), { wrapper })
+    await act(async () => {
+      await a.result.current.mutateAsync({ id: 3 })
+    })
+    expect(post).toHaveBeenCalledWith("/api/v1/payroll/gl/setup-changes/3/approve", { note: "" })
+    const r = renderHook(() => useRejectGLSetupChange(), { wrapper })
+    await act(async () => {
+      await r.result.current.mutateAsync({ id: 4, note: "salah" })
+    })
+    expect(post).toHaveBeenCalledWith("/api/v1/payroll/gl/setup-changes/4/reject", { note: "salah" })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: payrollGLKeys.all })
   })
 
   it("put group map: PUTs the key and glGroup", async () => {

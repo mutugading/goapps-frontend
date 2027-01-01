@@ -232,7 +232,7 @@ export interface ListGLExportsResponse {
 }
 
 /**
- * CreateGLSetupRequest inserts a pyr_gl_setup row. The key (company, division,
+ * CreateGLSetupRequest proposes a new pyr_gl_setup row (T256). The key (company, division,
  * journal_type, gl_group, cost_group, component_sysid, line_kind, valid_from)
  * is immutable afterwards (D-98 butir 3); changing it = Close + Create.
  */
@@ -245,6 +245,12 @@ export interface CreateGLSetupRequest {
   costGroup: string;
   /** 0 = none. */
   componentSysid: number;
+  /**
+   * The validator still accepts the five pyr_gl_setup kinds (unchanged, so the
+   * contract stays additive), but since T256 the handler refuses anything but
+   * COMPONENT or PAYABLE (INVALID_ARGUMENT): pyr_gl_setup_change holds only
+   * those two, and BuildGL reads no other kind.
+   */
   lineKind: string;
   accountMain: string;
   /** Empty = none. */
@@ -256,11 +262,24 @@ export interface CreateGLSetupRequest {
   validFrom: number;
   /** YYYYMM, 0 = open-ended; must be >= valid_from. */
   validTo: number;
+  /**
+   * Why the account is needed (T256, required): shown to the approver and
+   * audited. Since D-133 (3) the setup is not written directly: the request
+   * becomes a PENDING GLSetupChange (UPSERT effective valid_from) that another
+   * user must approve (4-eyes). valid_to must be 0 (close afterwards with
+   * CloseGLSetup); line_kind COMPONENT or PAYABLE only.
+   */
+  reason: string;
 }
 
+/**
+ * CreateGLSetupResponse carries the PENDING change (T256); data stays empty
+ * until the change is approved.
+ */
 export interface CreateGLSetupResponse {
   base: BaseResponse | undefined;
   data: GLSetup | undefined;
+  change: GLSetupChange | undefined;
 }
 
 /**
@@ -275,11 +294,25 @@ export interface UpdateGLSetupRequest {
   subFromEmployee: boolean;
   drcr: string;
   description: string;
+  /**
+   * Period from which the new account applies (T256). 0 = the row's
+   * valid_from (change in place). A later period opens a new version and
+   * closes the row the month before (only for an open-ended row). It must lie
+   * after the last APPROVED/CLOSED period and after any FINAL journal.
+   */
+  effectiveYymm: number;
+  /** Required (T256). */
+  reason: string;
 }
 
+/**
+ * UpdateGLSetupResponse: data is the row as it is now (unchanged), change the
+ * PENDING change (T256).
+ */
 export interface UpdateGLSetupResponse {
   base: BaseResponse | undefined;
   data: GLSetup | undefined;
+  change: GLSetupChange | undefined;
 }
 
 /**
@@ -290,11 +323,103 @@ export interface CloseGLSetupRequest {
   id: number;
   /** YYYYMM. */
   validTo: number;
+  /** Required (T256). */
+  reason: string;
 }
 
+/**
+ * CloseGLSetupResponse: data is the row as it is now, change the PENDING
+ * DISABLE change effective valid_to + 1 month (T256). Closing to the current
+ * valid_to again is a no-op without change. Extending valid_to is refused.
+ */
 export interface CloseGLSetupResponse {
   base: BaseResponse | undefined;
   data: GLSetup | undefined;
+  change: GLSetupChange | undefined;
+}
+
+/**
+ * GLSetupChange is one pyr_gl_setup_change row (D-133 (3), T243/T256): a
+ * proposed UPSERT or DISABLE of a setup line that takes effect only after
+ * another user approves it (4-eyes). Approval applies it as a new version
+ * from effective_yymm (the active row is closed the month before).
+ */
+export interface GLSetupChange {
+  id: number;
+  companyId: number;
+  division: string;
+  /** UPSERT, DISABLE. */
+  action: string;
+  journalType: string;
+  glGroup: string;
+  /** Empty = all. */
+  costGroup: string;
+  /** Empty for PAYABLE. */
+  componentCode: string;
+  /** COMPONENT, PAYABLE. */
+  lineKind: string;
+  /** Empty for DISABLE. */
+  accountMain: string;
+  accountSub: string;
+  subFromEmployee: boolean;
+  drcr: string;
+  description: string;
+  /** YYYYMM. */
+  effectiveYymm: number;
+  reason: string;
+  /** PENDING, APPLIED, REJECTED. */
+  status: string;
+  requestedBy: string;
+  decidedBy: string;
+  decisionNote: string;
+}
+
+/**
+ * ListGLSetupChangesRequest lists the changes of one company/division (both
+ * in the caller's scope) by status, oldest first.
+ */
+export interface ListGLSetupChangesRequest {
+  companyId: number;
+  division: string;
+  /** Empty = PENDING. */
+  status: string;
+}
+
+export interface ListGLSetupChangesResponse {
+  base: BaseResponse | undefined;
+  data: GLSetupChange[];
+}
+
+/**
+ * ApproveGLSetupChangeRequest applies a PENDING change. The actor is the
+ * authenticated caller; approving one's own change is refused
+ * (PERMISSION_DENIED, 4-eyes).
+ */
+export interface ApproveGLSetupChangeRequest {
+  id: number;
+  /** Optional. */
+  note: string;
+}
+
+/** ApproveGLSetupChangeResponse returns the change after the decision. */
+export interface ApproveGLSetupChangeResponse {
+  base: BaseResponse | undefined;
+  data: GLSetupChange | undefined;
+}
+
+/**
+ * RejectGLSetupChangeRequest closes a PENDING change without applying it;
+ * the requester may withdraw their own change. note is required.
+ */
+export interface RejectGLSetupChangeRequest {
+  id: number;
+  note: string;
+}
+
+/** RejectGLSetupChangeResponse returns the change after the decision. */
+export interface RejectGLSetupChangeResponse {
+  base: BaseResponse | undefined;
+  data: GLSetupChange | undefined;
 }
 
 /**
@@ -3140,6 +3265,7 @@ function createBaseCreateGLSetupRequest(): CreateGLSetupRequest {
     description: "",
     validFrom: 0,
     validTo: 0,
+    reason: "",
   };
 }
 
@@ -3186,6 +3312,9 @@ export const CreateGLSetupRequest: MessageFns<CreateGLSetupRequest> = {
     }
     if (message.validTo !== 0) {
       writer.uint32(112).int32(message.validTo);
+    }
+    if (message.reason !== "") {
+      writer.uint32(122).string(message.reason);
     }
     return writer;
   },
@@ -3309,6 +3438,14 @@ export const CreateGLSetupRequest: MessageFns<CreateGLSetupRequest> = {
           message.validTo = reader.int32();
           continue;
         }
+        case 15: {
+          if (tag !== 122) {
+            break;
+          }
+
+          message.reason = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -3378,6 +3515,7 @@ export const CreateGLSetupRequest: MessageFns<CreateGLSetupRequest> = {
         : isSet(object.valid_to)
         ? globalThis.Number(object.valid_to)
         : 0,
+      reason: isSet(object.reason) ? globalThis.String(object.reason) : "",
     };
   },
 
@@ -3425,6 +3563,9 @@ export const CreateGLSetupRequest: MessageFns<CreateGLSetupRequest> = {
     if (message.validTo !== 0) {
       obj.validTo = Math.round(message.validTo);
     }
+    if (message.reason !== "") {
+      obj.reason = message.reason;
+    }
     return obj;
   },
 
@@ -3447,12 +3588,13 @@ export const CreateGLSetupRequest: MessageFns<CreateGLSetupRequest> = {
     message.description = object.description ?? "";
     message.validFrom = object.validFrom ?? 0;
     message.validTo = object.validTo ?? 0;
+    message.reason = object.reason ?? "";
     return message;
   },
 };
 
 function createBaseCreateGLSetupResponse(): CreateGLSetupResponse {
-  return { base: undefined, data: undefined };
+  return { base: undefined, data: undefined, change: undefined };
 }
 
 export const CreateGLSetupResponse: MessageFns<CreateGLSetupResponse> = {
@@ -3462,6 +3604,9 @@ export const CreateGLSetupResponse: MessageFns<CreateGLSetupResponse> = {
     }
     if (message.data !== undefined) {
       GLSetup.encode(message.data, writer.uint32(18).fork()).join();
+    }
+    if (message.change !== undefined) {
+      GLSetupChange.encode(message.change, writer.uint32(26).fork()).join();
     }
     return writer;
   },
@@ -3489,6 +3634,14 @@ export const CreateGLSetupResponse: MessageFns<CreateGLSetupResponse> = {
           message.data = GLSetup.decode(reader, reader.uint32());
           continue;
         }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.change = GLSetupChange.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -3502,6 +3655,7 @@ export const CreateGLSetupResponse: MessageFns<CreateGLSetupResponse> = {
     return {
       base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
       data: isSet(object.data) ? GLSetup.fromJSON(object.data) : undefined,
+      change: isSet(object.change) ? GLSetupChange.fromJSON(object.change) : undefined,
     };
   },
 
@@ -3512,6 +3666,9 @@ export const CreateGLSetupResponse: MessageFns<CreateGLSetupResponse> = {
     }
     if (message.data !== undefined) {
       obj.data = GLSetup.toJSON(message.data);
+    }
+    if (message.change !== undefined) {
+      obj.change = GLSetupChange.toJSON(message.change);
     }
     return obj;
   },
@@ -3525,12 +3682,24 @@ export const CreateGLSetupResponse: MessageFns<CreateGLSetupResponse> = {
       ? BaseResponse.fromPartial(object.base)
       : undefined;
     message.data = (object.data !== undefined && object.data !== null) ? GLSetup.fromPartial(object.data) : undefined;
+    message.change = (object.change !== undefined && object.change !== null)
+      ? GLSetupChange.fromPartial(object.change)
+      : undefined;
     return message;
   },
 };
 
 function createBaseUpdateGLSetupRequest(): UpdateGLSetupRequest {
-  return { id: 0, accountMain: "", accountSub: "", subFromEmployee: false, drcr: "", description: "" };
+  return {
+    id: 0,
+    accountMain: "",
+    accountSub: "",
+    subFromEmployee: false,
+    drcr: "",
+    description: "",
+    effectiveYymm: 0,
+    reason: "",
+  };
 }
 
 export const UpdateGLSetupRequest: MessageFns<UpdateGLSetupRequest> = {
@@ -3552,6 +3721,12 @@ export const UpdateGLSetupRequest: MessageFns<UpdateGLSetupRequest> = {
     }
     if (message.description !== "") {
       writer.uint32(50).string(message.description);
+    }
+    if (message.effectiveYymm !== 0) {
+      writer.uint32(56).int32(message.effectiveYymm);
+    }
+    if (message.reason !== "") {
+      writer.uint32(66).string(message.reason);
     }
     return writer;
   },
@@ -3611,6 +3786,22 @@ export const UpdateGLSetupRequest: MessageFns<UpdateGLSetupRequest> = {
           message.description = reader.string();
           continue;
         }
+        case 7: {
+          if (tag !== 56) {
+            break;
+          }
+
+          message.effectiveYymm = reader.int32();
+          continue;
+        }
+        case 8: {
+          if (tag !== 66) {
+            break;
+          }
+
+          message.reason = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -3640,6 +3831,12 @@ export const UpdateGLSetupRequest: MessageFns<UpdateGLSetupRequest> = {
         : false,
       drcr: isSet(object.drcr) ? globalThis.String(object.drcr) : "",
       description: isSet(object.description) ? globalThis.String(object.description) : "",
+      effectiveYymm: isSet(object.effectiveYymm)
+        ? globalThis.Number(object.effectiveYymm)
+        : isSet(object.effective_yymm)
+        ? globalThis.Number(object.effective_yymm)
+        : 0,
+      reason: isSet(object.reason) ? globalThis.String(object.reason) : "",
     };
   },
 
@@ -3663,6 +3860,12 @@ export const UpdateGLSetupRequest: MessageFns<UpdateGLSetupRequest> = {
     if (message.description !== "") {
       obj.description = message.description;
     }
+    if (message.effectiveYymm !== 0) {
+      obj.effectiveYymm = Math.round(message.effectiveYymm);
+    }
+    if (message.reason !== "") {
+      obj.reason = message.reason;
+    }
     return obj;
   },
 
@@ -3677,12 +3880,14 @@ export const UpdateGLSetupRequest: MessageFns<UpdateGLSetupRequest> = {
     message.subFromEmployee = object.subFromEmployee ?? false;
     message.drcr = object.drcr ?? "";
     message.description = object.description ?? "";
+    message.effectiveYymm = object.effectiveYymm ?? 0;
+    message.reason = object.reason ?? "";
     return message;
   },
 };
 
 function createBaseUpdateGLSetupResponse(): UpdateGLSetupResponse {
-  return { base: undefined, data: undefined };
+  return { base: undefined, data: undefined, change: undefined };
 }
 
 export const UpdateGLSetupResponse: MessageFns<UpdateGLSetupResponse> = {
@@ -3692,6 +3897,9 @@ export const UpdateGLSetupResponse: MessageFns<UpdateGLSetupResponse> = {
     }
     if (message.data !== undefined) {
       GLSetup.encode(message.data, writer.uint32(18).fork()).join();
+    }
+    if (message.change !== undefined) {
+      GLSetupChange.encode(message.change, writer.uint32(26).fork()).join();
     }
     return writer;
   },
@@ -3719,6 +3927,14 @@ export const UpdateGLSetupResponse: MessageFns<UpdateGLSetupResponse> = {
           message.data = GLSetup.decode(reader, reader.uint32());
           continue;
         }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.change = GLSetupChange.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -3732,6 +3948,7 @@ export const UpdateGLSetupResponse: MessageFns<UpdateGLSetupResponse> = {
     return {
       base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
       data: isSet(object.data) ? GLSetup.fromJSON(object.data) : undefined,
+      change: isSet(object.change) ? GLSetupChange.fromJSON(object.change) : undefined,
     };
   },
 
@@ -3742,6 +3959,9 @@ export const UpdateGLSetupResponse: MessageFns<UpdateGLSetupResponse> = {
     }
     if (message.data !== undefined) {
       obj.data = GLSetup.toJSON(message.data);
+    }
+    if (message.change !== undefined) {
+      obj.change = GLSetupChange.toJSON(message.change);
     }
     return obj;
   },
@@ -3755,12 +3975,15 @@ export const UpdateGLSetupResponse: MessageFns<UpdateGLSetupResponse> = {
       ? BaseResponse.fromPartial(object.base)
       : undefined;
     message.data = (object.data !== undefined && object.data !== null) ? GLSetup.fromPartial(object.data) : undefined;
+    message.change = (object.change !== undefined && object.change !== null)
+      ? GLSetupChange.fromPartial(object.change)
+      : undefined;
     return message;
   },
 };
 
 function createBaseCloseGLSetupRequest(): CloseGLSetupRequest {
-  return { id: 0, validTo: 0 };
+  return { id: 0, validTo: 0, reason: "" };
 }
 
 export const CloseGLSetupRequest: MessageFns<CloseGLSetupRequest> = {
@@ -3770,6 +3993,9 @@ export const CloseGLSetupRequest: MessageFns<CloseGLSetupRequest> = {
     }
     if (message.validTo !== 0) {
       writer.uint32(16).int32(message.validTo);
+    }
+    if (message.reason !== "") {
+      writer.uint32(26).string(message.reason);
     }
     return writer;
   },
@@ -3797,6 +4023,14 @@ export const CloseGLSetupRequest: MessageFns<CloseGLSetupRequest> = {
           message.validTo = reader.int32();
           continue;
         }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.reason = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -3814,6 +4048,7 @@ export const CloseGLSetupRequest: MessageFns<CloseGLSetupRequest> = {
         : isSet(object.valid_to)
         ? globalThis.Number(object.valid_to)
         : 0,
+      reason: isSet(object.reason) ? globalThis.String(object.reason) : "",
     };
   },
 
@@ -3825,6 +4060,9 @@ export const CloseGLSetupRequest: MessageFns<CloseGLSetupRequest> = {
     if (message.validTo !== 0) {
       obj.validTo = Math.round(message.validTo);
     }
+    if (message.reason !== "") {
+      obj.reason = message.reason;
+    }
     return obj;
   },
 
@@ -3835,12 +4073,13 @@ export const CloseGLSetupRequest: MessageFns<CloseGLSetupRequest> = {
     const message = createBaseCloseGLSetupRequest();
     message.id = object.id ?? 0;
     message.validTo = object.validTo ?? 0;
+    message.reason = object.reason ?? "";
     return message;
   },
 };
 
 function createBaseCloseGLSetupResponse(): CloseGLSetupResponse {
-  return { base: undefined, data: undefined };
+  return { base: undefined, data: undefined, change: undefined };
 }
 
 export const CloseGLSetupResponse: MessageFns<CloseGLSetupResponse> = {
@@ -3850,6 +4089,9 @@ export const CloseGLSetupResponse: MessageFns<CloseGLSetupResponse> = {
     }
     if (message.data !== undefined) {
       GLSetup.encode(message.data, writer.uint32(18).fork()).join();
+    }
+    if (message.change !== undefined) {
+      GLSetupChange.encode(message.change, writer.uint32(26).fork()).join();
     }
     return writer;
   },
@@ -3877,6 +4119,14 @@ export const CloseGLSetupResponse: MessageFns<CloseGLSetupResponse> = {
           message.data = GLSetup.decode(reader, reader.uint32());
           continue;
         }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.change = GLSetupChange.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -3890,6 +4140,7 @@ export const CloseGLSetupResponse: MessageFns<CloseGLSetupResponse> = {
     return {
       base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
       data: isSet(object.data) ? GLSetup.fromJSON(object.data) : undefined,
+      change: isSet(object.change) ? GLSetupChange.fromJSON(object.change) : undefined,
     };
   },
 
@@ -3900,6 +4151,9 @@ export const CloseGLSetupResponse: MessageFns<CloseGLSetupResponse> = {
     }
     if (message.data !== undefined) {
       obj.data = GLSetup.toJSON(message.data);
+    }
+    if (message.change !== undefined) {
+      obj.change = GLSetupChange.toJSON(message.change);
     }
     return obj;
   },
@@ -3913,6 +4167,932 @@ export const CloseGLSetupResponse: MessageFns<CloseGLSetupResponse> = {
       ? BaseResponse.fromPartial(object.base)
       : undefined;
     message.data = (object.data !== undefined && object.data !== null) ? GLSetup.fromPartial(object.data) : undefined;
+    message.change = (object.change !== undefined && object.change !== null)
+      ? GLSetupChange.fromPartial(object.change)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseGLSetupChange(): GLSetupChange {
+  return {
+    id: 0,
+    companyId: 0,
+    division: "",
+    action: "",
+    journalType: "",
+    glGroup: "",
+    costGroup: "",
+    componentCode: "",
+    lineKind: "",
+    accountMain: "",
+    accountSub: "",
+    subFromEmployee: false,
+    drcr: "",
+    description: "",
+    effectiveYymm: 0,
+    reason: "",
+    status: "",
+    requestedBy: "",
+    decidedBy: "",
+    decisionNote: "",
+  };
+}
+
+export const GLSetupChange: MessageFns<GLSetupChange> = {
+  encode(message: GLSetupChange, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.id !== 0) {
+      writer.uint32(8).int64(message.id);
+    }
+    if (message.companyId !== 0) {
+      writer.uint32(16).int32(message.companyId);
+    }
+    if (message.division !== "") {
+      writer.uint32(26).string(message.division);
+    }
+    if (message.action !== "") {
+      writer.uint32(34).string(message.action);
+    }
+    if (message.journalType !== "") {
+      writer.uint32(42).string(message.journalType);
+    }
+    if (message.glGroup !== "") {
+      writer.uint32(50).string(message.glGroup);
+    }
+    if (message.costGroup !== "") {
+      writer.uint32(58).string(message.costGroup);
+    }
+    if (message.componentCode !== "") {
+      writer.uint32(66).string(message.componentCode);
+    }
+    if (message.lineKind !== "") {
+      writer.uint32(74).string(message.lineKind);
+    }
+    if (message.accountMain !== "") {
+      writer.uint32(82).string(message.accountMain);
+    }
+    if (message.accountSub !== "") {
+      writer.uint32(90).string(message.accountSub);
+    }
+    if (message.subFromEmployee !== false) {
+      writer.uint32(96).bool(message.subFromEmployee);
+    }
+    if (message.drcr !== "") {
+      writer.uint32(106).string(message.drcr);
+    }
+    if (message.description !== "") {
+      writer.uint32(114).string(message.description);
+    }
+    if (message.effectiveYymm !== 0) {
+      writer.uint32(120).int32(message.effectiveYymm);
+    }
+    if (message.reason !== "") {
+      writer.uint32(130).string(message.reason);
+    }
+    if (message.status !== "") {
+      writer.uint32(138).string(message.status);
+    }
+    if (message.requestedBy !== "") {
+      writer.uint32(146).string(message.requestedBy);
+    }
+    if (message.decidedBy !== "") {
+      writer.uint32(154).string(message.decidedBy);
+    }
+    if (message.decisionNote !== "") {
+      writer.uint32(162).string(message.decisionNote);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): GLSetupChange {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseGLSetupChange();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.id = longToNumber(reader.int64());
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.companyId = reader.int32();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.division = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.action = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.journalType = reader.string();
+          continue;
+        }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.glGroup = reader.string();
+          continue;
+        }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.costGroup = reader.string();
+          continue;
+        }
+        case 8: {
+          if (tag !== 66) {
+            break;
+          }
+
+          message.componentCode = reader.string();
+          continue;
+        }
+        case 9: {
+          if (tag !== 74) {
+            break;
+          }
+
+          message.lineKind = reader.string();
+          continue;
+        }
+        case 10: {
+          if (tag !== 82) {
+            break;
+          }
+
+          message.accountMain = reader.string();
+          continue;
+        }
+        case 11: {
+          if (tag !== 90) {
+            break;
+          }
+
+          message.accountSub = reader.string();
+          continue;
+        }
+        case 12: {
+          if (tag !== 96) {
+            break;
+          }
+
+          message.subFromEmployee = reader.bool();
+          continue;
+        }
+        case 13: {
+          if (tag !== 106) {
+            break;
+          }
+
+          message.drcr = reader.string();
+          continue;
+        }
+        case 14: {
+          if (tag !== 114) {
+            break;
+          }
+
+          message.description = reader.string();
+          continue;
+        }
+        case 15: {
+          if (tag !== 120) {
+            break;
+          }
+
+          message.effectiveYymm = reader.int32();
+          continue;
+        }
+        case 16: {
+          if (tag !== 130) {
+            break;
+          }
+
+          message.reason = reader.string();
+          continue;
+        }
+        case 17: {
+          if (tag !== 138) {
+            break;
+          }
+
+          message.status = reader.string();
+          continue;
+        }
+        case 18: {
+          if (tag !== 146) {
+            break;
+          }
+
+          message.requestedBy = reader.string();
+          continue;
+        }
+        case 19: {
+          if (tag !== 154) {
+            break;
+          }
+
+          message.decidedBy = reader.string();
+          continue;
+        }
+        case 20: {
+          if (tag !== 162) {
+            break;
+          }
+
+          message.decisionNote = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): GLSetupChange {
+    return {
+      id: isSet(object.id) ? globalThis.Number(object.id) : 0,
+      companyId: isSet(object.companyId)
+        ? globalThis.Number(object.companyId)
+        : isSet(object.company_id)
+        ? globalThis.Number(object.company_id)
+        : 0,
+      division: isSet(object.division) ? globalThis.String(object.division) : "",
+      action: isSet(object.action) ? globalThis.String(object.action) : "",
+      journalType: isSet(object.journalType)
+        ? globalThis.String(object.journalType)
+        : isSet(object.journal_type)
+        ? globalThis.String(object.journal_type)
+        : "",
+      glGroup: isSet(object.glGroup)
+        ? globalThis.String(object.glGroup)
+        : isSet(object.gl_group)
+        ? globalThis.String(object.gl_group)
+        : "",
+      costGroup: isSet(object.costGroup)
+        ? globalThis.String(object.costGroup)
+        : isSet(object.cost_group)
+        ? globalThis.String(object.cost_group)
+        : "",
+      componentCode: isSet(object.componentCode)
+        ? globalThis.String(object.componentCode)
+        : isSet(object.component_code)
+        ? globalThis.String(object.component_code)
+        : "",
+      lineKind: isSet(object.lineKind)
+        ? globalThis.String(object.lineKind)
+        : isSet(object.line_kind)
+        ? globalThis.String(object.line_kind)
+        : "",
+      accountMain: isSet(object.accountMain)
+        ? globalThis.String(object.accountMain)
+        : isSet(object.account_main)
+        ? globalThis.String(object.account_main)
+        : "",
+      accountSub: isSet(object.accountSub)
+        ? globalThis.String(object.accountSub)
+        : isSet(object.account_sub)
+        ? globalThis.String(object.account_sub)
+        : "",
+      subFromEmployee: isSet(object.subFromEmployee)
+        ? globalThis.Boolean(object.subFromEmployee)
+        : isSet(object.sub_from_employee)
+        ? globalThis.Boolean(object.sub_from_employee)
+        : false,
+      drcr: isSet(object.drcr) ? globalThis.String(object.drcr) : "",
+      description: isSet(object.description) ? globalThis.String(object.description) : "",
+      effectiveYymm: isSet(object.effectiveYymm)
+        ? globalThis.Number(object.effectiveYymm)
+        : isSet(object.effective_yymm)
+        ? globalThis.Number(object.effective_yymm)
+        : 0,
+      reason: isSet(object.reason) ? globalThis.String(object.reason) : "",
+      status: isSet(object.status) ? globalThis.String(object.status) : "",
+      requestedBy: isSet(object.requestedBy)
+        ? globalThis.String(object.requestedBy)
+        : isSet(object.requested_by)
+        ? globalThis.String(object.requested_by)
+        : "",
+      decidedBy: isSet(object.decidedBy)
+        ? globalThis.String(object.decidedBy)
+        : isSet(object.decided_by)
+        ? globalThis.String(object.decided_by)
+        : "",
+      decisionNote: isSet(object.decisionNote)
+        ? globalThis.String(object.decisionNote)
+        : isSet(object.decision_note)
+        ? globalThis.String(object.decision_note)
+        : "",
+    };
+  },
+
+  toJSON(message: GLSetupChange): unknown {
+    const obj: any = {};
+    if (message.id !== 0) {
+      obj.id = Math.round(message.id);
+    }
+    if (message.companyId !== 0) {
+      obj.companyId = Math.round(message.companyId);
+    }
+    if (message.division !== "") {
+      obj.division = message.division;
+    }
+    if (message.action !== "") {
+      obj.action = message.action;
+    }
+    if (message.journalType !== "") {
+      obj.journalType = message.journalType;
+    }
+    if (message.glGroup !== "") {
+      obj.glGroup = message.glGroup;
+    }
+    if (message.costGroup !== "") {
+      obj.costGroup = message.costGroup;
+    }
+    if (message.componentCode !== "") {
+      obj.componentCode = message.componentCode;
+    }
+    if (message.lineKind !== "") {
+      obj.lineKind = message.lineKind;
+    }
+    if (message.accountMain !== "") {
+      obj.accountMain = message.accountMain;
+    }
+    if (message.accountSub !== "") {
+      obj.accountSub = message.accountSub;
+    }
+    if (message.subFromEmployee !== false) {
+      obj.subFromEmployee = message.subFromEmployee;
+    }
+    if (message.drcr !== "") {
+      obj.drcr = message.drcr;
+    }
+    if (message.description !== "") {
+      obj.description = message.description;
+    }
+    if (message.effectiveYymm !== 0) {
+      obj.effectiveYymm = Math.round(message.effectiveYymm);
+    }
+    if (message.reason !== "") {
+      obj.reason = message.reason;
+    }
+    if (message.status !== "") {
+      obj.status = message.status;
+    }
+    if (message.requestedBy !== "") {
+      obj.requestedBy = message.requestedBy;
+    }
+    if (message.decidedBy !== "") {
+      obj.decidedBy = message.decidedBy;
+    }
+    if (message.decisionNote !== "") {
+      obj.decisionNote = message.decisionNote;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<GLSetupChange>): GLSetupChange {
+    return GLSetupChange.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<GLSetupChange>): GLSetupChange {
+    const message = createBaseGLSetupChange();
+    message.id = object.id ?? 0;
+    message.companyId = object.companyId ?? 0;
+    message.division = object.division ?? "";
+    message.action = object.action ?? "";
+    message.journalType = object.journalType ?? "";
+    message.glGroup = object.glGroup ?? "";
+    message.costGroup = object.costGroup ?? "";
+    message.componentCode = object.componentCode ?? "";
+    message.lineKind = object.lineKind ?? "";
+    message.accountMain = object.accountMain ?? "";
+    message.accountSub = object.accountSub ?? "";
+    message.subFromEmployee = object.subFromEmployee ?? false;
+    message.drcr = object.drcr ?? "";
+    message.description = object.description ?? "";
+    message.effectiveYymm = object.effectiveYymm ?? 0;
+    message.reason = object.reason ?? "";
+    message.status = object.status ?? "";
+    message.requestedBy = object.requestedBy ?? "";
+    message.decidedBy = object.decidedBy ?? "";
+    message.decisionNote = object.decisionNote ?? "";
+    return message;
+  },
+};
+
+function createBaseListGLSetupChangesRequest(): ListGLSetupChangesRequest {
+  return { companyId: 0, division: "", status: "" };
+}
+
+export const ListGLSetupChangesRequest: MessageFns<ListGLSetupChangesRequest> = {
+  encode(message: ListGLSetupChangesRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.companyId !== 0) {
+      writer.uint32(8).int32(message.companyId);
+    }
+    if (message.division !== "") {
+      writer.uint32(18).string(message.division);
+    }
+    if (message.status !== "") {
+      writer.uint32(26).string(message.status);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ListGLSetupChangesRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseListGLSetupChangesRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.companyId = reader.int32();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.division = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.status = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): ListGLSetupChangesRequest {
+    return {
+      companyId: isSet(object.companyId)
+        ? globalThis.Number(object.companyId)
+        : isSet(object.company_id)
+        ? globalThis.Number(object.company_id)
+        : 0,
+      division: isSet(object.division) ? globalThis.String(object.division) : "",
+      status: isSet(object.status) ? globalThis.String(object.status) : "",
+    };
+  },
+
+  toJSON(message: ListGLSetupChangesRequest): unknown {
+    const obj: any = {};
+    if (message.companyId !== 0) {
+      obj.companyId = Math.round(message.companyId);
+    }
+    if (message.division !== "") {
+      obj.division = message.division;
+    }
+    if (message.status !== "") {
+      obj.status = message.status;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ListGLSetupChangesRequest>): ListGLSetupChangesRequest {
+    return ListGLSetupChangesRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ListGLSetupChangesRequest>): ListGLSetupChangesRequest {
+    const message = createBaseListGLSetupChangesRequest();
+    message.companyId = object.companyId ?? 0;
+    message.division = object.division ?? "";
+    message.status = object.status ?? "";
+    return message;
+  },
+};
+
+function createBaseListGLSetupChangesResponse(): ListGLSetupChangesResponse {
+  return { base: undefined, data: [] };
+}
+
+export const ListGLSetupChangesResponse: MessageFns<ListGLSetupChangesResponse> = {
+  encode(message: ListGLSetupChangesResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    for (const v of message.data) {
+      GLSetupChange.encode(v!, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ListGLSetupChangesResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseListGLSetupChangesResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.base = BaseResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data.push(GLSetupChange.decode(reader, reader.uint32()));
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): ListGLSetupChangesResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: globalThis.Array.isArray(object?.data) ? object.data.map((e: any) => GLSetupChange.fromJSON(e)) : [],
+    };
+  },
+
+  toJSON(message: ListGLSetupChangesResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data?.length) {
+      obj.data = message.data.map((e) => GLSetupChange.toJSON(e));
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ListGLSetupChangesResponse>): ListGLSetupChangesResponse {
+    return ListGLSetupChangesResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ListGLSetupChangesResponse>): ListGLSetupChangesResponse {
+    const message = createBaseListGLSetupChangesResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = object.data?.map((e) => GLSetupChange.fromPartial(e)) || [];
+    return message;
+  },
+};
+
+function createBaseApproveGLSetupChangeRequest(): ApproveGLSetupChangeRequest {
+  return { id: 0, note: "" };
+}
+
+export const ApproveGLSetupChangeRequest: MessageFns<ApproveGLSetupChangeRequest> = {
+  encode(message: ApproveGLSetupChangeRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.id !== 0) {
+      writer.uint32(8).int64(message.id);
+    }
+    if (message.note !== "") {
+      writer.uint32(18).string(message.note);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ApproveGLSetupChangeRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseApproveGLSetupChangeRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.id = longToNumber(reader.int64());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.note = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): ApproveGLSetupChangeRequest {
+    return {
+      id: isSet(object.id) ? globalThis.Number(object.id) : 0,
+      note: isSet(object.note) ? globalThis.String(object.note) : "",
+    };
+  },
+
+  toJSON(message: ApproveGLSetupChangeRequest): unknown {
+    const obj: any = {};
+    if (message.id !== 0) {
+      obj.id = Math.round(message.id);
+    }
+    if (message.note !== "") {
+      obj.note = message.note;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ApproveGLSetupChangeRequest>): ApproveGLSetupChangeRequest {
+    return ApproveGLSetupChangeRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ApproveGLSetupChangeRequest>): ApproveGLSetupChangeRequest {
+    const message = createBaseApproveGLSetupChangeRequest();
+    message.id = object.id ?? 0;
+    message.note = object.note ?? "";
+    return message;
+  },
+};
+
+function createBaseApproveGLSetupChangeResponse(): ApproveGLSetupChangeResponse {
+  return { base: undefined, data: undefined };
+}
+
+export const ApproveGLSetupChangeResponse: MessageFns<ApproveGLSetupChangeResponse> = {
+  encode(message: ApproveGLSetupChangeResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    if (message.data !== undefined) {
+      GLSetupChange.encode(message.data, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ApproveGLSetupChangeResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseApproveGLSetupChangeResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.base = BaseResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data = GLSetupChange.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): ApproveGLSetupChangeResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: isSet(object.data) ? GLSetupChange.fromJSON(object.data) : undefined,
+    };
+  },
+
+  toJSON(message: ApproveGLSetupChangeResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data !== undefined) {
+      obj.data = GLSetupChange.toJSON(message.data);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<ApproveGLSetupChangeResponse>): ApproveGLSetupChangeResponse {
+    return ApproveGLSetupChangeResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<ApproveGLSetupChangeResponse>): ApproveGLSetupChangeResponse {
+    const message = createBaseApproveGLSetupChangeResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = (object.data !== undefined && object.data !== null)
+      ? GLSetupChange.fromPartial(object.data)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseRejectGLSetupChangeRequest(): RejectGLSetupChangeRequest {
+  return { id: 0, note: "" };
+}
+
+export const RejectGLSetupChangeRequest: MessageFns<RejectGLSetupChangeRequest> = {
+  encode(message: RejectGLSetupChangeRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.id !== 0) {
+      writer.uint32(8).int64(message.id);
+    }
+    if (message.note !== "") {
+      writer.uint32(18).string(message.note);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): RejectGLSetupChangeRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseRejectGLSetupChangeRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.id = longToNumber(reader.int64());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.note = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): RejectGLSetupChangeRequest {
+    return {
+      id: isSet(object.id) ? globalThis.Number(object.id) : 0,
+      note: isSet(object.note) ? globalThis.String(object.note) : "",
+    };
+  },
+
+  toJSON(message: RejectGLSetupChangeRequest): unknown {
+    const obj: any = {};
+    if (message.id !== 0) {
+      obj.id = Math.round(message.id);
+    }
+    if (message.note !== "") {
+      obj.note = message.note;
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<RejectGLSetupChangeRequest>): RejectGLSetupChangeRequest {
+    return RejectGLSetupChangeRequest.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<RejectGLSetupChangeRequest>): RejectGLSetupChangeRequest {
+    const message = createBaseRejectGLSetupChangeRequest();
+    message.id = object.id ?? 0;
+    message.note = object.note ?? "";
+    return message;
+  },
+};
+
+function createBaseRejectGLSetupChangeResponse(): RejectGLSetupChangeResponse {
+  return { base: undefined, data: undefined };
+}
+
+export const RejectGLSetupChangeResponse: MessageFns<RejectGLSetupChangeResponse> = {
+  encode(message: RejectGLSetupChangeResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.base !== undefined) {
+      BaseResponse.encode(message.base, writer.uint32(10).fork()).join();
+    }
+    if (message.data !== undefined) {
+      GLSetupChange.encode(message.data, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): RejectGLSetupChangeResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseRejectGLSetupChangeResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.base = BaseResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.data = GLSetupChange.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): RejectGLSetupChangeResponse {
+    return {
+      base: isSet(object.base) ? BaseResponse.fromJSON(object.base) : undefined,
+      data: isSet(object.data) ? GLSetupChange.fromJSON(object.data) : undefined,
+    };
+  },
+
+  toJSON(message: RejectGLSetupChangeResponse): unknown {
+    const obj: any = {};
+    if (message.base !== undefined) {
+      obj.base = BaseResponse.toJSON(message.base);
+    }
+    if (message.data !== undefined) {
+      obj.data = GLSetupChange.toJSON(message.data);
+    }
+    return obj;
+  },
+
+  create(base?: DeepPartial<RejectGLSetupChangeResponse>): RejectGLSetupChangeResponse {
+    return RejectGLSetupChangeResponse.fromPartial(base ?? {});
+  },
+  fromPartial(object: DeepPartial<RejectGLSetupChangeResponse>): RejectGLSetupChangeResponse {
+    const message = createBaseRejectGLSetupChangeResponse();
+    message.base = (object.base !== undefined && object.base !== null)
+      ? BaseResponse.fromPartial(object.base)
+      : undefined;
+    message.data = (object.data !== undefined && object.data !== null)
+      ? GLSetupChange.fromPartial(object.data)
+      : undefined;
     return message;
   },
 };

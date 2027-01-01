@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { useState } from "react"
 
 const apiGet = vi.fn()
+vi.mock("@/providers/auth-provider", () => ({ useAuth: () => ({ user: { userId: "u-me" } }) }))
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>()
   return { ...actual, apiClient: { get: (...a: unknown[]) => apiGet(...a) } }

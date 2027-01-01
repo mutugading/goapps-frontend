@@ -1,5 +1,6 @@
 // T136: write actions on /hr/payroll/gl (D-98 (7)): Add/Edit/Close of setup rows, Add/Edit/Delete of group map rows;
 // hidden without payroll.gl.setup.update; backend errors (CONFLICT) shown as sent; tables reload after success.
+// T256 (D-133 (3)): setup Add/Edit/Close submit a change with a reason; pending changes are approved/rejected in a panel.
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -22,6 +23,8 @@ vi.mock("@/lib/api", async (importOriginal) => {
     },
   }
 })
+
+vi.mock("@/providers/auth-provider", () => ({ useAuth: () => ({ user: { userId: "u-me" } }) }))
 
 const toastError = vi.fn()
 vi.mock("sonner", () => ({ toast: { error: (...a: unknown[]) => toastError(...a), success: vi.fn() } }))
@@ -115,8 +118,9 @@ describe("GL setup write actions", () => {
     const dialog = await screen.findByRole("dialog")
     await user.type(within(dialog).getByLabelText("GL group"), "G2")
     await user.type(within(dialog).getByLabelText("Account (main)"), "6101")
-    await user.type(within(dialog).getByLabelText("Valid from (YYYYMM)"), "202701")
-    await user.click(within(dialog).getByRole("button", { name: "Add" }))
+    await user.type(within(dialog).getByLabelText("Valid from (YYYYMM, open-ended; close it later)"), "202701")
+    await user.type(within(dialog).getByLabelText("Reason (for the approver)"), "akun baru")
+    await user.click(within(dialog).getByRole("button", { name: "Submit for approval" }))
     await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(1))
     const [url, body] = apiPost.mock.calls[0] as [string, Record<string, unknown>]
     expect(url).toBe("/api/v1/payroll/gl/setups")
@@ -125,11 +129,13 @@ describe("GL setup write actions", () => {
       division: "SOLO",
       journalType: "GAJI",
       glGroup: "G2",
-      lineKind: "COMPONENT",
+      lineKind: "PAYABLE",
       accountMain: "6101",
       drcr: "D",
       validFrom: 202701,
+      reason: "akun baru",
     })
+    expect(body).not.toHaveProperty("validTo")
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     await waitFor(() => expect(glCalls("setups").length).toBeGreaterThan(before))
   })
@@ -140,8 +146,9 @@ describe("GL setup write actions", () => {
     await screen.findByText("Gaji pokok")
     await user.click(screen.getByRole("button", { name: "Add setup" }))
     const dialog = await screen.findByRole("dialog")
-    await user.click(within(dialog).getByRole("button", { name: "Add" }))
+    await user.click(within(dialog).getByRole("button", { name: "Submit for approval" }))
     expect(await within(dialog).findByText("GL group is required")).toBeTruthy()
+    expect(within(dialog).getByText("Reason is required")).toBeTruthy()
     expect(within(dialog).getByText("Account is required")).toBeTruthy()
     expect(within(dialog).getByText("Valid from must be YYYYMM")).toBeTruthy()
     expect(apiPost).not.toHaveBeenCalled()
@@ -156,8 +163,9 @@ describe("GL setup write actions", () => {
     const dialog = await screen.findByRole("dialog")
     await user.type(within(dialog).getByLabelText("GL group"), "G1")
     await user.type(within(dialog).getByLabelText("Account (main)"), "5101")
-    await user.type(within(dialog).getByLabelText("Valid from (YYYYMM)"), "202601")
-    await user.click(within(dialog).getByRole("button", { name: "Add" }))
+    await user.type(within(dialog).getByLabelText("Valid from (YYYYMM, open-ended; close it later)"), "202601")
+    await user.type(within(dialog).getByLabelText("Reason (for the approver)"), "r")
+    await user.click(within(dialog).getByRole("button", { name: "Submit for approval" }))
     expect(await within(dialog).findByText("GL setup overlaps an existing row")).toBeTruthy()
     expect(toastError).toHaveBeenCalledWith("GL setup overlaps an existing row")
     expect(screen.getByRole("dialog")).toBeTruthy()
@@ -174,11 +182,12 @@ describe("GL setup write actions", () => {
     expect((main as HTMLInputElement).value).toBe("5101")
     await user.clear(main)
     await user.type(main, "5102")
-    await user.click(within(dialog).getByRole("button", { name: "Save" }))
+    await user.type(within(dialog).getByLabelText("Reason (for the approver)"), "ganti")
+    await user.click(within(dialog).getByRole("button", { name: "Submit for approval" }))
     await waitFor(() => expect(apiPut).toHaveBeenCalledTimes(1))
     const [url, body] = apiPut.mock.calls[0] as [string, Record<string, unknown>]
     expect(url).toBe("/api/v1/payroll/gl/setups/7")
-    expect(body).toMatchObject({ accountMain: "5102", drcr: "D", description: "Gaji pokok", subFromEmployee: false })
+    expect(body).toMatchObject({ accountMain: "5102", drcr: "D", description: "Gaji pokok", subFromEmployee: false, reason: "ganti" })
     expect(body).not.toHaveProperty("id")
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
   })
@@ -191,14 +200,85 @@ describe("GL setup write actions", () => {
     const dialog = await screen.findByRole("dialog")
     const input = within(dialog).getByLabelText("Valid to (YYYYMM)")
     await user.type(input, "202512")
-    await user.click(within(dialog).getByRole("button", { name: "Close setup" }))
+    await user.type(within(dialog).getByLabelText("Reason (for the approver)"), "tutup")
+    await user.click(within(dialog).getByRole("button", { name: "Submit for approval" }))
     expect(await within(dialog).findByText(/on or after 2026-01/)).toBeTruthy()
     expect(apiPost).not.toHaveBeenCalled()
     await user.clear(input)
     await user.type(input, "202612")
-    await user.click(within(dialog).getByRole("button", { name: "Close setup" }))
-    await waitFor(() => expect(apiPost).toHaveBeenCalledWith("/api/v1/payroll/gl/setups/7/close", { validTo: 202612 }))
+    await user.click(within(dialog).getByRole("button", { name: "Submit for approval" }))
+    await waitFor(() => expect(apiPost).toHaveBeenCalledWith("/api/v1/payroll/gl/setups/7/close", { validTo: 202612, reason: "tutup" }))
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  })
+
+  it("lists pending changes and approves / rejects (note required) with the write permission", async () => {
+    const change = { id: 31, companyId: 1, division: "SOLO", action: "UPSERT", journalType: "GAJI", glGroup: "G9", lineKind: "PAYABLE",
+      accountMain: "7101", drcr: "C", effectiveYymm: 202702, reason: "akun baru Z", status: "PENDING", requestedBy: "u1" }
+    apiGet.mockImplementation(async (url: string) => {
+      if (url.endsWith("/companies")) return { base: OK, data: [{ companyId: 1, code: "MGT", name: "MGT Co" }] }
+      if (url.includes("/gl/setup-changes")) return { base: OK, data: [change] }
+      if (url.includes("/gl/setups")) return { base: OK, data: [setupRow], nextCursor: "" }
+      return { base: OK, data: [], nextCursor: "" }
+    })
+    const user = userEvent.setup()
+    wrap(<GLPageClient />)
+    expect(await screen.findByText("akun baru Z")).toBeTruthy()
+    expect(glCalls("setup-changes")[0]).toContain("division=SOLO")
+    await user.click(screen.getByRole("button", { name: "Approve" }))
+    const confirm = await screen.findByRole("alertdialog")
+    expect(apiPost).not.toHaveBeenCalled()
+    await user.click(within(confirm).getByRole("button", { name: "Approve" }))
+    await waitFor(() => expect(apiPost).toHaveBeenCalledWith("/api/v1/payroll/gl/setup-changes/31/approve", { note: "" }))
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    await user.click(screen.getByRole("button", { name: "Reject" }))
+    const dialog = await screen.findByRole("dialog")
+    await user.click(within(dialog).getByRole("button", { name: "Reject" }))
+    expect(await within(dialog).findByText("A note is required")).toBeTruthy()
+    await user.type(within(dialog).getByLabelText("Note"), "salah akun")
+    await user.click(within(dialog).getByRole("button", { name: "Reject" }))
+    await waitFor(() => expect(apiPost).toHaveBeenCalledWith("/api/v1/payroll/gl/setup-changes/31/reject", { note: "salah akun" }))
+  })
+
+  it("suggests the month after the last APPROVED/CLOSED period as the effective period of an edit", async () => {
+    apiGet.mockImplementation(async (url: string) => {
+      if (url.endsWith("/companies")) return { base: OK, data: [{ companyId: 1, code: "MGT", name: "MGT Co" }] }
+      if (url.includes("/payroll/periods")) return { base: OK, data: [{ yymm: 202612, division: "SOLO", status: "CLOSED" }, { yymm: 202701, division: "SOLO", status: "OPEN" }] }
+      if (url.includes("/gl/setups")) return { base: OK, data: [setupRow], nextCursor: "" }
+      return { base: OK, data: [], nextCursor: "" }
+    })
+    const user = userEvent.setup()
+    wrap(<GLPageClient />)
+    await screen.findByText("Gaji pokok")
+    await user.click(screen.getByRole("button", { name: "Edit" }))
+    const dialog = await screen.findByRole("dialog")
+    const eff = within(dialog).getByLabelText(/Effective from/) as HTMLInputElement
+    await waitFor(() => expect(eff.value).toBe("202701"))
+    await user.type(within(dialog).getByLabelText("Reason (for the approver)"), "ganti")
+    await user.click(within(dialog).getByRole("button", { name: "Submit for approval" }))
+    await waitFor(() => expect(apiPut).toHaveBeenCalledTimes(1))
+    expect(apiPut.mock.calls[0][1]).toMatchObject({ effectiveYymm: 202701, reason: "ganti" })
+  })
+
+  it("hides Approve on the user's own change and shows decided changes with their note", async () => {
+    const own = { id: 32, companyId: 1, division: "JAKARTA", action: "DISABLE", journalType: "GAJI", glGroup: "G8", lineKind: "PAYABLE",
+      effectiveYymm: 202703, reason: "tutup G8", status: "PENDING", requestedBy: "U-ME " }
+    const done = { ...own, id: 33, status: "REJECTED", requestedBy: "u1", decidedBy: "u2", decisionNote: "bukan sekarang" }
+    apiGet.mockImplementation(async (url: string) => {
+      if (url.endsWith("/companies")) return { base: OK, data: [{ companyId: 1, code: "MGT", name: "MGT Co" }] }
+      if (url.includes("/gl/setup-changes")) return { base: OK, data: url.includes("status=REJECTED") ? [done] : [own] }
+      if (url.includes("/gl/setups")) return { base: OK, data: [setupRow], nextCursor: "" }
+      return { base: OK, data: [], nextCursor: "" }
+    })
+    urlState.initial = { company: "1", division: "JAKARTA" }
+    const user = userEvent.setup()
+    wrap(<GLPageClient />)
+    expect(await screen.findByText("tutup G8")).toBeTruthy()
+    expect(glCalls("setup-changes")[0]).toContain("division=JAKARTA")
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Reject" })).toBeTruthy()
+    await user.selectOptions(screen.getByLabelText("Status of setup changes"), "REJECTED")
+    expect(await screen.findByText("bukan sekarang")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Reject" })).toBeNull()
   })
 })
 

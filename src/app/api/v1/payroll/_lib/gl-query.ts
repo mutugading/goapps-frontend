@@ -102,6 +102,10 @@ export function bPattern(b: Body, key: string, re: RegExp, message: string): Che
 export const FX_RATE_RE = /^\d{1,12}(\.\d{1,12})?$/
 export const GL_JOURNAL_TYPES = ["GAJI", "THR", "BONUS"] as const
 export const GL_LINE_KINDS = ["COMPONENT", "EMPLOYEE_BALANCE", "LOAN_PRINCIPAL", "LOAN_INTEREST", "PAYABLE"] as const
+/** Line kinds a GL setup change can carry (pyr_gl_setup_change, T256). */
+export const GL_CHANGE_LINE_KINDS = ["COMPONENT", "PAYABLE"] as const
+export const GL_CHANGE_STATUSES = ["", "PENDING", "APPLIED", "REJECTED"] as const
+export const GL_REASON_MAX = 500
 export const GL_DRCR = ["D", "C"] as const
 export const GL_RATE_TYPES_W = ["TAX", "BOOK", "PAY"] as const
 export const GL_MIN_YYMM = 200001
