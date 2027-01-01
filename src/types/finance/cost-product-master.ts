@@ -15,6 +15,9 @@ export interface CostProductMaster {
   flex01: string
   flex02: string
   flex03: string
+  /** Item code from the ORION_ITEM param (display only); "" when unset. */
+  itemCode: string
+  /** ERP link key, not the displayed item code. */
   erpItemCode?: string
   erpFgType?: string
   erpChpItemCode?: string
@@ -42,6 +45,10 @@ export interface ListCostProductMastersParams {
   /** Multi-select type filter; unioned with productTypeId server-side. Empty = no filter. */
   productTypeIds?: number[]
   shadeCode?: string
+  /** Multi-select shade filter; unioned with shadeCode server-side. Empty = no filter. */
+  shadeCodes?: string[]
+  /** Products with a direct GROUP raw material in any of these RM groups. Empty = no filter. */
+  rmGroupCodes?: string[]
   activeFilter?: "all" | "active" | "inactive" | ""
   sortBy?: string
   sortOrder?: "asc" | "desc"
@@ -124,6 +131,7 @@ export function normalizeCostProductMaster(raw: Raw): CostProductMaster {
     flex01: str(raw.flex01 ?? raw.flex_01),
     flex02: str(raw.flex02 ?? raw.flex_02),
     flex03: str(raw.flex03 ?? raw.flex_03),
+    itemCode: str(raw.itemCode ?? raw.item_code),
     erpItemCode: str(raw.erpItemCode ?? raw.erp_item_code),
     erpFgType: str(raw.erpFgType ?? raw.erp_fg_type),
     erpChpItemCode: str(raw.erpChpItemCode ?? raw.erp_chp_item_code),
